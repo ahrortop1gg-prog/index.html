@@ -1,0 +1,2376 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Бункер</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Rubik:wght@400;500;600;700&display=swap&subset=cyrillic" rel="stylesheet">
+<style>
+/*
+VOICE: напряжённая вечеринка в убежище — коротко, по-военному, с юмором.
+IDEA: комната совещаний в бункере: стол под одной лампой, белые манекены вместо людей, табличка с именем у каждого.
+PICTURE: SVG-сцена стола — персонажи оживают по мере открытия карт.
+COLOUR and TYPE: бетон #232625, свет лампы #fff3d6, сигнальный жёлтый #ffd400, тревожный красный #e8251a; Russo One + Rubik.
+LAYOUT: сцена слева во всю высоту, пульт ведущего справа; на узких экранах — сцена сверху, пульт снизу.
+*/
+:root{color-scheme:dark;--bg:#161817;--panel:#1f2221;--panel2:#272b29;--line:#363b39;--ink:#eeece6;--muted:#a3a7a1;--yellow:#ffd400;--red:#e8251a;--green:#5fd068;--r:12px}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.disp{font-family:"Russo One",Rubik,sans-serif;font-weight:400;letter-spacing:.01em;margin:0;line-height:1.1}
+button{font:inherit;color:inherit}
+.top{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line);background:#121413;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px;font-family:"Russo One";font-size:24px;letter-spacing:.06em}
+.logo i{width:30px;height:30px;border-radius:6px;background:repeating-linear-gradient(-45deg,var(--yellow) 0 6px,#111 6px 12px);box-shadow:0 0 0 2px #111,0 0 0 3px var(--yellow)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+.chip{background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13px;white-space:nowrap}
+.chip b{color:var(--yellow);font-weight:600}
+.tbtn{background:none;border:1px solid var(--line);border-radius:10px;min-width:44px;height:40px;padding:0 12px;cursor:pointer;font-size:14px}
+.tbtn:hover{border-color:var(--yellow)}
+.game{display:grid;grid-template-columns:minmax(0,1fr) 390px;min-height:calc(100vh - 62px)}
+.stage{position:relative;background:linear-gradient(#202322 0 30%,#141615 70%);overflow:hidden;display:flex;align-items:center}
+.scene-wrap{width:100%;overflow-x:auto}
+#scene{display:block;width:100%;height:auto;min-width:600px}
+.panel{background:var(--panel);border-left:1px solid var(--line);padding:16px;display:flex;flex-direction:column;gap:14px;overflow-y:auto;max-height:calc(100vh - 62px)}
+.box{background:var(--panel2);border:1px solid var(--line);border-radius:var(--r);padding:14px}
+.box h3{font-size:17px;margin-bottom:8px}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:#2f3432;cursor:pointer;font-weight:500;text-align:center}
+.btn:hover{border-color:#5a605d}
+.btn:focus-visible,.tbtn:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+.btn.primary{background:var(--yellow);color:#151515;border-color:var(--yellow);font-weight:700}
+.btn.primary:hover{filter:brightness(1.06)}
+.btn.danger{background:var(--red);border-color:var(--red);color:#fff;font-weight:600}
+.btn.ghost{background:transparent}
+.btn.wide{width:100%}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row>.btn{flex:1 1 140px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.speaker{font-family:"Russo One";font-size:28px;line-height:1.1;margin:2px 0 6px;overflow-wrap:anywhere}
+.step{font-size:12px;letter-spacing:.04em;color:var(--yellow)}
+.timer{font-family:"Russo One";font-size:34px;font-variant-numeric:tabular-nums;color:var(--ink)}
+.timer.low{color:var(--red)}
+label.f{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+input[type=text],select{width:100%;font:16px Rubik,sans-serif;color:var(--ink);background:#151716;border:1px solid var(--line);border-radius:9px;padding:9px 11px;min-height:44px}
+.names{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.stepper{display:flex;align-items:center;gap:10px}
+.stepper .btn{width:44px;padding:0;font-size:22px}
+.stepper .num{font-family:"Russo One";font-size:30px;width:52px;text-align:center}
+.check{display:flex;gap:10px;align-items:center;min-height:40px;cursor:pointer}
+.check input{width:20px;height:20px;accent-color:var(--yellow)}
+.plist{display:flex;flex-direction:column;gap:6px}
+.pl{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:#1b1e1d;border:1px solid var(--line);cursor:pointer;text-align:left;width:100%}
+.pl:hover{border-color:#5a605d}
+.pl .nm{font-weight:600;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl .st{font-size:12px;color:var(--muted);white-space:nowrap}
+.pl.out{opacity:.5}
+.pl.out .nm{text-decoration:line-through}
+.pl.cur{border-color:var(--yellow);box-shadow:inset 3px 0 0 var(--yellow)}
+.dots{display:flex;gap:3px}
+.dots i{width:7px;height:7px;border-radius:50%;background:#3d4341}
+.dots i.on{background:var(--yellow)}
+.log{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:4px;max-height:160px;overflow:auto}
+.log div b{color:var(--ink);font-weight:500}
+.catmini{display:flex;gap:12px;align-items:flex-start}
+.catmini .em{font-size:38px;line-height:1}
+.feat{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.feat span{font-size:12px;background:#151716;border:1px solid var(--line);border-radius:999px;padding:3px 9px}
+.votes{display:flex;flex-direction:column;gap:6px}
+.vrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:8px;align-items:center}
+.vrow .who{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vrow select{min-height:40px;padding:6px 8px;font-size:15px}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) 90px 26px;gap:8px;align-items:center;font-size:14px}
+.bar .track{height:10px;border-radius:5px;background:#151716;overflow:hidden}
+.bar .track i{display:block;height:100%;background:var(--red)}
+.bar b{text-align:right;font-variant-numeric:tabular-nums}
+/* модальные окна */
+.modal{position:fixed;inset:0;background:rgba(5,6,6,.78);display:none;align-items:center;justify-content:center;padding:16px;z-index:50;backdrop-filter:blur(3px)}
+.modal.on{display:flex}
+.mbox{background:var(--panel);border:1px solid var(--line);border-radius:16px;width:min(620px,100%);max-height:92vh;overflow:auto;padding:22px;box-shadow:0 30px 80px rgba(0,0,0,.6);animation:pop .25s ease}
+.mbox.wide{width:min(1000px,100%)}
+.mbox h2{font-size:26px;margin-bottom:6px}
+@keyframes pop{from{transform:scale(.96);opacity:0}to{transform:none;opacity:1}}
+.hazard{height:10px;border-radius:4px;background:repeating-linear-gradient(-45deg,var(--yellow) 0 10px,#151515 10px 20px);margin:-4px 0 14px}
+.bigemoji{font-size:64px;line-height:1;margin:6px 0}
+.params{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
+.params div{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px}
+.params b{display:block;font-family:"Russo One";font-size:20px;color:var(--yellow)}
+.params span{font-size:12px;color:var(--muted)}
+.secret{text-align:center;padding:10px 0}
+.secret .lock{font-size:54px}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.card{background:#f4f1e8;color:#1a1a1a;border-radius:10px;padding:10px 12px;position:relative;min-height:74px}
+.card .ct{font-size:11px;letter-spacing:.06em;color:#7a6e55;text-transform:uppercase;font-weight:600}
+.card .cv{font-weight:600;font-size:15px;line-height:1.3;margin-top:3px}
+.card .cs{font-size:12px;color:#5b5b5b;margin-top:2px}
+.card.open{outline:2px solid var(--yellow)}
+.card.open::after{content:"открыта";position:absolute;top:8px;right:10px;font-size:10px;background:#1a1a1a;color:var(--yellow);padding:1px 6px;border-radius:5px}
+.card.sp{grid-column:1/-1;background:#1a1a1a;color:var(--ink);border:2px dashed var(--yellow)}
+.card.sp .ct{color:var(--yellow)}
+.card.sp .cs{color:var(--muted)}
+.card.hid{background:#2b2f2d;color:var(--muted)}
+.card.hid .ct{color:var(--muted)}
+.pick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pick .btn{justify-content:flex-start;text-align:left}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111;border:1px solid var(--yellow);color:var(--ink);padding:12px 18px;border-radius:12px;z-index:80;max-width:min(560px,92vw);box-shadow:0 10px 40px rgba(0,0,0,.5);animation:pop .25s ease}
+/* угрозы */
+.surv{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 16px}
+.surv div{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:13px}
+.surv b{display:block;font-size:14px}
+.tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.tcard{perspective:1000px;cursor:pointer;text-align:left}
+.tin{display:grid;min-height:300px;transition:transform .7s;transform-style:preserve-3d}
+.tcard.open .tin{transform:rotateY(180deg)}
+.tf,.tb{grid-area:1/1;border-radius:14px;backface-visibility:hidden;-webkit-backface-visibility:hidden;padding:16px;display:flex;flex-direction:column}
+.tb{background:repeating-linear-gradient(-45deg,#2a2a1c 0 14px,#1a1a14 14px 28px);border:2px solid var(--yellow);align-items:center;justify-content:center;gap:10px;color:var(--yellow);font-family:"Russo One";font-size:22px}
+.tb .q{font-size:60px}
+.tf{background:#f4f1e8;color:#1a1a1a;transform:rotateY(180deg);gap:6px}
+.tf .te{font-size:40px;line-height:1}
+.tf h4{font-family:"Russo One";font-weight:400;font-size:19px;margin:2px 0}
+.tf p{margin:0;font-size:13.5px;line-height:1.4}
+.tf .need{font-size:12px;color:#6b6250}
+.tf .help{font-size:13px;background:#e7f6e2;border-radius:8px;padding:6px 8px;color:#1e5a1e}
+.tf .help.no{background:#fde4e1;color:#8a1d12}
+.tf .tog{display:flex;gap:6px;margin-top:auto}
+.tf .tog{padding-top:6px}.tf .tog button{flex:1;min-height:40px;font-size:13.5px;border-radius:8px;border:1px solid #c9c2b0;background:#fff;cursor:pointer;font-weight:600;color:#1a1a1a}
+.tf .tog button.on.ok{background:#2f8f3a;border-color:#2f8f3a;color:#fff}
+.tf .tog button.on.bad{background:var(--red);border-color:var(--red);color:#fff}
+.verdict{text-align:center;padding:10px 0}
+.verdict .bigemoji{font-size:80px}
+.rules h4{font-family:"Russo One";font-weight:400;font-size:16px;margin:14px 0 4px;color:var(--yellow)}
+.rules p,.rules li{font-size:14.5px;line-height:1.5}
+.rules ul{padding-left:20px;margin:4px 0}
+/* дверь бункера */
+.vault{position:relative;height:200px;border-radius:14px;overflow:hidden;background:#0b0c0c;margin:6px 0 14px;border:1px solid var(--line)}
+.vault .dl,.vault .dr{position:absolute;top:0;bottom:0;width:50%;background:repeating-linear-gradient(90deg,#4a4f4c 0 3px,#3c403e 3px 26px);border:3px solid #222}
+.vault .dl{left:0;transform:translateX(-100%);animation:dl 1.6s .3s cubic-bezier(.6,0,.3,1) forwards}
+.vault .dr{right:0;transform:translateX(100%);animation:dr 1.6s .3s cubic-bezier(.6,0,.3,1) forwards}
+.vault .dl::after,.vault .dr::after{content:"";position:absolute;top:0;bottom:0;width:18px;background:repeating-linear-gradient(-45deg,var(--yellow) 0 8px,#111 8px 16px)}
+.vault .dl::after{right:0}.vault .dr::after{left:0}
+.vault .in{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:44px;gap:6px;flex-wrap:wrap;padding:20px}
+@keyframes dl{to{transform:none}}@keyframes dr{to{transform:none}}
+/* анимации сцены */
+.morph{animation:morph 1.1s ease-out}
+@keyframes morph{0%{filter:brightness(3) saturate(0);opacity:.3}60%{filter:brightness(1.4)}100%{filter:none;opacity:1}}
+.drop{animation:drop .8s cubic-bezier(.3,1.6,.5,1)}
+@keyframes drop{0%{transform:translateY(-90px);opacity:0}100%{transform:none;opacity:1}}
+.popin{animation:popin .6s cubic-bezier(.3,1.6,.5,1);transform-box:fill-box;transform-origin:50% 100%}
+@keyframes popin{0%{transform:scale(0);opacity:0}100%{transform:none;opacity:1}}
+.burst circle{animation:burst 1s ease-out forwards}
+@keyframes burst{0%{opacity:1;transform:none}100%{opacity:0;transform:translate(var(--dx),var(--dy))}}
+.leave{animation:leave 1.4s ease-in forwards}
+@keyframes leave{0%{opacity:1;transform:none}30%{filter:brightness(.4) sepia(1) hue-rotate(-30deg)}100%{opacity:0;transform:translateY(-60px)}}
+.spot{animation:spot 1.6s ease-in-out infinite}
+@keyframes spot{50%{opacity:.45}}
+.flick{animation:flick 7s infinite}
+@keyframes flick{0%,92%,100%{opacity:1}93%{opacity:.6}94%{opacity:1}96%{opacity:.7}}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}}
+@media(max-width:980px){
+ .game{grid-template-columns:minmax(0,1fr)}
+ .panel{border-left:0;border-top:1px solid var(--line);max-height:none}
+ .stage{min-height:0;position:sticky;top:0;z-index:5;box-shadow:0 8px 20px rgba(0,0,0,.5)}
+}
+@media(max-width:600px){
+ .top{padding:8px 10px;gap:8px}.logo{font-size:20px;margin-right:auto}.logo i{width:24px;height:24px}.chips{margin-left:0;width:100%;order:3;gap:6px}.chips .chip:first-child{display:none}.chip{font-size:12px;padding:3px 10px}.tbtn{height:36px;font-size:13px;padding:0 10px}
+ .params{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .cards,.pick{grid-template-columns:minmax(0,1fr)}
+ .mbox{padding:16px}
+ .speaker{font-size:24px}
+}
+
+/* ===== веер карт ===== */
+.hand{position:fixed;left:0;right:0;bottom:0;z-index:30;pointer-events:none;padding-bottom:env(safe-area-inset-bottom)}
+.hand>*{pointer-events:auto}
+.hand-head{display:flex;align-items:center;gap:8px;max-width:760px;margin:0 auto;padding:6px 14px;background:rgba(18,20,19,.92);border:1px solid var(--line);border-bottom:0;border-radius:14px 14px 0 0;font-size:13px;backdrop-filter:blur(6px)}
+.hand-head b{font-family:"Russo One";font-weight:400;font-size:15px;color:var(--yellow)}
+.hand-head span{color:var(--muted);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hand-act{background:var(--yellow);color:#151515;border:0;border-radius:8px;min-height:32px;padding:0 12px;font-weight:700;cursor:pointer;white-space:nowrap}
+.hand-tog{background:none;border:1px solid var(--line);border-radius:8px;min-width:40px;height:30px;cursor:pointer;color:var(--ink)}
+.hand-fan{--w:92px;display:flex;justify-content:center;align-items:flex-end;padding:14px 12px 12px;background:linear-gradient(rgba(18,20,19,.92),#0d0f0e);border-top:1px solid var(--line);max-height:220px;transition:max-height .3s,padding .3s;overflow:hidden}
+.hand-fan.col{max-height:0;padding-top:0;padding-bottom:0}
+.hc{position:relative;flex:none;width:var(--w);height:calc(var(--w)*1.38);margin-left:-8px;border-radius:10px;border:1px solid #cfc7b1;background:#f4f1e8;color:#1a1a1a;padding:8px 7px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;cursor:pointer;transform:translateY(var(--ty)) rotate(var(--rot));transform-origin:50% 130%;transition:transform .2s,box-shadow .2s;box-shadow:0 6px 16px rgba(0,0,0,.45);font:inherit}
+.hc:first-child{margin-left:0}
+.hc:hover,.hc:focus-visible{transform:translateY(calc(var(--ty) - 16px)) rotate(var(--rot));z-index:3}
+.hc:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+.hci{font-size:20px;line-height:1}
+.hct{font-size:9.5px;letter-spacing:.05em;text-transform:uppercase;color:#7a6e55;font-weight:700}
+.hcv{font-size:12px;font-weight:600;line-height:1.2;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.hcq{margin:auto;font-family:"Russo One";font-size:30px;color:var(--yellow)}
+.hcb{position:absolute;right:5px;top:5px;font-size:10px;font-weight:700;background:#1a1a1a;color:var(--yellow);border-radius:6px;padding:1px 5px}
+.hc.open{background:#fff8d6;border-color:var(--yellow)}
+.hc.down{background:repeating-linear-gradient(-45deg,#2a2a1c 0 9px,#1a1a14 9px 18px);border:2px solid var(--yellow);color:var(--yellow)}
+.hc.down .hct{color:var(--yellow)}
+.hc.down.open{background:#fff8d6;color:#1a1a1a;border-color:var(--yellow)}
+.hc.sp{background:#1a1a1a;color:var(--ink);border:2px dashed var(--yellow)}
+.hc.sp .hct{color:var(--yellow)}
+.hc.used{opacity:.45}
+.hc.can{box-shadow:0 0 0 3px var(--yellow),0 8px 22px rgba(255,212,0,.35);animation:canp 1.4s ease-in-out infinite}
+@keyframes canp{50%{box-shadow:0 0 0 3px var(--yellow),0 8px 30px rgba(255,212,0,.6)}}
+.hand-fan.deal .hc{animation:dealin .6s cubic-bezier(.2,.9,.3,1.2) both;animation-delay:calc(var(--i)*70ms)}
+@keyframes dealin{from{transform:translateY(160px) rotate(0);opacity:0}}
+.has-hand .panel{padding-bottom:230px}
+.has-hand.hand-col .panel{padding-bottom:70px}
+/* ===== карта в центре ===== */
+.bigwrap{position:fixed;inset:0;z-index:60;background:rgba(5,6,6,0);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:16px;transition:background .25s}
+.bigwrap.on{background:rgba(5,6,6,.8);backdrop-filter:blur(3px)}
+.bigwrap.off{background:rgba(5,6,6,0);opacity:0;transition:opacity .25s,background .25s}
+.bigcard{width:min(300px,78vw);min-height:min(400px,60vh);border-radius:18px;background:#f4f1e8;color:#1a1a1a;padding:22px 20px;display:flex;flex-direction:column;gap:6px;box-shadow:0 30px 80px rgba(0,0,0,.7);border:2px solid #cfc7b1;transition:transform .25s}
+.bigcard.flipping{transform:rotateY(90deg)!important;transition:transform .25s ease-in}
+.bc-icon{font-size:54px;line-height:1}
+.bc-cat{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#7a6e55;font-weight:700}
+.bc-val{font-family:"Russo One";font-size:26px;line-height:1.15;margin-top:8px;overflow-wrap:anywhere}
+.bc-sub{font-size:15px;color:#5b5b5b}
+.bc-state{margin-top:auto;font-size:13px;padding:8px 10px;border-radius:10px;background:#e9e3d2;color:#4a4232}
+.bigcard.open{border-color:var(--yellow);background:#fff8d6}
+.bigcard.open .bc-state{background:#1a1a1a;color:var(--yellow)}
+.bigcard.down{background:repeating-linear-gradient(-45deg,#2a2a1c 0 16px,#1a1a14 16px 32px);border-color:var(--yellow);color:var(--yellow)}
+.bigcard.down .bc-cat{color:var(--yellow)}
+.bigcard.down .bc-val{font-size:80px;text-align:center;margin:auto}
+.bigcard.down .bc-state{background:rgba(0,0,0,.5);color:var(--ink)}
+.bigcard.sp{background:#1a1a1a;color:var(--ink);border:2px dashed var(--yellow)}
+.bigcard.sp .bc-cat{color:var(--yellow)}
+.bigcard.sp .bc-sub{color:var(--muted)}
+.bigcard.sp .bc-state{background:#2a2d2b;color:var(--ink)}
+.bc-body{width:min(420px,92vw);display:flex;flex-direction:column;gap:10px}
+.bc-note{margin:0;text-align:center;color:var(--ink);font-size:14px}
+.bc-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.bc-actions .btn{flex:1 1 150px}
+.bc-actions.grid .btn{flex:1 1 40%}
+@media(max-width:600px){
+ /* на телефоне карты лежат внахлёст, как в руке: виден значок и подпись сбоку */
+ .hand-fan{--w:70px;justify-content:flex-start;padding:12px 12px 6px 16px}
+ .hc{height:104px;margin-left:calc((100vw - 34px - var(--w)) / (var(--n) - 1) - var(--w));padding:6px 5px;transform:translateY(calc(var(--ty) * .6)) rotate(calc(var(--rot) * .6))}
+ .hc:hover,.hc:focus-visible{transform:translateY(calc(var(--ty) * .6 - 10px)) rotate(calc(var(--rot) * .6))}
+ .hci{font-size:17px}
+ .hct{writing-mode:vertical-rl;transform:rotate(180deg);font-size:8.5px;letter-spacing:.08em;margin-top:4px;max-height:66px;overflow:hidden}
+ .hcv{display:none}
+ .hc:last-child .hcv{display:-webkit-box;position:absolute;left:24px;right:5px;top:30px;font-size:10.5px}
+ .hc:last-child .hct{position:absolute;left:5px;top:30px}
+ .hcb{left:4px;right:auto;top:auto;bottom:4px}
+ .hc:last-child .hcb{left:auto;right:4px}
+ .hcq{position:absolute;right:4px;top:4px;font-size:16px;margin:0}
+ .hand-head{border-radius:0;padding:5px 10px}
+ .has-hand .panel{padding-bottom:180px}
+}
+@media(min-width:601px) and (max-width:1000px){.hand-fan{--w:76px}.hc{margin-left:-12px}}
+
+/* ===== сетевая версия ===== */
+.home{position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;padding:16px;background:radial-gradient(ellipse at 50% 30%,rgba(22,24,23,.55),rgba(10,11,11,.92));overflow:auto}
+.home.on{display:flex}
+.home-card{width:min(440px,100%);background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:24px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.logo.big{font-size:38px;gap:14px}.logo.big i{width:42px;height:42px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#151716;border:1px solid var(--line);border-radius:12px;padding:4px}
+.tabs button{min-height:42px;border:0;border-radius:9px;background:none;cursor:pointer;font-weight:600;color:var(--muted)}
+.tabs button.on{background:var(--yellow);color:#151515}
+.roomcode{font-family:"Russo One";font-size:52px;letter-spacing:.14em;color:var(--yellow);line-height:1.1}
+.yourturn{background:rgba(255,212,0,.12);border:1px solid var(--yellow);border-radius:10px;padding:10px 12px;margin:4px 0 0;font-size:15px}
+.vgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.vbtn.on{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+.vbtn.ghost.on{background:#555;border-color:#555}
+.pin{text-align:center;margin:4px 0 0}
+.chip.net{color:var(--green);padding:4px 9px}
+.chip.net.bad{color:var(--red);animation:spot 1s infinite}
+.toast.bad{border-color:var(--red)}
+#inv{font-size:13px;min-height:44px}
+@media(min-width:981px){.hand{right:390px}}
+
+/* ===== 3D-стол и голосовой чат ===== */
+#three{position:relative;width:100%;height:100%;min-height:360px;background:#0b0d0c}
+#three[hidden]{display:none}
+.is3d .stage{height:calc(100vh - 62px);align-items:stretch}
+.stagebar{position:absolute;top:10px;left:10px;right:10px;display:flex;gap:6px;z-index:6;pointer-events:none;flex-wrap:wrap;align-items:center}
+.stagebar>*{pointer-events:auto}
+.sbtn{min-height:40px;padding:6px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:rgba(12,14,13,.8);color:var(--ink);font:600 14px Rubik,system-ui,sans-serif;backdrop-filter:blur(4px);cursor:pointer;white-space:nowrap}
+.sbtn:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+.sbtn.mic{background:var(--yellow);color:#151515;border-color:var(--yellow)}
+.sbtn.mic.on{background:var(--green);border-color:var(--green);color:#0c1a0d}
+.sbtn.mic.off{background:#3a3d3c;color:var(--ink);border-color:#666}
+.sbtn:disabled{opacity:.7;cursor:wait}
+[data-vk].talking{box-shadow:inset 4px 0 0 var(--green),0 0 0 2px rgba(95,208,104,.55)}
+@media(max-width:980px){.is3d .stage{height:min(46vh,480px)}#three{min-height:0}}
+@media(max-width:600px){.sbtn{min-height:36px;padding:5px 11px;font-size:13px}.stagebar{top:6px;left:6px;right:6px}}
+
+#scene text{font-family:Rubik,system-ui,sans-serif}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="logo"><i></i>БУНКЕР</div>
+  <div class="chips" id="chips"></div>
+  <button class="tbtn" data-act="rules">Правила</button>
+  <button class="tbtn" data-act="snd" aria-label="Звук">🔊</button>
+  <button class="tbtn" data-act="exit">Выйти</button>
+</header>
+<main class="game">
+  <section class="stage"><div class="stagebar" id="stagebar"></div><div id="three" hidden></div><div class="scene-wrap"><svg id="scene" viewBox="0 0 1200 724" role="img" aria-label="Стол в бункере с игроками"></svg></div></section>
+  <aside class="panel" id="panel"></aside>
+</main>
+<div class="hand" id="hand"></div>
+<div class="modal" id="modal"></div>
+<div class="home" id="home"></div>
+<script>
+// ⚙️ Для GitHub Pages: вставьте между кавычками ссылку на веб-приложение Apps Script (…/exec).
+// В самом Apps Script оставьте пустым.
+const API_URL = '';
+// ===== КОНТЕНТ ИГРЫ «БУНКЕР» =====
+// Теги навыков: по ним угрозы проверяют, кто из выживших может помочь.
+const TAGS = {med:'медицина',psy:'психология',tech:'техника',build:'строительство',food:'еда',agri:'растения',combat:'оборона',chem:'химия',radio:'связь',water:'вода',elec:'энергия',fire:'пожары',animals:'животные',lead:'лидерство',survive:'выживание',clean:'гигиена',morale:'боевой дух',sci:'наука',it:'компьютеры'};
+
+const CATS = [
+  {k:'prof',  t:'Профессия', i:'💼'},
+  {k:'bio',   t:'Биология',  i:'🧬'},
+  {k:'health',t:'Здоровье',  i:'❤️'},
+  {k:'hobby', t:'Хобби',     i:'🎯'},
+  {k:'bag',   t:'Багаж',     i:'🎒'},
+  {k:'fact',  t:'Факт',      i:'📜'},
+  {k:'phobia',t:'Фобия',     i:'😱'},
+  {k:'trait', t:'Характер',  i:'🧠'}
+];
+
+// [название, теги, что надето (через пробел), что в руке]
+const PROFS = [
+ ['Хирург','med','surgcap mask','svg:scalpel'],['Терапевт','med','stetho','🌡️'],['Фельдшер','med','stetho','💉'],['Стоматолог','med','headmirror mask','🦷'],
+ ['Акушер-гинеколог','med','stetho','🍼'],['Ветеринар','animals med','stetho','🦴'],['Фармацевт','med chem','coat','💊'],
+ ['Вирусолог','med sci chem','coat mask','🧪'],['Эпидемиолог','med clean','coat mask','🦠'],['Психолог','psy','','📝'],['Психиатр','psy med','coat','🧠'],
+ ['Химик','chem sci','coat goggles','⚗️'],['Биолог','sci agri','coat','🔬'],['Физик-ядерщик','sci chem','coat','⚛️'],['Эколог','sci water','','🌿'],
+ ['Геолог','survive sci','hardhat','💎'],['Инженер-электрик','elec tech','hardhat','💡'],['Инженер-механик','tech','hardhat','🔧'],
+ ['Сантехник','water tech','flatcap','svg:plunger'],['Строитель','build','hardhat hivis','🔨'],['Архитектор','build','','📐'],['Сварщик','tech build','weldmask','🔥'],
+ ['Плотник','build','apron','svg:saw'],['Шахтёр','build survive','hardhat headlamp','⛏️'],['Кузнец','tech build','apron','⚒️'],['Электрик','elec','hivis','🔌'],
+ ['Радиоинженер','radio elec','headset','📻'],['Программист','it','headset','💻'],['Системный администратор','it radio','headset lanyard','💾'],
+ ['Повар','food','chef','🍳'],['Кондитер','food morale','chef','🧁'],['Пекарь','food','chef apron','🥖'],['Бариста','morale','apron','☕'],
+ ['Официант','morale','bowtie','svg:tray'],['Сомелье','food','bowtie','🍷'],['Фермер','agri food','straw','🥕'],['Агроном','agri sci','straw','🌱'],
+ ['Пчеловод','agri animals','beenet','🍯'],['Военный','combat lead','mil medals',''],['Полицейский','combat lead','police badge','🚨'],
+ ['Сапёр','combat chem','mil','💣'],['Телохранитель','combat','sunglasses earpiece',''],['Охотник','combat survive food','huntcap','🦆'],
+ ['Пожарный','fire build','firehelm','🧯'],['Спасатель МЧС','survive fire med','rescuehelm','🔦'],['Альпинист','survive','rope','🧭'],
+ ['Пилот','tech survive','pilot','✈️'],['Моряк','survive water','captain','⚓'],['Полярник','survive elec','ushanka','🐧'],
+ ['Кинолог','animals combat','','🐕'],['Учитель','psy morale','','📚'],['Священник','psy morale','collar','🕯️'],
+ ['Дипломат','psy lead','flagpin','💼'],['Политик','lead','flagpin','🎤'],['Юрист','lead','','⚖️'],['Менеджер','lead','lanyard','📋'],['Бухгалтер','','','🧮'],
+ ['Журналист','radio','lanyard','🎙️'],['Блогер','morale','','📱'],['Актёр','morale','','🎭'],['Музыкант','morale','headset','🎷'],
+ ['Художник','morale','beret','🎨'],['Писатель','morale','','🖋️'],['Фитнес-тренер','morale','whistle','svg:dumbbell'],['Детский аниматор','morale','partyhat clownnose','🎈'],
+ ['Парикмахер','clean morale','','✂️'],['Уборщик','clean','','🧹'],['Портной','','tape','🧵'],['Таксист','','flatcap','🚕'],
+ ['Астроном','sci radio','','🔭'],['Метеоролог','sci radio','','☂️'],['Студент','','','📖'],['Безработный','','','📰'],
+ ['Стилист','morale','','💄'],['Каскадёр','survive','bandana','🎬'],['Кладовщик','food','hivis','📦']
+];
+
+// здоровье: n — название, good — без минусов, sev — есть тяжесть, vis — как видно на персонаже (через пробел), g/maxAge — ограничения
+const HEALTH = [
+ {n:'Полностью здоров',good:1},{n:'Отличный иммунитет',good:1},{n:'Спортивная форма',good:1},{n:'Идеальное зрение',good:1},
+ {n:'Астма',sev:1,vis:'inhaler'},{n:'Сахарный диабет',sev:1},{n:'Гипертония',sev:1,vis:'rednose'},{n:'Близорукость',sev:1,vis:'glasses'},
+ {n:'Мигрени',sev:1,vis:'bandage'},{n:'Сломана рука',vis:'sling'},{n:'Аллергия на пыль',sev:1,vis:'rednose redeyes'},{n:'Бесплодие'},
+ {n:'Хроническая бессонница',vis:'eyebags'},{n:'Глухота на одно ухо',vis:'hearing'},{n:'Протез ноги',vis:'cane'},{n:'Анемия',sev:1,vis:'pale'},
+ {n:'Депрессия',sev:1,vis:'sad'},{n:'Паническое расстройство',sev:1},{n:'Эпилепсия',sev:1},{n:'Аритмия',sev:1},
+ {n:'Рак в ремиссии'},{n:'Беременность, 3 месяц',g:'Ж',maxAge:44},{n:'Дальтонизм'},{n:'Сколиоз',sev:1,vis:'tilt'},
+ {n:'Курит 20 лет'},{n:'Ожирение',sev:1,vis:'fat'},{n:'Сотрясение мозга',vis:'bandage'},{n:'Перелом ноги',vis:'cane'},{n:'Гастрит',sev:1},
+ {n:'Рога',vis:'horns'},{n:'Хвост',vis:'tail'},{n:'Слепота',vis:'blind'},{n:'Полная глухота',vis:'hearing hearing2'},{n:'Немота',vis:'mute'},
+ {n:'Альбинизм',vis:'albino'},{n:'Витилиго',vis:'vitiligo'},{n:'Облысение',vis:'bald'},{n:'Шрам через всё лицо',vis:'scar'},
+ {n:'Нет одного глаза',vis:'eyepatch'},{n:'Нет правой руки',vis:'noarm'},{n:'Паралич ног',vis:'wheelchair'},{n:'Карликовость',vis:'small'},
+ {n:'Гигантизм',vis:'big'},{n:'Ветрянка',vis:'spots'},{n:'Горб',vis:'hump'},{n:'Жабры',vis:'gills'},{n:'Косоглазие',vis:'crosseyes'},
+ {n:'Простуда',vis:'rednose'},{n:'Конъюнктивит',vis:'redeyes'},{n:'Заикание'},{n:'Бородавка на носу',vis:'wart'}
+];
+const SEV = ['лёгкая форма','средняя тяжесть','тяжёлая форма'];
+
+// [название, теги, значок]
+const HOBBIES = [
+ ['Рыбалка','food survive','🎣'],['Охота','combat food survive','🦌'],['Садоводство','agri','🌻'],['Кулинария','food','🍳'],
+ ['Стрельба по мишеням','combat','🎯'],['Бокс','combat','🥊'],['Йога','psy','🧘'],['Шахматы','lead','♟️'],
+ ['Радиолюбитель','radio elec','📻'],['Ремонт техники','tech','🔧'],['Вязание','','🧶'],['Игра на гитаре','morale','🎸'],
+ ['Пение','morale','🎤'],['Танцы','morale','💃'],['Туризм','survive','🥾'],['Скалолазание','survive','🧗'],
+ ['Курсы первой помощи','med','🩹'],['Химические опыты','chem','🧪'],['Программирование','it','💻'],['Видеоигры','','🎮'],
+ ['Научпоп-книги','sci','📚'],['Нумизматика','','💰'],['Пчеловодство','agri animals','🐝'],['Столярное дело','build','🔨'],
+ ['Фотография','','📷'],['Астрономия','sci','🔭'],['Паркур','survive','🏃'],['Медитация','psy','☯️'],
+ ['Стендап','morale','🎭'],['Настольные игры','morale','🎲'],['Выживание в дикой природе','survive food','🏕️'],
+ ['Дрессировка собак','animals','🐕'],['Сварка','tech build','⚙️'],['Электроника','elec tech','🔌'],
+ ['Самогоноварение','chem morale','🍶'],['Боевые искусства','combat','🥋'],['Плавание','survive','🏊'],
+ ['Изучение языков','psy','🗣️'],['Гидропоника','agri sci','🌱'],['Сериалы','','📺'],['Фокусы','morale','🎩'],
+ ['Волонтёрство','psy med','🤝'],['Велоспорт','','🚴'],['Оригами','','🦢']
+];
+
+// [название, теги, значок или svg:…]
+const BAGGAGE = [
+ ['Пистолет с 6 патронами','combat','svg:pistol'],['Охотничье ружьё','combat food','svg:rifle'],['Аптечка','med','svg:medkit'],
+ ['Охотничий нож','combat survive','🔪'],['Топор','build combat','🪓'],['Ящик с инструментами','tech build','🧰'],
+ ['Рация','radio','📻'],['Мощный фонарь','survive','🔦'],['Семена овощей','agri food','🌱'],['Ящик консервов','food','🥫'],
+ ['Фильтр для воды','water','💧'],['Солнечная панель','elec','☀️'],['Автомобильный аккумулятор','elec','🔋'],
+ ['Огнетушитель','fire','🧯'],['Респиратор и защитные очки','chem clean','🥽'],['Гитара','morale','🎸'],
+ ['Книга «Как выжить»','survive','📕'],['Медицинская энциклопедия','med sci','📚'],['Ноутбук на солнечной зарядке','it','💻'],
+ ['Кошка','morale animals','🐈'],['Овчарка','animals combat','🐕'],['Пара кур','food animals','🐔'],
+ ['Бутылка виски','morale','🥃'],['Колода карт','morale','🃏'],['Палатка','survive','⛺'],['Компас и карта','survive','🧭'],
+ ['Удочка','food','🎣'],['Лук и стрелы','combat food','🏹'],['Набор химреактивов','chem','🧪'],['Антибиотики','med','💊'],
+ ['Мешок риса','food','🍚'],['Счётчик Гейгера','chem sci','☢️'],['Динамит','combat build','🧨'],['Кирка','build','⛏️'],
+ ['Свечи и спички','survive','🕯️'],['Мыло и шампунь','clean','🧼'],['Плюшевый мишка','morale','🧸'],['Слиток золота','','💰'],
+ ['Бинокль','survive','🔭'],['Шахматы','morale','♟️'],['Кофемашина','morale','☕'],['Аквариум с рыбками','','🐠'],
+ ['Наручники','combat','⛓️'],['Бензиновый генератор','elec tech','⚡'],['Шприцы и обезболивающее','med','💉'],
+ ['Велосипед-генератор','elec','🚲'],['Набор для шитья','','🧵'],['Энергетики, 2 ящика','morale','🥤']
+];
+
+// {а} — окончание для женщин, {ый|ая} — две формы. [текст, теги]
+const FACTS = [
+ ['Служил{а} в спецназе','combat'],['Знает азбуку Морзе','radio'],['Окончил{а} курсы выживания','survive'],
+ ['Умеет принимать роды','med'],['Умеет зашивать раны','med'],['В прошлом — хакер','it'],['Прожил{а} 5 лет в тайге','survive food'],
+ ['Готовил{а} в армейской столовой','food'],['Может собрать радиоприёмник','radio elec'],['Чемпион по армрестлингу','combat'],
+ ['Знает 6 языков','psy'],['Фотографическая память','sci'],['Пережил{а} авиакатастрофу','survive'],
+ ['Сидел{а} в тюрьме за мошенничество',''],['Был{а} в секте 3 года',''],['Видел{а} НЛО',''],['Выиграл{а} в лотерею',''],
+ ['Громко храпит',''],['Ходит во сне',''],['Ведёт тайный дневник обо всех',''],['Знает, где есть ещё один бункер','survive'],
+ ['Владеет гипнозом','psy'],['Тайно влюбл{ён|ена} в соседа справа',''],['Работал{а} в морге','med'],['Не ест мясо',''],
+ ['Не умеет плавать',''],['Умеет варить мыло','clean chem'],['Разводил{а} кроликов','animals food'],
+ ['Сдавал{а} кровь 40 раз','med'],['Умеет водить танк','combat tech'],['В прошлом — депутат','lead'],
+ ['Капитан команды КВН','morale'],['Мастер спорта по стрельбе','combat'],['Чинил{а} подводные лодки','tech'],
+ ['Знает все съедобные грибы','food survive'],['Ворует по мелочи',''],['Врёт, когда нервничает',''],
+ ['Спас{ла} троих из пожара','fire'],['Построил{а} дом своими руками','build'],['Бросил{а} медицинский на 5 курсе','med'],
+ ['Работал{а} вожатым в лагере','lead morale'],['Победил{а} в «Своей игре»','sci'],['Умеет очищать воду','water'],
+ ['Работал{а} на АЭС','elec chem'],['Вывел{а} новый сорт томатов','agri'],['Может не спать трое суток',''],
+ ['Татуировка с картой клада',''],['Работал{а} диджеем на радио','radio morale'],['Долж{ен|на} мафии крупную сумму',''],
+ ['Отлично стреляет из лука','combat'],['Был{а} в браке 5 раз',''],['Чинит всё изолентой','tech'],
+ ['Дрессировал{а} цирковых медведей','animals'],['Умеет тушить пожары','fire'],['Знает рецепт пороха','chem combat']
+];
+
+// k — ключ страха, который мешает справиться с угрозой
+const PHOBIAS = [
+ {n:'Нет фобий'},{n:'Клаустрофобия — страх замкнутых пространств',k:'closed'},{n:'Никтофобия — страх темноты',k:'dark'},
+ {n:'Арахнофобия — страх пауков',k:'insects'},{n:'Гемофобия — страх крови',k:'blood'},{n:'Агорафобия — страх открытых пространств',k:'open'},
+ {n:'Акрофобия — страх высоты'},{n:'Мизофобия — страх грязи',k:'dirt'},{n:'Танатофобия — страх смерти'},
+ {n:'Социофобия — страх людей',k:'people'},{n:'Гидрофобия — страх воды',k:'water'},{n:'Кинофобия — страх собак',k:'dogs'},
+ {n:'Энтомофобия — страх насекомых',k:'insects'},{n:'Пирофобия — страх огня',k:'fire'},{n:'Трипофобия — страх скоплений дыр'},
+ {n:'Номофобия — страх остаться без телефона'},{n:'Аутофобия — страх одиночества'},{n:'Мусофобия — страх мышей и крыс',k:'rats'},
+ {n:'Трипанофобия — страх уколов',k:'blood'},{n:'Хронофобия — страх времени'},{n:'Ипохондрия — страх заболеть',k:'sick'},
+ {n:'Тафефобия — страх быть похороненным заживо',k:'closed'},{n:'Офидиофобия — страх змей'},{n:'Ахлуофобия — страх ночи',k:'dark'}
+];
+
+// [название, теги, выражение лица]
+const TRAITS = [
+ ['Прирождённ{ый|ая} лидер','lead','calm'],['Миротворец','psy','happy'],['Весельчак','morale','happy'],['Вспыльчив{ый|ая}','','angry'],['Труслив{ый|ая}','','worried'],
+ ['Честн{ый|ая}','','calm'],['Лжив{ый|ая}','','sly'],['Оптимист','morale','happy'],['Пессимист','','sad'],['Эгоист','','sly'],['Альтруист','psy','happy'],
+ ['Хладнокровн{ый|ая}','combat','calm'],['Паникёр','','worried'],['Трудоголик','','calm'],['Лентяй','','sleepy'],['Харизматичн{ый|ая}','lead','wink'],
+ ['Замкнут{ый|ая}','','sad'],['Педант','','calm'],['Ревнив{ый|ая}','','angry'],['Мстительн{ый|ая}','','angry'],['Хитр{ый|ая}','','sly'],['Наивн{ый|ая}','','happy'],
+ ['Упрям{ый|ая}','','angry'],['Заботлив{ый|ая}','psy','happy'],['Конфликтн{ый|ая}','','angry'],['Терпелив{ый|ая}','psy','calm'],['Скандалист','','angry'],
+ ['Душа компании','morale','happy'],['Параноик','','worried'],['Сострадательн{ый|ая}','psy','happy']
+];
+
+const SPECIALS = [
+ {id:'double',  t:'Двойной голос',   d:'В текущем голосовании твой голос считается за два.', when:'vote'},
+ {id:'immune',  t:'Иммунитет',       d:'В текущем голосовании голоса против тебя не учитываются.', when:'vote'},
+ {id:'veto',    t:'Вето',            d:'Отмени итог голосования — в этом раунде никто не уходит.', when:'result'},
+ {id:'newprof', t:'Смена профессии', d:'Получи новую случайную профессию.', when:'any'},
+ {id:'newhealth',t:'Новое здоровье', d:'Замени своё здоровье на случайное. Может стать и хуже!', when:'any'},
+ {id:'cure',    t:'Лекарство',       d:'Полностью вылечи любого игрока, можно себя. Его здоровье откроется.', when:'any', target:'any'},
+ {id:'swapbag', t:'Обмен багажом',   d:'Поменяйся багажом с выбранным игроком. Оба багажа откроются.', when:'any', target:'other'},
+ {id:'swapfact',t:'Обмен фактами',   d:'Поменяйся фактом с выбранным игроком. Оба факта откроются.', when:'any', target:'other'},
+ {id:'expose',  t:'Разоблачение',    d:'Открой случайную закрытую карту выбранного игрока.', when:'any', target:'other'},
+ {id:'peek',    t:'Шпионаж',         d:'Тайно посмотри одну закрытую карту выбранного игрока.', when:'any', target:'other'}
+];
+
+const BUNKER_FEATURES = [
+ ['Медблок','med','🏥'],['Оружейная','combat','🛡️'],['Гидропонная теплица','agri food','🌿'],['Мастерская','tech build','🔧'],
+ ['Радиорубка','radio','📡'],['Система очистки воды','water','💧'],['Дизельный генератор','elec','⚡'],['Библиотека','sci','📚'],
+ ['Спортзал','morale','🏋️'],['Кинозал','morale','🎬'],['Химлаборатория','chem sci','🧪'],['Склад консервов','food','🥫'],
+ ['Пожарная система','fire','🧯'],['Серверная','it','🖥️'],['Душевые и прачечная','clean','🚿'],['Детская комната','','🧸'],
+ ['Комната отдыха с психологом','psy','🛋️'],['Кладовая с семенами','agri','🌾']
+];
+
+// Общие угрозы: c — какие навыки помогают, fear — какая фобия мешает
+const THREATS = [
+ {e:'🦠',t:'Вспышка инфекции',d:'Несколько человек слегли с температурой. Болезнь быстро распространяется.',c:'med clean',fear:'sick'},
+ {e:'🔥',t:'Пожар на складе',d:'Короткое замыкание — и склад с припасами в огне.',c:'fire tech',fear:'fire'},
+ {e:'⚡',t:'Отказ генератора',d:'Генератор заглох. Через сутки отключатся вентиляция и свет.',c:'elec tech',fear:'dark'},
+ {e:'💧',t:'Заражённая вода',d:'Вода из скважины помутнела и пахнет химией.',c:'water chem'},
+ {e:'🐀',t:'Крысы в продуктах',d:'Крысы прогрызли мешки и добрались до запасов еды.',c:'animals clean',fear:'rats'},
+ {e:'🌬️',t:'Сломалась вентиляция',d:'Воздух спёртый, углекислого газа всё больше.',c:'tech build',fear:'closed'},
+ {e:'🧱',t:'Обвал тоннеля',d:'Часть потолка рухнула и завалила проход к складу.',c:'build',fear:'closed'},
+ {e:'🔫',t:'Мародёры у входа',d:'Вооружённая банда требует открыть дверь и отдать припасы.',c:'combat lead'},
+ {e:'😤',t:'Бунт в бункере',d:'Двое не поделили еду. Остальные разделились на два лагеря.',c:'psy lead',fear:'people'},
+ {e:'🍞',t:'Еда заканчивается',d:'Запасов оказалось вдвое меньше, чем написано в описи.',c:'food agri'},
+ {e:'😶',t:'Массовая апатия',d:'Люди перестают вставать с кроватей. Пропал смысл бороться.',c:'psy morale'},
+ {e:'📻',t:'Сигнал спасателей',d:'Сквозь помехи слышен сигнал. Ответить — шанс на спасение.',c:'radio it'},
+ {e:'🩸',t:'Срочная операция',d:'У одного из выживших аппендицит. Без операции он умрёт.',c:'med',fear:'blood'},
+ {e:'🐺',t:'Стая одичавших собак',d:'Собаки подкопались под внешнюю стену бункера.',c:'combat animals',fear:'dogs'},
+ {e:'🥀',t:'Гибель теплицы',d:'Растения в теплице чернеют и вянут.',c:'agri sci'},
+ {e:'🔒',t:'Заклинило гермодверь',d:'Механизм двери заклинило — ни выйти, ни впустить.',c:'tech build',fear:'closed'},
+ {e:'💻',t:'Сбой жизнеобеспечения',d:'Компьютер бункера выдаёт ошибки и отключает системы.',c:'it elec'},
+ {e:'🤢',t:'Отравление',d:'Консервы испортились. Половина выживших отравилась.',c:'med food chem'},
+ {e:'🧭',t:'Нужна разведка',d:'Еда кончится через месяц. Кто-то должен выйти на поверхность.',c:'survive combat',fear:'open'},
+ {e:'🚪',t:'Чужак у двери',d:'Раненый незнакомец просит впустить. Он может быть заражён — или полезен.',c:'psy med lead'},
+ {e:'🌡️',t:'Отказ отопления',d:'Котёл сломался, в бункере +5 °C, и становится холоднее.',c:'tech elec build'},
+ {e:'🧠',t:'Нервный срыв',d:'Один из выживших в истерике и грозится открыть дверь.',c:'psy'},
+ {e:'🦴',t:'Тяжёлая травма',d:'При разборе завала человеку придавило ногу. Нужна помощь, иначе заражение.',c:'med',fear:'blood'},
+ {e:'🪳',t:'Тараканы повсюду',d:'Насекомые заполонили кухню и склад, еда под угрозой.',c:'clean chem',fear:'insects'}
+];
+
+// Катастрофы: у каждой своя особая угроза (th)
+const CATASTROPHES = [
+ {e:'☢️',t:'Ядерная война',d:'Сверхдержавы обменялись ударами. Города в руинах, на поверхности радиация и ядерная зима.',y:[3,10],
+  th:{e:'☢️',t:'Радиоактивная пыль',d:'Через щель в шлюзе в бункер проникла радиоактивная пыль.',c:'chem sci clean',fear:'dirt'}},
+ {e:'🧟',t:'Зомби-апокалипсис',d:'Неизвестный вирус превращает людей в агрессивных мертвецов. Один укус — и через час ты один из них.',y:[2,6],
+  th:{e:'🧟',t:'Укушенный среди вас',d:'Один из выживших скрыл укус. Через пару часов он обратится.',c:'med combat',fear:'blood'}},
+ {e:'☄️',t:'Падение астероида',d:'В океан упал астероид диаметром 10 км. Цунами, пожары, пепел закрыл солнце.',y:[2,8],
+  th:{e:'🌑',t:'Нехватка света',d:'Солнца нет. Теплица и люди без света слабеют.',c:'elec agri',fear:'dark'}},
+ {e:'🌋',t:'Извержение супервулкана',d:'Проснулся Йеллоустон. Пепел накрыл полпланеты, наступила вулканическая зима.',y:[2,7],
+  th:{e:'🌋',t:'Пепел в фильтрах',d:'Вулканический пепел забил воздушные фильтры. Дышать всё труднее.',c:'tech clean'}},
+ {e:'🌊',t:'Всемирный потоп',d:'Ледники растаяли за месяц. Вода поднялась на 70 метров, суша почти исчезла.',y:[3,9],
+  th:{e:'🌊',t:'Вода прорвалась внутрь',d:'Нижний уровень затопило. Насосы не справляются.',c:'build water tech',fear:'water'}},
+ {e:'🤖',t:'Восстание машин',d:'Искусственный интеллект решил, что люди — угроза. Дроны охотятся на всё живое.',y:[3,12],
+  th:{e:'🤖',t:'Дрон-разведчик',d:'Дрон машин нашёл вентиляционную шахту и вызывает подкрепление.',c:'it combat elec'}},
+ {e:'👽',t:'Вторжение пришельцев',d:'Корабли пришельцев зависли над столицами и выкачивают атмосферу.',y:[2,10],
+  th:{e:'👽',t:'Сигнал засекли',d:'Пришельцы засекли радиосигнал бункера. Его нужно заглушить и запутать следы.',c:'radio it sci'}},
+ {e:'🧊',t:'Новый ледниковый период',d:'Гольфстрим остановился. На улице −60 °C, снег не тает даже летом.',y:[4,15],
+  th:{e:'🧊',t:'Лютый холод',d:'Отопление не справляется с морозом. Трубы лопаются одна за другой.',c:'elec tech build'}},
+ {e:'☀️',t:'Солнечная супервспышка',d:'Вспышка выжгла озоновый слой. Днём на поверхности смертельный ультрафиолет.',y:[2,6],
+  th:{e:'🕶️',t:'Ожоги и слепота',d:'Разведчик вернулся с ожогами и повреждёнными глазами.',c:'med',fear:'blood'}},
+ {e:'🍄',t:'Грибная пандемия',d:'Мутировавший гриб-паразит захватывает нервную систему людей и животных.',y:[2,7],
+  th:{e:'🍄',t:'Споры в бункере',d:'На стенах склада появилась плесень того самого гриба.',c:'chem sci clean',fear:'sick'}},
+ {e:'⚡',t:'Электромагнитный импульс',d:'Вся электроника на планете сгорела. Ни света, ни связи, ни транспорта.',y:[1,5],
+  th:{e:'⚡',t:'Сгоревшие приборы',d:'Повторный импульс вывел из строя все приборы бункера.',c:'elec tech radio',fear:'dark'}},
+ {e:'🧬',t:'Мутанты',d:'Утечка из секретной лаборатории. Животные и люди мутируют и звереют.',y:[3,8],
+  th:{e:'🧬',t:'Мутант у двери',d:'Огромный мутант пытается выломать гермодверь.',c:'combat build'}},
+ {e:'🏜️',t:'Великая засуха',d:'Дожди прекратились, реки высохли. Пресная вода стала дороже золота.',y:[2,6],
+  th:{e:'🏜️',t:'Последняя вода',d:'Вода в цистернах убывает быстрее, чем рассчитывали.',c:'water sci'}},
+ {e:'🐜',t:'Гигантские насекомые',d:'Насекомые выросли до размеров собаки и пожирают всё на своём пути.',y:[2,6],
+  th:{e:'🐜',t:'Гнездо в вентиляции',d:'Гигантские муравьи строят гнездо прямо в вентиляционной шахте.',c:'combat chem fire',fear:'insects'}},
+ {e:'🌪️',t:'Мега-ураганы',d:'Климат сошёл с ума: ураганы до 400 км/ч не стихают ни на день.',y:[1,4],
+  th:{e:'🌪️',t:'Сорвало антенну',d:'Ураган сорвал антенну и повредил верхний шлюз.',c:'build radio tech'}},
+ {e:'☣️',t:'Химическая катастрофа',d:'Взрыв на заводе выпустил ядовитое облако, ветер разнёс его по континенту.',y:[1,5],
+  th:{e:'☣️',t:'Ядовитый туман',d:'Ядовитое облако просачивается через шлюз.',c:'chem clean'}},
+ {e:'🦇',t:'Нашествие вампиров',d:'Древний вирус пробудил вампиризм. Ночью улицы принадлежат им.',y:[2,8],
+  th:{e:'🦇',t:'Ночной стук',d:'Каждую ночь кто-то стучит в дверь и зовёт выживших по именам.',c:'combat psy',fear:'dark'}},
+ {e:'🦠',t:'Супербактерия',d:'Бактерия, устойчивая ко всем антибиотикам, за полгода убила 90% людей.',y:[1,4],
+  th:{e:'🤒',t:'Первый заражённый',d:'У одного из выживших жар и кашель. Антибиотики не помогают.',c:'med sci clean',fear:'sick'}},
+ {e:'🌑',t:'Вечная ночь',d:'Солнце потускнело по неизвестной причине. Растения гибнут, температура падает.',y:[3,10],
+  th:{e:'🥀',t:'Растения гибнут',d:'Без солнца погибают все растения в теплице.',c:'agri elec sci',fear:'dark'}}
+];
+
+// ===== СЦЕНА: стол, персонажи, предметы =====
+const W = 1200, H = 724, TC = {x:600, y:522}, TR = {x:468, y:150};
+const SKINS = ['#f6d4ba','#ecc09c','#dba67e','#c08863','#9c6646','#714731'];
+const HAIRS = ['#1e1916','#3a2a1f','#5b3a22','#8a5a2b','#c38b3f','#e3c27c','#7d2e1b','#2d2d33'];
+const PAL = {
+  classicM:['#2c3e66','#3b3f45','#5b4636','#2f4f4f'], tieM:['#b8322a','#2a5bb8','#7a1f3d','#c69a2b'],
+  classicF:['#e2aab9','#a9c4dc','#efe2cb','#c8b6e2'], cardF:['#6e4a5a','#3e566e','#8a7553','#57476e'],
+  bright:['#ff5d8f','#18b4c9','#ffb000','#8f5cff']
+};
+const RAINBOW = ['#e40303','#ff8c00','#ffed00','#008026','#004dff','#750787'];
+const MANN = {fill:'#eceef0', skin:'#f6f7f8', line:'#c3c9cf'};
+
+function seatLayout(n){
+  // места равномерно по ширине, по дуге вокруг дальней стороны стола
+  const SR = {x:540, y:TR.y+28}, hw = Math.min(525, 380 + (n-4)*18);
+  const yTop = TC.y - SR.y, yMax = TC.y - SR.y*Math.sqrt(1 - (525/540)**2);
+  const out = [];
+  for(let k=0;k<n;k++){
+    const x = n === 1 ? TC.x : TC.x - hw + 2*hw*k/(n-1);
+    const c = (x - TC.x)/SR.x, y = TC.y - SR.y*Math.sqrt(Math.max(0, 1 - c*c));
+    const t = Math.max(0, Math.min(1, (y - yTop)/(yMax - yTop)));
+    const s = 0.84 + 0.28*t;
+    const dx = TC.x - x, dy = (TC.y - y)*1.35, dl = Math.hypot(dx, dy) || 1;
+    out.push({x, y, s, d:{x:dx/dl, y:dy/dl}, i:k, front: y > TC.y - 60});
+  }
+  return out;
+}
+
+function svgEsc(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function textW(str, fs){ let w = 0; for(const ch of str) w += /[\u{1F000}-\u{1FFFF}☀-➿]/u.test(ch) ? fs*1.15 : (/[A-ZА-ЯЁШЩЖМЮ]/.test(ch) ? fs*.66 : fs*.56); return w; }
+function wrap(str, max){
+  const words = String(str).split(' '); const lines = []; let cur = '';
+  for(const w of words){ if((cur+' '+w).trim().length > max && cur){ lines.push(cur); cur = w; } else cur = (cur+' '+w).trim(); }
+  if(cur) lines.push(cur);
+  return lines.slice(0,3);
+}
+
+// облик персонажа по открытым картам
+const HATS = ['chef','hardhat','mil','police','firehelm','rescuehelm','pilot','captain','straw','beret','surgcap','ushanka','weldmask','flatcap','partyhat','huntcap','beenet','bandana'];
+function mix(a, b, t){
+  const h = x => [1,3,5].map(i => parseInt(x.slice(i, i+2), 16));
+  const A = h(a), B = h(b);
+  return '#' + A.map((v, i) => Math.round(v + (B[i] - v)*t).toString(16).padStart(2, '0')).join('');
+}
+function lookOf(p){
+  const L = {white:true, sh:29, wh:24, v:{}, a:{}};
+  if(p.r.health) String(p.c.health.vis || '').split(' ').filter(Boolean).forEach(k => L.v[k] = 1);
+  if(p.r.prof) String(p.c.prof.acc || '').split(' ').filter(Boolean).forEach(k => L.a[k] = 1);
+  L.prop = p.r.prof ? (p.c.prof.prop || '') : '';
+  L.mood = p.r.trait ? (p.c.trait.icon || '') : '';
+  const look = p.look || {};
+  L.outfit = (look.outfit !== undefined ? look.outfit : (look.pal || 0)) % 4;
+  L.pal = (look.pal || 0) % 4;
+  if(p.r.bio){
+    const b = p.c.bio;
+    L.white = false; L.g = b.g; L.age = b.age; L.ori = b.ori;
+    L.skin = SKINS[look.skin || 0];
+    L.hair = b.age >= 65 ? '#e4e4e0' : b.age >= 50 ? '#a0a09b' : HAIRS[look.hair || 0];
+    if(L.v.albino){ L.skin = '#fbeee8'; L.hair = '#f7f3ea'; }
+    if(L.v.pale) L.skin = mix(L.skin, '#ffffff', .4);
+    L.sh = b.g === 'Ж' ? 25 : 31; L.wh = b.g === 'Ж' ? 21 : 26;
+    L.glasses = look.glasses && b.age >= 42;
+    L.beard = b.g === 'М' && b.age >= 24 ? look.beard : 0;
+  }
+  if(L.v.fat){ L.sh += 6; L.wh += 11; }
+  if(L.v.glasses) L.glasses = true;
+  if(L.v.blind || L.v.eyepatch || L.a.sunglasses) L.glasses = false;
+  L.hat = Object.keys(L.a).some(k => HATS.includes(k));
+  L.top = L.a.chef ? -150 : L.hat ? -142 : -126;
+  if(L.v.horns) L.top = Math.min(L.top, -150);
+  L.scale = L.v.small ? .8 : L.v.big ? 1.14 : 1;
+  return L;
+}
+
+const PALS = {
+  suit:['#2c3e66','#3b3f45','#5b4636','#2f4f4f'], tie:['#b8322a','#2a5bb8','#7a1f3d','#c69a2b'], shirt:['#f7f7f5','#dbe7f5','#f3eee3','#e9e6f4'],
+  knit:['#7a2b3a','#2d4a6b','#6b6b6b','#56603a'], polo:['#2f6fa8','#b23a3a','#3a8a5a','#e0b12a'],
+  blouse:['#e2aab9','#a9c4dc','#efe2cb','#c8b6e2'], card:['#6e4a5a','#3e566e','#8a7553','#57476e'], dress:['#9c2f4a','#2f5d8a','#3d6b4f','#6a4a8c'],
+  bright:['#ff5d8f','#18b4c9','#ffb000','#8f5cff']
+};
+// одежда: стиль зависит от ориентации, вид — от внешности (4 варианта в каждом стиле)
+function outfit(p, L, id){
+  const sh = L.sh, wh = L.wh, pi = L.pal, v = L.outfit;
+  const torso = `M${-sh} -46 Q${-sh} -68 ${-sh+14} -68 L${sh-14} -68 Q${sh} -68 ${sh} -46 L${wh} 26 L${-wh} 26 Z`;
+  const cid = 'tc' + id, clip = `<clipPath id="${cid}"><path d="${torso}"/></clipPath>`;
+  const base = (c, st) => `<path d="${torso}" fill="${c}" stroke="${st || 'rgba(0,0,0,.35)'}" stroke-width="1.5"/>`;
+  const inClip = x => `<g clip-path="url(#${cid})">${x}</g>`;
+  const outline = `<path d="${torso}" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="1.5"/>`;
+  const vshirt = c => `<polygon points="-10,-68 10,-68 0,-28" fill="${c}"/>`;
+  const tie = c => `<polygon points="-3,-61 3,-61 5,-38 0,-30 -5,-38" fill="${c}"/><rect x="-3.5" y="-66" width="7" height="6" rx="2" fill="${c}"/>`;
+  const lapels = `<path d="M-10 -68 L-3 -27 M10 -68 L3 -27" stroke="rgba(0,0,0,.4)" stroke-width="2" fill="none"/>`;
+  const btns = ys => ys.map(y => `<circle cx="0" cy="${y}" r="1.8" fill="rgba(0,0,0,.45)"/>`).join('');
+  const collar = c => `<path d="M-10 -69 L-2 -59 L-1 -68 Z M10 -69 L2 -59 L1 -68 Z" fill="${c}" stroke="rgba(0,0,0,.25)"/>`;
+  const knit = inClip([-58,-50,-42,-34,-26,-18,-10,-2,6,14].map(y => `<path d="M-50 ${y} H50" stroke="rgba(0,0,0,.13)" stroke-width="1.3"/>`).join(''));
+  const crew = c => `<path d="M-9 -68 Q0 -60 9 -68" fill="none" stroke="${c}" stroke-width="3"/>`;
+  const rainbow = (x, y, w, h) => RAINBOW.map((c, k) => `<rect x="${x}" y="${y + k*h/6}" width="${w}" height="${h/6 + .3}" fill="${c}"/>`).join('');
+  const pin = (x, y) => `<g>${rainbow(x-4, y-4, 8, 8)}<rect x="${x-4}" y="${y-4}" width="8" height="8" fill="none" stroke="#fff" stroke-width=".8"/></g>`;
+  if(L.white) return [MANN.fill, clip + base(MANN.fill, MANN.line) + `<path d="M0 -60 L0 20" stroke="${MANN.line}" stroke-width="1" opacity=".6"/>`];
+
+  if(L.ori === 'гетеро' && L.g === 'М'){
+    if(v === 0){ const J = PALS.suit[pi]; return [J, clip + base(J) + vshirt('#f7f7f5') + tie(PALS.tie[pi]) + lapels + btns([-14,-2])]; }
+    if(v === 1){ const S = PALS.shirt[pi], V = PALS.suit[pi];
+      return [S, clip + base(S) + inClip(`<path d="M-60 -64 L-10 -68 L-3 -30 L-3 40 L-60 40 Z M60 -64 L10 -68 L3 -30 L3 40 L60 40 Z" fill="${V}"/>`) + outline + collar(S) + tie(PALS.tie[pi]) + `<circle cx="-6" cy="-14" r="1.6" fill="#d8c07a"/><circle cx="-6" cy="-3" r="1.6" fill="#d8c07a"/>`]; }
+    if(v === 2){ const K = PALS.knit[pi]; return [K, clip + base(K) + knit + collar('#f7f7f5') + crew(mix(K, '#000000', .25))]; }
+    const P = PALS.polo[pi];
+    return [P, clip + base(P) + `<path d="M-12 -69 L-3 -58 L-2 -68 Z M12 -69 L3 -58 L2 -68 Z" fill="${mix(P, '#000000', .2)}"/><path d="M0 -61 V-42" stroke="rgba(0,0,0,.35)" stroke-width="1.6"/>` + btns([-55,-47]) + `<rect x="8" y="-52" width="7" height="5" rx="1" fill="${mix(P, '#ffffff', .5)}"/>`];
+  }
+  if(L.ori === 'гетеро'){
+    if(v === 0){ const B = PALS.blouse[pi], C = PALS.card[pi];
+      return [C, clip + base(C) + `<polygon points="-11,-68 11,-68 9,26 -9,26" fill="${B}" clip-path="url(#${cid})"/><path d="M-9 -68 Q0 -56 9 -68" fill="none" stroke="rgba(0,0,0,.25)" stroke-width="1.5"/><path d="M-7 -66 Q0 -54 7 -66" fill="none" stroke="#e8d28a" stroke-width="1.2"/><circle cx="0" cy="-55" r="2.4" fill="#f1d77e"/>`]; }
+    if(v === 1){ const D = PALS.dress[pi];
+      return [D, clip + base(D) + `<path d="M-10 -68 Q0 -54 10 -68" fill="${L.skin}"/><path d="M-11 -68 Q0 -52 11 -68" fill="none" stroke="#f6f2e8" stroke-width="2.2"/>` + inClip(`<rect x="-50" y="-14" width="100" height="6" fill="${mix(D, '#000000', .35)}"/>`) + `<rect x="-4" y="-15" width="8" height="8" rx="1.5" fill="none" stroke="#e8c66a" stroke-width="1.6"/>`]; }
+    if(v === 2){ const B = PALS.suit[pi];
+      return [B, clip + base(B) + `<polygon points="-11,-68 11,-68 0,-22" fill="${PALS.shirt[pi]}"/>` + lapels + `<circle cx="0" cy="-16" r="2.2" fill="#e8c66a"/><path d="M-6 -64 Q0 -58 6 -64" fill="none" stroke="#e8c66a" stroke-width="1"/>`]; }
+    const K = PALS.blouse[pi];
+    return [K, clip + base(K) + knit + crew(mix(K, '#000000', .2)) + [-8,-5.5,-2.7,0,2.7,5.5,8].map((x, k) => `<circle cx="${x}" cy="${-64 + Math.abs(x)*-.35 + 7 - Math.abs(k-3)*.2}" r="1.7" fill="#fbf7ee" stroke="#cfc6b0" stroke-width=".5"/>`).join('')];
+  }
+  if(L.ori === 'гомо'){
+    const C = PALS.bright[pi];
+    if(v === 0){
+      const band = RAINBOW.map((c,k)=>`<rect x="-14" y="${-72+k*1.6}" width="28" height="1.7" fill="${c}"/>`).join('');
+      const tail = RAINBOW.map((c,k)=>`<rect x="5" y="${-66+k*7.4}" width="10" height="7.5" fill="${c}"/>`).join('');
+      return [C, clip + base(C) + `<path d="M-12 -68 L-6 -40 M12 -68 L6 -40" stroke="rgba(0,0,0,.25)" stroke-width="2"/>` + tail + band];
+    }
+    if(v === 1){ const D = '#4a6fa5';
+      return [D, clip + base(D) + `<polygon points="-10,-68 10,-68 8,30 -8,30" fill="#f6f6f4" clip-path="url(#${cid})"/>` + inClip(rainbow(-9, -46, 18, 12)) + `<path d="M-10 -68 L-9 26 M10 -68 L9 26" stroke="#2f4f7f" stroke-width="2"/><rect x="${-sh+8}" y="-54" width="10" height="9" rx="1.5" fill="none" stroke="#e8c66a" stroke-width="1.2" stroke-dasharray="2 1.5"/><rect x="${sh-18}" y="-54" width="10" height="9" rx="1.5" fill="none" stroke="#e8c66a" stroke-width="1.2" stroke-dasharray="2 1.5"/>`]; }
+    if(v === 2){
+      const fl = [];
+      for(let y = -62; y < 26; y += 12) for(let x = -36; x < 40; x += 13) fl.push(`<circle cx="${x + (y % 24 ? 6 : 0)}" cy="${y}" r="3.2" fill="#fff6a8"/><circle cx="${x + (y % 24 ? 6 : 0)}" cy="${y}" r="1.3" fill="#e5532d"/>`);
+      return [C, clip + base(C) + inClip(fl.join('')) + outline + `<path d="M-9 -68 L0 -50 L9 -68 Z" fill="${L.skin}"/><path d="M-12 -69 L-2 -54 M12 -69 L2 -54" stroke="${mix(C, '#000000', .3)}" stroke-width="2.4"/>` + pin(14, -40)];
+    }
+    return ['#232323', clip + base('#232323', '#000') + `<polygon points="-9,-68 9,-68 7,30 -7,30" fill="#f2f2f2" clip-path="url(#${cid})"/>` + inClip(rainbow(-8, -48, 16, 12)) + `<path d="M-9 -68 L-14 -40 L-8 -30 M9 -68 L14 -40 L8 -30" fill="none" stroke="#000" stroke-width="2"/><path d="M8 -30 L12 24" stroke="#c9c9c9" stroke-width="1.4" stroke-dasharray="2 1.5"/><circle cx="${-sh+7}" cy="-58" r="1.5" fill="#c9c9c9"/><circle cx="${sh-7}" cy="-58" r="1.5" fill="#c9c9c9"/>` + pin(-16, -24)];
+  }
+  if(L.ori === 'би'){
+    if(v === 0) return ['#9b4f96', clip + inClip(`<rect x="-50" y="-70" width="100" height="32" fill="#d60270"/><rect x="-50" y="-38" width="100" height="16" fill="#9b4f96"/><rect x="-50" y="-22" width="100" height="50" fill="#0038a8"/>`) + outline + `<ellipse cx="0" cy="-69" rx="17" ry="7" fill="#a8015a"/><path d="M-5 -64 L-6 -44 M5 -64 L6 -44" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/>`];
+    if(v === 1){
+      const chk = [];
+      for(let x = -50; x < 50; x += 7) chk.push(`<path d="M${x} -70 V30" stroke="rgba(0,0,0,.35)" stroke-width="2"/>`);
+      for(let y = -66; y < 30; y += 7) chk.push(`<path d="M-50 ${y} H50" stroke="rgba(0,0,0,.25)" stroke-width="2"/>`);
+      return ['#b0332e', clip + base('#b0332e') + inClip(chk.join('')) + `<g clip-path="url(#${cid})"><rect x="-10" y="-70" width="20" height="34" fill="#d60270"/><rect x="-10" y="-36" width="20" height="16" fill="#9b4f96"/><rect x="-10" y="-20" width="20" height="50" fill="#0038a8"/></g><path d="M-10 -68 L-10 26 M10 -68 L10 26" stroke="#7a1f1b" stroke-width="2"/>` + crew('#7d0050')];
+    }
+    if(v === 2) return ['#8d939a', clip + base('#8d939a') + inClip(`<rect x="-50" y="-46" width="100" height="5" fill="#d60270"/><rect x="-50" y="-41" width="100" height="3" fill="#9b4f96"/><rect x="-50" y="-38" width="100" height="5" fill="#0038a8"/>`) + crew('#6f757c') + `<path d="M-50 20 H50" stroke="#6f757c" stroke-width="4"/>`];
+    return ['#f2f2f2', clip + base('#6b2f7a') + inClip(`<rect x="-50" y="18" width="100" height="3" fill="#d60270"/><rect x="-50" y="21" width="100" height="2" fill="#9b4f96"/><rect x="-50" y="23" width="100" height="3" fill="#0038a8"/>`) + `<path d="M-10 -68 Q0 -60 10 -68" fill="none" stroke="#d60270" stroke-width="2"/><path d="M-10 -66 Q0 -57 10 -66" fill="none" stroke="#0038a8" stroke-width="2"/>` + btns([-48,-36,-24,-12]).replace(/rgba\(0,0,0,.45\)/g, '#f2f2f2') + `<text x="${-sh+11}" y="-40" font-size="14" font-weight="700" fill="#f2f2f2" font-family="Georgia,serif">B</text>`];
+  }
+  // асексуал — минимализм
+  if(v === 0) return ['#1d1d1f', clip + base('#1d1d1f', '#000') + inClip(`<rect x="-50" y="-41" width="100" height="4" fill="#a4a4a4"/><rect x="-50" y="-37" width="100" height="4" fill="#fff"/><rect x="-50" y="-33" width="100" height="4" fill="#810081"/>`) + `<rect x="-9" y="-78" width="18" height="12" rx="4" fill="#2a2a2c"/>`];
+  if(v === 1) return ['#1d1d1f', clip + base('#1d1d1f', '#000') + `<ellipse cx="0" cy="-69" rx="17" ry="7" fill="#2c2c2e"/><path d="M-5 -64 L-6 -46 M5 -64 L6 -46" stroke="#9a9a9a" stroke-width="1.6" stroke-linecap="round"/><g transform="translate(${sh-17} -50)"><rect width="10" height="2" fill="#000"/><rect y="2" width="10" height="2" fill="#a4a4a4"/><rect y="4" width="10" height="2" fill="#fff"/><rect y="6" width="10" height="2" fill="#810081"/></g>`];
+  if(v === 2){ const cols = ['#1d1d1f','#a4a4a4','#ffffff','#810081']; let st = '';
+    for(let y = -70, k = 0; y < 30; y += 6, k++) st += `<rect x="-50" y="${y}" width="100" height="6" fill="${cols[k % 4]}"/>`;
+    return ['#1d1d1f', clip + inClip(st) + outline + crew('#1d1d1f')]; }
+  return ['#2e2e33', clip + base('#2e2e33', '#000') + collar('#3c3c43') + tie('#810081') + btns([-20,-8,4]).replace(/rgba\(0,0,0,.45\)/g, '#77777f')];
+}
+
+function hairBack(L){
+  if(L.white || L.g !== 'Ж' || L.v.bald) return '';
+  const c = L.hair, hs = L.hs;
+  if(L.age >= 65) return `<circle cx="0" cy="-123" r="9" fill="${c}"/>`;
+  if(L.age >= 50 || hs === 3) return `<path d="M-21 -100 Q-24 -126 0 -125 Q24 -126 21 -100 L22 -80 Q0 -76 -22 -80 Z" fill="${c}"/>`;
+  if(hs === 1) return `<ellipse cx="17" cy="-112" rx="7" ry="15" transform="rotate(25 17 -112)" fill="${c}"/>`;
+  if(hs === 2) return `<g fill="${c}">${[[-20,-108],[-23,-92],[-23,-76],[-20,-62],[20,-108],[23,-92],[23,-76],[20,-62],[-12,-122],[12,-122],[0,-126]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="9"/>`).join('')}</g>`;
+  return `<path d="M-21 -100 Q-24 -127 0 -126 Q24 -127 21 -100 L25 -52 Q0 -46 -25 -52 Z" fill="${c}"/>`;
+}
+function hairFront(L){
+  if(L.white) return '';
+  if(L.v.bald) return `<ellipse cx="-6" cy="-113" rx="5" ry="2.5" fill="#fff" opacity=".35"/>`;
+  const c = L.hair, hs = L.hs;
+  if(L.g === 'М'){
+    if(L.age >= 65) return `<path d="M-17 -106 Q-19 -96 -16 -90 L-14 -96 Q-15 -102 -13 -106 Z M17 -106 Q19 -96 16 -90 L14 -96 Q15 -102 13 -106 Z" fill="${c}"/><ellipse cx="-6" cy="-114" rx="5" ry="2.5" fill="#fff" opacity=".35"/>`;
+    if(L.age >= 50) return `<path d="M-17 -98 Q-19 -120 0 -121 Q19 -120 17 -98 Q15 -110 8 -112 Q0 -108 -8 -112 Q-15 -110 -17 -98 Z" fill="${c}"/>`;
+    if(hs === 1) return `<path d="M-18 -98 L-19 -114 L-13 -112 L-11 -126 L-5 -116 L0 -129 L5 -116 L11 -126 L13 -112 L19 -114 L18 -98 Q12 -110 0 -110 Q-12 -110 -18 -98 Z" fill="${c}"/>`;
+    if(hs === 2) return `<g fill="${c}">${[[-15,-106],[-11,-115],[-3,-120],[6,-119],[13,-113],[16,-104]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="7"/>`).join('')}</g>`;
+    return `<path d="M-18 -97 Q-20 -124 2 -123 Q20 -122 18 -97 Q16 -110 6 -113 Q-4 -107 -14 -111 Q-16 -105 -18 -97 Z" fill="${c}"/>`;
+  }
+  if(L.age >= 65) return `<path d="M-17 -100 Q-19 -121 0 -121 Q19 -121 17 -100 Q12 -112 0 -113 Q-12 -112 -17 -100 Z" fill="${c}"/>`;
+  return `<path d="M-18 -98 Q-20 -124 0 -123 Q20 -124 18 -98 Q15 -112 5 -114 Q-6 -109 -18 -98 Z" fill="${c}"/>`;
+}
+
+// лицо: выражение зависит от характера, приметы — от здоровья
+function face(L){
+  if(L.white) return '';
+  const V = L.v, m = L.mood, dark = 'rgba(80,40,20,.55)', brow = L.age >= 65 || V.albino ? '#c8c2b8' : L.hair;
+  let s = `<ellipse cx="-17" cy="-98" rx="3.5" ry="5" fill="${L.skin}"/><ellipse cx="17" cy="-98" rx="3.5" ry="5" fill="${L.skin}"/>`;
+  if(V.vitiligo) s += `<path d="M-14 -108 q4 -3 7 1 q2 5 -3 6 q-5 0 -4 -7 Z M6 -90 q5 -2 7 2 q0 5 -5 4 q-4 -1 -2 -6 Z M-12 -88 q3 -1 4 2 q-1 3 -4 1 Z" fill="#fbeee6" opacity=".9"/>`;
+  const pupil = V.albino ? '#b8475a' : '#222', cx = V.crosseyes ? 1.6 : 0;
+  if(V.redeyes) s += `<circle cx="-6.5" cy="-99" r="3.6" fill="#f2a5a0"/><circle cx="6.5" cy="-99" r="3.6" fill="#f2a5a0"/>`;
+  const eye = (x, side) => {
+    if(m === 'sleepy') return `<path d="M${x-3} -99 Q${x} -97 ${x+3} -99" fill="none" stroke="#222" stroke-width="1.8" stroke-linecap="round"/>`;
+    if(m === 'wink' && side > 0) return `<path d="M${x-3} -98 Q${x} -101 ${x+3} -98" fill="none" stroke="#222" stroke-width="1.8" stroke-linecap="round"/>`;
+    return `<circle cx="${x - side*cx}" cy="-99" r="2.2" fill="${pupil}"/>`;
+  };
+  s += eye(-6.5, -1) + eye(6.5, 1);
+  if(V.eyebags) s += `<path d="M-10 -95 Q-6.5 -93 -3 -95 M3 -95 Q6.5 -93 10 -95" fill="none" stroke="#6b4a6b" stroke-width="1.4" opacity=".7"/>`;
+  const brows = {angry:'M-11 -108 L-3 -104 M3 -104 L11 -108', worried:'M-11 -105 L-3 -108 M3 -108 L11 -105', sad:'M-11 -105 L-3 -108 M3 -108 L11 -105', sly:'M-10 -106 L-3 -106 M3 -109 L10 -110', happy:'M-10 -107 Q-6.5 -110 -3 -107 M3 -107 Q6.5 -110 10 -107'};
+  s += `<path d="${brows[m] || 'M-10 -106 L-3 -107 M3 -107 L10 -106'}" fill="none" stroke="${brow}" stroke-width="2" stroke-linecap="round"/>`;
+  s += `<path d="M0 -97 L-1.6 -92 L1.4 -92" fill="none" stroke="${dark}" stroke-width="1.2" stroke-linecap="round"/>`;
+  if(V.rednose) s += `<circle cx="0" cy="-93" r="3.2" fill="#e05040" opacity=".85"/>`;
+  if(V.wart) s += `<circle cx="2.6" cy="-94.5" r="1.7" fill="#7d6a45"/>`;
+  if(L.g === 'Ж'){
+    s += `<path d="M-9 -101 L-11 -103 M9 -101 L11 -103" stroke="#222" stroke-width="1"/>`;
+    s += `<circle cx="-10.5" cy="-92" r="3" fill="#f08a8a" opacity=".35"/><circle cx="10.5" cy="-92" r="3" fill="#f08a8a" opacity=".35"/>`;
+  }
+  const lip = L.g === 'Ж' ? '#c0504d' : '#7a3a2c', lw = L.g === 'Ж' ? 2.3 : 1.7;
+  const mood = V.mute ? 'mute' : V.sad ? 'sad' : m;
+  const mouths = {
+    mute:`<path d="M-6 -87 H6" stroke="#555" stroke-width="2"/><path d="M-4.5 -89 v4 M-1.5 -89 v4 M1.5 -89 v4 M4.5 -89 v4" stroke="#777" stroke-width="1"/>`,
+    sad:`<path d="M-5 -85 Q0 -89 5 -85" fill="none" stroke="${lip}" stroke-width="${lw}" stroke-linecap="round"/>`,
+    angry:`<path d="M-5 -86 Q0 -88 5 -86" fill="none" stroke="${lip}" stroke-width="${lw}" stroke-linecap="round"/>`,
+    happy:`<path d="M-6 -89 Q0 -81 6 -89 Z" fill="#7a2a22" stroke="${lip}" stroke-width="1.2" stroke-linejoin="round"/><path d="M-4.5 -88.6 H4.5" stroke="#fff" stroke-width="1.4"/>`,
+    worried:`<path d="M-5 -86 Q-2.5 -88 0 -86 Q2.5 -84 5 -86" fill="none" stroke="${lip}" stroke-width="${lw}" stroke-linecap="round"/>`,
+    sly:`<path d="M-5 -87 Q1 -86 6 -90" fill="none" stroke="${lip}" stroke-width="${lw}" stroke-linecap="round"/>`,
+    calm:`<path d="M-4.5 -87 H4.5" stroke="${lip}" stroke-width="${lw}" stroke-linecap="round"/>`,
+    sleepy:`<ellipse cx="0" cy="-86.5" rx="2" ry="1.6" fill="#7a2a22"/>`,
+    wink:`<path d="M-5 -88 Q0 -83 6 -89" fill="none" stroke="${lip}" stroke-width="${lw}" stroke-linecap="round"/>`
+  };
+  s += mouths[mood] || `<path d="M-5 -87 Q0 -84 5 -87" fill="none" stroke="${lip}" stroke-width="${lw}" stroke-linecap="round"/>`;
+  if(L.age >= 55) s += `<path d="M11 -99 L14 -97 M-11 -99 L-14 -97 M-6 -112 L6 -112" stroke="${dark}" stroke-width="1" opacity=".7"/>`;
+  if(V.spots) s += [[-9,-94],[8,-104],[11,-91],[-4,-111],[3,-89],[-12,-101],[6,-95]].map(([x,y]) => `<circle cx="${x}" cy="${y}" r="1.3" fill="#d6453a"/>`).join('');
+  if(V.scar) s += `<path d="M-12 -110 L9 -86" stroke="#c46a6a" stroke-width="2"/><path d="M-9 -108 l3 -1 M-5 -103 l3 -1 M-1 -99 l3 -1 M3 -94 l3 -1 M6 -90 l3 -1" stroke="#c46a6a" stroke-width="1.2"/>`;
+  if(V.gills) s += `<path d="M-6 -81 q-2 3 0 6 M-4 -82 q-2 3 0 6 M6 -81 q2 3 0 6 M4 -82 q2 3 0 6" fill="none" stroke="#c0506a" stroke-width="1.3"/>`;
+  return s;
+}
+
+function faceAcc(L){
+  const V = L.v, A = L.a; let s = '';
+  if(L.glasses) s += `<g fill="rgba(255,255,255,.18)" stroke="#1d1d1d" stroke-width="1.7"><circle cx="-7" cy="-99" r="5.4"/><circle cx="7" cy="-99" r="5.4"/></g><path d="M-1.6 -99 L1.6 -99" stroke="#1d1d1d" stroke-width="1.5"/>`;
+  if(V.blind) s += `<g fill="#111" stroke="#000" stroke-width="1.5"><circle cx="-7" cy="-99" r="6"/><circle cx="7" cy="-99" r="6"/></g><path d="M-1 -99 L1 -99 M-13 -100 L-17 -101 M13 -100 L17 -101" stroke="#000" stroke-width="1.6"/><circle cx="-9" cy="-101" r="1.5" fill="#fff" opacity=".5"/><circle cx="5" cy="-101" r="1.5" fill="#fff" opacity=".5"/>`;
+  if(A.sunglasses) s += `<path d="M-13 -103 H-1 L-2 -96 Q-7 -94 -12 -96 Z M13 -103 H1 L2 -96 Q7 -94 12 -96 Z" fill="#111"/><path d="M-1 -102 H1 M-13 -102 L-17 -101 M13 -102 L17 -101" stroke="#111" stroke-width="1.6"/>`;
+  if(V.eyepatch) s += `<path d="M-17 -108 L17 -92" stroke="#111" stroke-width="1.6"/><ellipse cx="6.5" cy="-99" rx="5.5" ry="4.8" fill="#111"/>`;
+  if(A.mask) s += `<path d="M-14 -95 Q0 -98 14 -95 L13 -84 Q0 -78 -13 -84 Z" fill="#a9d4e8" stroke="#7fb4cc"/><path d="M-11 -91 H11 M-12 -87 H12" stroke="#7fb4cc" stroke-width=".8"/><path d="M-14 -93 L-17 -98 M14 -93 L17 -98" stroke="#eee" stroke-width="1.2"/>`;
+  if(A.clownnose) s += `<circle cx="0" cy="-93" r="4.2" fill="#e8251a"/><circle cx="-1.3" cy="-94.5" r="1.2" fill="#fff" opacity=".7"/>`;
+  if(A.goggles) s += `<path d="M-19 -112 H19" stroke="#333" stroke-width="2.5"/><g fill="rgba(170,220,255,.6)" stroke="#333" stroke-width="2"><rect x="-13" y="-117" width="11" height="9" rx="3"/><rect x="2" y="-117" width="11" height="9" rx="3"/></g>`;
+  if(A.headmirror) s += `<path d="M-18 -110 Q0 -116 18 -110" fill="none" stroke="#444" stroke-width="2.5"/><circle cx="4" cy="-113" r="6.5" fill="#dfe6ec" stroke="#8a939c" stroke-width="1.5"/><circle cx="4" cy="-113" r="1.6" fill="#555"/>`;
+  if(A.earpiece) s += `<path d="M17 -96 Q21 -92 18 -88 Q15 -84 19 -80 Q22 -76 18 -70" fill="none" stroke="#c9c9c9" stroke-width="1.3"/><circle cx="17" cy="-97" r="2" fill="#333"/>`;
+  if(V.hearing) s += `<path d="M19 -104 Q24 -99 19 -92" fill="none" stroke="#e3c7a6" stroke-width="3.5" stroke-linecap="round"/>`;
+  if(V.hearing2) s += `<path d="M-19 -104 Q-24 -99 -19 -92" fill="none" stroke="#e3c7a6" stroke-width="3.5" stroke-linecap="round"/>`;
+  if(V.bandage) s += `<g transform="rotate(-8 0 -110)"><rect x="-19" y="-115" width="38" height="7" rx="2" fill="#f4f4f4" stroke="#c9c9c9"/><path d="M11 -113 h5 M13.5 -115.5 v5" stroke="#d33" stroke-width="1.6"/></g>`;
+  return s;
+}
+
+function hats(L){
+  const A = L.a; let s = '';
+  if(A.chef) s += `<g fill="#fff" stroke="#d7d7d7" stroke-width="1.2"><circle cx="-10" cy="-131" r="9"/><circle cx="10" cy="-131" r="9"/><circle cx="0" cy="-137" r="10.5"/><rect x="-15" y="-126" width="30" height="9" rx="2"/></g>`;
+  if(A.hardhat || A.rescuehelm){ const c = A.rescuehelm ? '#f26a1b' : '#ffcc00', e = A.rescuehelm ? '#b8470c' : '#c49600';
+    s += `<path d="M-19 -111 Q-19 -134 0 -134 Q19 -134 19 -111 Z" fill="${c}" stroke="${e}"/><rect x="-24" y="-113" width="48" height="5" rx="2.5" fill="${c}" stroke="${e}" stroke-width=".8"/><path d="M0 -134 L0 -112" stroke="${A.rescuehelm ? '#fff' : e}" stroke-width="3"/>`; }
+  if(A.headlamp) s += `<circle cx="0" cy="-121" r="4.5" fill="#fff6a8" stroke="#555" stroke-width="1.5"/><path d="M-4 -121 L-22 -130 L-20 -112 Z" fill="#fff6a8" opacity=".25"/>`;
+  if(A.mil || A.police){ const c = A.mil ? '#4b5a2a' : '#1f2c4a', v = A.mil ? '#2f3a1a' : '#111a2c';
+    s += `<path d="M-18 -113 Q-19 -131 0 -132 Q19 -131 18 -113 Z" fill="${c}"/><path d="M-19 -113 Q0 -108 19 -113 L21 -110 Q0 -103 -21 -110 Z" fill="${v}"/><circle cx="0" cy="-122" r="3.4" fill="${A.mil ? '#d8b43a' : '#c9ced6'}"/>`; }
+  if(A.firehelm) s += `<ellipse cx="0" cy="-111" rx="26" ry="5" fill="#a5201a"/><path d="M-19 -111 Q-19 -135 0 -135 Q19 -135 19 -111 Z" fill="#d22b1f"/><rect x="-2.5" y="-137" width="5" height="25" rx="2" fill="#e5b83a"/>`;
+  if(A.pilot || A.captain){ const top = A.pilot ? '#1d2a48' : '#fbfbfb';
+    s += `<ellipse cx="0" cy="-125" rx="21" ry="6" fill="${top}" stroke="#999" stroke-width=".8"/><rect x="-16" y="-125" width="32" height="10" fill="${top}" stroke="#999" stroke-width=".8"/><rect x="-16" y="-119" width="32" height="2.5" fill="#d8b43a"/><path d="M-17 -115 Q0 -110 17 -115 L18 -112 Q0 -106 -18 -112 Z" fill="#111"/>${A.captain ? '<text x="0" y="-120" font-size="7" text-anchor="middle">⚓</text>' : '<path d="M-7 -121 L0 -119 L7 -121" stroke="#d8b43a" stroke-width="1.4" fill="none"/>'}`; }
+  if(A.straw) s += `<ellipse cx="0" cy="-113" rx="31" ry="6" fill="#e2c27a" stroke="#b8964d"/><path d="M-14 -113 Q-15 -131 0 -131 Q15 -131 14 -113 Z" fill="#e8cd8a" stroke="#b8964d"/><rect x="-14" y="-119" width="28" height="4" fill="#8a3b2c"/>`;
+  if(A.beret) s += `<ellipse cx="4" cy="-119" rx="21" ry="8" transform="rotate(-10 4 -119)" fill="#8a1f2b"/><circle cx="7" cy="-128" r="2.2" fill="#8a1f2b"/>`;
+  if(A.surgcap) s += `<path d="M-19 -104 Q-21 -128 0 -128 Q21 -128 19 -104 Q0 -110 -19 -104 Z" fill="#5fae9b"/><path d="M-19 -104 Q0 -110 19 -104" fill="none" stroke="#468a7a" stroke-width="2"/>`;
+  if(A.ushanka) s += `<path d="M-20 -104 Q-22 -132 0 -133 Q22 -132 20 -104 Z" fill="#6b4a32"/><path d="M-21 -108 Q-26 -92 -19 -86 L-14 -90 Q-16 -100 -15 -108 Z M21 -108 Q26 -92 19 -86 L14 -90 Q16 -100 15 -108 Z" fill="#8a6a4a"/><path d="M-20 -112 Q0 -120 20 -112 L20 -106 Q0 -113 -20 -106 Z" fill="#8a6a4a"/><circle cx="0" cy="-121" r="2.6" fill="#c9a23a"/>`;
+  if(A.weldmask) s += `<g transform="rotate(-18 0 -118)"><rect x="-17" y="-142" width="34" height="26" rx="5" fill="#3a3d42" stroke="#1e2022" stroke-width="1.5"/><rect x="-9" y="-134" width="18" height="7" rx="1.5" fill="#1b3a20"/></g><path d="M-19 -108 Q0 -116 19 -108" fill="none" stroke="#1e2022" stroke-width="2.5"/>`;
+  if(A.flatcap) s += `<path d="M-19 -108 Q-21 -127 2 -126 Q22 -125 21 -110 Q8 -114 -19 -108 Z" fill="#6b6b6b"/><path d="M5 -112 Q20 -114 27 -108 Q16 -104 4 -107 Z" fill="#555"/><path d="M-12 -122 Q2 -118 16 -120" fill="none" stroke="#555" stroke-width="1"/>`;
+  if(A.partyhat) s += `<path d="M-12 -116 L2 -152 L14 -116 Z" fill="#ff5d8f"/><path d="M-8 -126 L10 -128 M-4 -137 L7 -139" stroke="#ffd400" stroke-width="3"/><circle cx="2" cy="-153" r="4" fill="#ffd400"/>`;
+  if(A.huntcap) s += `<path d="M-18 -110 Q-19 -129 0 -130 Q19 -129 18 -110 Z" fill="#f26a1b"/><path d="M-18 -110 Q0 -106 18 -110 L20 -107 Q0 -100 -20 -107 Z" fill="#c4510f"/>`;
+  if(A.beenet) s += `<path d="M-23 -112 L-25 -74 Q0 -66 25 -74 L23 -112 Z" fill="rgba(240,240,235,.35)" stroke="rgba(255,255,255,.5)"/><path d="M-24 -100 H24 M-24 -88 H24 M-16 -112 V-70 M0 -112 V-68 M16 -112 V-70" stroke="rgba(255,255,255,.35)" stroke-width=".8"/><ellipse cx="0" cy="-113" rx="30" ry="6" fill="#ede6d4" stroke="#bdb39a"/><path d="M-14 -113 Q-14 -130 0 -130 Q14 -130 14 -113 Z" fill="#ede6d4" stroke="#bdb39a"/>`;
+  if(A.bandana) s += `<path d="M-19 -104 Q-21 -127 0 -127 Q21 -127 19 -104 Q0 -112 -19 -104 Z" fill="#c62a1f"/><circle cx="-8" cy="-118" r="1.4" fill="#fff"/><circle cx="6" cy="-121" r="1.4" fill="#fff"/><circle cx="-1" cy="-112" r="1.4" fill="#fff"/><path d="M18 -106 L28 -100 L24 -96 Z M18 -106 L27 -110 L26 -104 Z" fill="#c62a1f"/>`;
+  if(A.headset) s += `<path d="M-19 -100 Q-21 -129 0 -129 Q21 -129 19 -100" fill="none" stroke="#222" stroke-width="3.5"/><rect x="-24" y="-107" width="8" height="15" rx="3" fill="#333"/><rect x="16" y="-107" width="8" height="15" rx="3" fill="#333"/><path d="M-20 -93 Q-16 -84 -7 -85" fill="none" stroke="#333" stroke-width="2"/>`;
+  if(L.v.horns) s += `<path d="M-12 -114 Q-26 -124 -22 -150 Q-16 -132 -5 -119 Z M12 -114 Q26 -124 22 -150 Q16 -132 5 -119 Z" fill="#b23a1f" stroke="#6e1f0e" stroke-width="1.2"/>`;
+  return s;
+}
+
+function bodyAcc(L){
+  const sh = L.sh, wh = L.wh, A = L.a; let s = '';
+  if(A.coat) s += `<path d="M${-sh} -46 Q${-sh} -68 ${-sh+14} -68 L-9 -68 L-4 26 L${-wh} 26 Z" fill="#fafafa" stroke="#cfcfcf"/><path d="M${sh} -46 Q${sh} -68 ${sh-14} -68 L9 -68 L4 26 L${wh} 26 Z" fill="#fafafa" stroke="#cfcfcf"/><rect x="${-sh+8}" y="-40" width="10" height="9" fill="none" stroke="#cfcfcf"/><line x1="${-sh+11}" y1="-44" x2="${-sh+11}" y2="-36" stroke="#2a5bb8" stroke-width="1.6"/>`;
+  if(A.apron) s += `<path d="M-14 -58 H14 L${wh-3} 26 H${-wh+3} Z" fill="${A.chef ? '#f4f4f4' : '#7a5232'}" stroke="rgba(0,0,0,.3)"/><path d="M-14 -58 L-10 -68 M14 -58 L10 -68" stroke="${A.chef ? '#ddd' : '#5a3a22'}" stroke-width="2"/><rect x="-7" y="-40" width="14" height="9" rx="1.5" fill="none" stroke="rgba(0,0,0,.25)"/>`;
+  if(A.hivis) s += `<path d="M${-sh+2} -60 L-8 -66 L-5 26 L${-wh+1} 26 Z M${sh-2} -60 L8 -66 L5 26 L${wh-1} 26 Z" fill="#ff8a1a"/><path d="M${-sh+1} -30 H-5 M5 -30 H${sh-1} M${-sh+1} -10 H-5 M5 -10 H${sh-1}" stroke="#e8eef2" stroke-width="3.5"/>`;
+  if(A.stetho) s += `<path d="M-12 -67 Q-15 -36 0 -34 Q15 -36 12 -67" fill="none" stroke="#5b5f66" stroke-width="2.4"/><path d="M0 -34 L5 -20" stroke="#5b5f66" stroke-width="2.4"/><circle cx="6" cy="-17" r="4.2" fill="#c7ccd2" stroke="#5b5f66" stroke-width="1.5"/>`;
+  if(A.collar) s += `<rect x="-10" y="-73" width="20" height="5" rx="2" fill="#151515"/><rect x="-3" y="-71" width="6" height="5" fill="#fff"/>`;
+  if(A.bowtie) s += `<path d="M0 -65 L-9 -70 L-9 -60 Z M0 -65 L9 -70 L9 -60 Z" fill="#151515"/><circle cx="0" cy="-65" r="2.2" fill="#2a2a2a"/>`;
+  if(A.tape) s += `<path d="M-11 -68 L-13 -18 M11 -68 L13 -10" stroke="#f2cf3a" stroke-width="4.5"/><path d="M-12 -60 h2 M-12 -52 h2 M-12 -44 h2 M-12 -36 h2 M-13 -28 h2 M11 -60 h2 M11 -52 h2 M12 -44 h2 M12 -36 h2 M12 -28 h2 M12 -20 h2" stroke="#333" stroke-width=".8"/>`;
+  if(A.medals) s += `${[[-sh+10,'#b8322a'],[-sh+16,'#2a5bb8'],[-sh+22,'#e0b12a']].map(([x,c]) => `<rect x="${x}" y="-56" width="5" height="7" fill="${c}"/><circle cx="${x+2.5}" cy="-46" r="2.6" fill="#d8b43a" stroke="#9a7a1a" stroke-width=".6"/>`).join('')}`;
+  if(A.badge) s += `<path d="M${sh-14} -54 l3 6 6 1 -4.5 4.5 1 6 -5.5 -3 -5.5 3 1 -6 -4.5 -4.5 6 -1 Z" fill="#e0b12a" stroke="#9a7a1a" stroke-width=".7"/>`;
+  if(A.lanyard) s += `<path d="M-7 -68 L0 -40 L7 -68" fill="none" stroke="#2a5bb8" stroke-width="2"/><rect x="-6" y="-40" width="12" height="15" rx="1.5" fill="#fff" stroke="#999"/><rect x="-4" y="-37" width="8" height="5" fill="#9ab"/>`;
+  if(A.whistle) s += `<path d="M-7 -68 L0 -44 L7 -68" fill="none" stroke="#e8251a" stroke-width="1.5"/><path d="M-4 -44 H5 Q8 -44 8 -40 Q8 -37 5 -37 H-4 Z" fill="#c9ced6" stroke="#777"/>`;
+  if(A.flagpin) s += `<rect x="${sh-16}" y="-54" width="9" height="6" fill="#1eb53a"/><rect x="${sh-16}" y="-54" width="9" height="2" fill="#0099b5"/><rect x="${sh-16}" y="-50" width="9" height="2" fill="#fff"/>`;
+  if(A.rope) s += `<path d="M${-sh+4} -64 L${wh-2} 10" stroke="#d2b06a" stroke-width="4"/><g fill="none" stroke="#c49a4a" stroke-width="2.5"><ellipse cx="${wh-6}" cy="4" rx="9" ry="7"/><ellipse cx="${wh-6}" cy="4" rx="6" ry="4.5"/></g>`;
+  if(L.v.sling) s += `<path d="M${-sh+7} -64 L${wh-5} -4" stroke="#f4f4f4" stroke-width="5" stroke-linecap="round"/><rect x="${-wh+1}" y="-12" width="${2*wh-6}" height="13" rx="6" fill="#f4f4f4" stroke="#bdbdbd"/>`;
+  return s;
+}
+
+// задняя часть: тело и голова (рисуется ДО стола)
+function figureBack(p, id, cls){
+  const L = lookOf(p); L.hs = (p.look || {}).hs;
+  const head = L.white ? MANN.skin : L.skin, line = L.white ? MANN.line : 'rgba(0,0,0,.18)';
+  const [sleeve, torso] = outfit(p, L, id);
+  const sh = L.sh;
+  let s = `<g class="${cls||''}"><g transform="${L.v.tilt ? 'rotate(-5 0 20) ' : ''}scale(${L.scale})">`;
+  s += hairBack(L);
+  if(L.v.hump) s += `<ellipse cx="-14" cy="-70" rx="17" ry="12" fill="${sleeve}" stroke="rgba(0,0,0,.3)"/>`;
+  s += `<rect x="-6.5" y="-88" width="13" height="26" fill="${head}" stroke="${line}"/>`;
+  s += `<path d="M${-sh+4} -58 L${-sh+1} -4" stroke="${sleeve}" stroke-width="${L.g==='Ж'?10:12}" stroke-linecap="round"/>`;
+  s += L.v.noarm ? `<path d="M${sh-4} -58 L${sh-2} -36" stroke="${sleeve}" stroke-width="${L.g==='Ж'?10:12}" stroke-linecap="round"/>` : `<path d="M${sh-4} -58 L${sh-1} -4" stroke="${sleeve}" stroke-width="${L.g==='Ж'?10:12}" stroke-linecap="round"/>`;
+  s += torso + bodyAcc(L);
+  s += `<ellipse cx="0" cy="-100" rx="17" ry="20" fill="${head}" stroke="${line}" stroke-width="1.3"/>`;
+  s += face(L) + hairFront(L);
+  if(L.beard === 1 && !L.a.mask) s += `<path d="M-16 -97 Q-16 -76 0 -74 Q16 -76 16 -97 Q12 -84 0 -85 Q-12 -84 -16 -97 Z" fill="${L.hair}"/>`;
+  if(L.beard === 2 && !L.a.mask) s += `<path d="M-8 -89 Q0 -94 8 -89 Q0 -87 -8 -89 Z" fill="${L.hair}"/>`;
+  s += faceAcc(L) + hats(L);
+  s += `</g></g>`;
+  return {svg:s, sleeve, L};
+}
+// мебель и предметы вокруг персонажа: трость, коляска, хвост
+function seatExtras(L){
+  let s = '';
+  const tc = L.white ? MANN.fill : (L.hair || '#6b4226');
+  if(L.v.wheelchair) s += `<g stroke="#2b2b2b" fill="none"><circle cx="-40" cy="6" r="27" stroke-width="4.5"/><circle cx="40" cy="6" r="27" stroke-width="4.5"/><path d="M-40 -21 V33 M-67 6 H-13 M-59 -13 L-21 25 M-59 25 L-21 -13 M40 -21 V33 M13 6 H67 M21 -13 L59 25 M21 25 L59 -13" stroke-width="1.2"/></g><path d="M-36 -122 L-44 -132 M36 -122 L44 -132" stroke="#2b2b2b" stroke-width="4" stroke-linecap="round"/>`;
+  if(L.v.cane) s += `<path d="M44 40 L40 -40 Q39 -50 30 -48" fill="none" stroke="#6b4226" stroke-width="5" stroke-linecap="round"/>`;
+  if(L.v.blind) s += `<path d="M-46 42 L-41 -46" stroke="#f4f4f4" stroke-width="4" stroke-linecap="round"/><path d="M-45.4 34 L-44.6 26" stroke="#d8291f" stroke-width="4.5"/>`;
+  if(L.v.tail) s += `<path d="M30 16 Q62 26 60 -8 Q58 -30 72 -40" fill="none" stroke="${tc}" stroke-width="5" stroke-linecap="round"/><path d="M72 -40 l6 -8 l-1 9 l8 -3 l-8 6 Z" fill="${tc}"/>`;
+  return s;
+}
+
+function propSVG(icon){
+  switch(icon){
+    case 'svg:scalpel': return `<g transform="rotate(-30)"><rect x="-1.6" y="-24" width="3.2" height="18" rx="1" fill="#9aa3ad"/><path d="M-1.6 -24 L1.6 -24 L0.6 -33 Z" fill="#e6ecf1" stroke="#8a939c" stroke-width=".6"/></g>`;
+    case 'svg:tray': return `<ellipse cx="0" cy="-10" rx="21" ry="5" fill="#c9ced4" stroke="#8a9098"/><path d="M-10 -12 L-8 -30 L-2 -30 L0 -12 Z" fill="rgba(210,235,255,.75)" stroke="#8ab"/><path d="M3 -12 L4 -22 Q9 -22 10 -22 L11 -12 Z" fill="#fff" stroke="#bbb"/><path d="M11 -20 q4 1 0 5" fill="none" stroke="#bbb"/>`;
+    case 'svg:plunger': return `<rect x="-1.6" y="-34" width="3.2" height="30" rx="1" fill="#a0703c"/><path d="M-10 -32 Q0 -46 10 -32 Z" fill="#d23a2a"/>`;
+    case 'svg:saw': return `<g transform="rotate(-24)"><path d="M-3 -6 L-3 -15 L28 -11 L28 -5 Z" fill="#d3dade" stroke="#7d868f"/><path d="M-3 -6 L1 -3 L4 -6 L7 -3 L10 -6 L13 -3 L16 -6 L19 -3 L22 -6 L25 -3 L28 -5" fill="none" stroke="#7d868f" stroke-width=".8"/><rect x="-14" y="-15" width="12" height="11" rx="3" fill="#b5652b"/></g>`;
+    case 'svg:dumbbell': return `<rect x="-11" y="-12" width="22" height="3.4" fill="#666"/><rect x="-16" y="-18" width="6" height="15" rx="1.5" fill="#222"/><rect x="10" y="-18" width="6" height="15" rx="1.5" fill="#222"/>`;
+    case 'svg:inhaler': return `<g transform="rotate(-12)"><rect x="-4" y="-24" width="8" height="16" rx="2" fill="#2f7fd6"/><rect x="-4" y="-10" width="12" height="5" rx="1.5" fill="#2f7fd6"/><rect x="-3" y="-27" width="6" height="4" rx="1" fill="#bcd"/></g>`;
+  }
+  return `<text x="0" y="-3" font-size="21" text-anchor="middle">${icon}</text>`;
+}
+
+// руки: где лежат кисти и какая рука свободна
+function handsOf(L, seat){
+  const d = seat.d, px = -d.y, py = d.x;
+  const hand = sign => ({x: d.x*46 + px*15*sign, y: d.y*46 + py*15*sign});
+  const hs = [hand(1), hand(-1)];
+  if(hs[0].x > hs[1].x) hs.reverse();
+  return {hs, skip:[!!L.v.sling, !!L.v.noarm]};
+}
+const bodyT = L => `${L.v.tilt ? 'rotate(-5 0 20) ' : ''}scale(${L.scale})`;
+// передняя часть: предплечья и кисти на столе (рисуется ПОСЛЕ стола)
+function figureFront(p, seat, L, sleeve, cls){
+  const {hs, skip} = handsOf(L, seat), skin = L.white ? MANN.skin : L.skin;
+  const elbows = [{x:-(L.sh-1), y:-4}, {x:(L.sh-1), y:-4}];
+  let s = `<g class="${cls||''}"><g transform="${bodyT(L)}">`;
+  [0,1].forEach(k => {
+    if(skip[k]) return;
+    s += `<path d="M${elbows[k].x} ${elbows[k].y} L${hs[k].x.toFixed(1)} ${hs[k].y.toFixed(1)}" stroke="${sleeve}" stroke-width="${L.g==='Ж'?9:11}" stroke-linecap="round"/>`;
+    s += `<circle cx="${hs[k].x.toFixed(1)}" cy="${hs[k].y.toFixed(1)}" r="6" fill="${skin}" stroke="${L.white?MANN.line:'rgba(0,0,0,.2)'}"/>`;
+  });
+  return s + `</g></g>`;
+}
+// то, что персонаж держит в руках (поверх табличек)
+function figureProps(seat, L, cls){
+  if(!L.prop && !L.v.inhaler) return '';
+  const {hs, skip} = handsOf(L, seat);
+  const main = skip[1] ? hs[0] : hs[1], other = (skip[0] || skip[1]) ? null : hs[0];
+  let s = `<g class="${cls||''}"><g transform="${bodyT(L)}">`;
+  if(L.prop) s += `<g transform="translate(${main.x.toFixed(1)} ${(main.y + 2).toFixed(1)}) scale(1.3)">${propSVG(L.prop)}</g>`;
+  if(L.v.inhaler && other) s += `<g transform="translate(${other.x.toFixed(1)} ${(other.y + 2).toFixed(1)}) scale(1.2)">${propSVG('svg:inhaler')}</g>`;
+  return s + `</g></g>`;
+}
+
+function itemSVG(icon, size){
+  if(icon === 'svg:pistol') return `<g transform="scale(${size/34})"><ellipse cx="0" cy="14" rx="20" ry="4" fill="rgba(0,0,0,.35)"/><path d="M-19 -7 L15 -7 L17 -3 L17 1 L-2 1 L-4 3 L-6 13 Q-7 15 -10 15 L-15 15 Q-17 15 -16 12 L-13 1 L-19 1 Z" fill="#2b2d30" stroke="#0e0e0e"/><rect x="-19" y="-9" width="34" height="3" rx="1" fill="#4a4e54"/><path d="M-4 1 Q-2 8 -7 8" fill="none" stroke="#0e0e0e" stroke-width="1.5"/></g>`;
+  if(icon === 'svg:rifle') return `<g transform="scale(${size/34}) rotate(-12)"><ellipse cx="0" cy="10" rx="30" ry="4" fill="rgba(0,0,0,.35)"/><rect x="-6" y="-6" width="38" height="3.4" rx="1.5" fill="#3a3d42"/><path d="M-30 -2 L-8 -6 L6 -6 L6 2 L-6 2 L-28 8 Q-33 8 -32 3 Z" fill="#6b4226" stroke="#3b2414"/><path d="M-4 2 Q-2 7 -6 8" fill="none" stroke="#222" stroke-width="1.4"/></g>`;
+  if(icon === 'svg:medkit') return `<g transform="scale(${size/34})"><ellipse cx="0" cy="13" rx="18" ry="4" fill="rgba(0,0,0,.35)"/><path d="M-6 -12 Q-6 -16 0 -16 Q6 -16 6 -12" fill="none" stroke="#999" stroke-width="2.4"/><rect x="-16" y="-12" width="32" height="23" rx="4" fill="#f4f4f4" stroke="#bcbcbc"/><rect x="-3" y="-8" width="6" height="15" fill="#d8291f"/><rect x="-7.5" y="-3.5" width="15" height="6" fill="#d8291f"/></g>`;
+  return `<ellipse cx="0" cy="${size*.38}" rx="${size*.45}" ry="${size*.1}" fill="rgba(0,0,0,.35)"/><text x="0" y="${size*.3}" font-size="${size}" text-anchor="middle">${icon}</text>`;
+}
+
+function bioShort(b){ return (b.g === 'Ж' ? '♀' : '♂') + ' ' + b.age + ' · ' + b.ori; }
+
+function sceneBackground(){
+  return `<defs>
+    <linearGradient id="gWall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3e3c"/><stop offset="1" stop-color="#2a2d2c"/></linearGradient>
+    <linearGradient id="gFloor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2d2b"/><stop offset="1" stop-color="#121413"/></linearGradient>
+    <linearGradient id="gWood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6a4630"/><stop offset="1" stop-color="#43291a"/></linearGradient>
+    <radialGradient id="gTableLight" cx=".5" cy=".42" r=".6"><stop offset="0" stop-color="#fff3d6" stop-opacity=".32"/><stop offset="1" stop-color="#fff3d6" stop-opacity="0"/></radialGradient>
+    <linearGradient id="gCone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3d6" stop-opacity=".22"/><stop offset="1" stop-color="#fff3d6" stop-opacity="0"/></linearGradient>
+    <radialGradient id="gVign" cx=".5" cy=".55" r=".75"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".75"/></radialGradient>
+    <radialGradient id="gHolo" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffd400" stop-opacity=".55"/><stop offset="1" stop-color="#ffd400" stop-opacity="0"/></radialGradient>
+    <radialGradient id="gSpot" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffd400" stop-opacity=".85"/><stop offset="1" stop-color="#ffd400" stop-opacity="0"/></radialGradient>
+    <pattern id="pHz" width="24" height="24" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="12" height="24" fill="#ffd400"/><rect x="12" width="12" height="24" fill="#151515"/></pattern>
+  </defs>
+  <rect width="${W}" height="305" fill="url(#gWall)"/>
+  <g stroke="#000" stroke-opacity=".25">${[150,300,450,600,750,900,1050].map(x=>`<line x1="${x}" y1="60" x2="${x}" y2="295"/>`).join('')}<line x1="0" y1="180" x2="${W}" y2="180"/></g>
+  <g fill="#000" fill-opacity=".18">${[75,225,375,525,675,825,975,1125].map(x=>`<circle cx="${x}" cy="120" r="2.5"/><circle cx="${x}" cy="240" r="2.5"/>`).join('')}</g>
+  <rect y="0" width="${W}" height="58" fill="#202322"/>
+  <rect y="18" width="${W}" height="11" fill="#555b58"/><rect y="36" width="${W}" height="8" fill="#6b4a32"/>
+  ${[90,330,870,1110].map(x=>`<rect x="${x}" y="14" width="8" height="34" fill="#3a3e3c"/>`).join('')}
+  <rect y="58" width="${W}" height="3" fill="#000" opacity=".4"/>
+  <g transform="translate(118 168)">
+    <circle r="86" fill="#2d312f" stroke="#1a1c1b" stroke-width="6"/><circle r="70" fill="#3e4441" stroke="#272a29" stroke-width="4"/>
+    <circle r="22" fill="#2b2f2d" stroke="#555" stroke-width="3"/>
+    ${[0,60,120,180,240,300].map(a=>`<rect x="-4" y="-66" width="8" height="40" rx="3" fill="#565c59" transform="rotate(${a})"/>`).join('')}
+    <circle r="7" fill="#ffd400"/>
+  </g>
+  <g transform="translate(1010 5)">
+    <rect width="182" height="50" rx="7" fill="#0b0c0c" stroke="#3f4441" stroke-width="3"/>
+    <text id="ledA" x="91" y="22" fill="#ff4b3a" font-family="Russo One" font-size="16" text-anchor="middle" class="flick">БУНКЕР</text>
+    <text id="ledB" x="91" y="41" fill="#ffb3a8" font-family="Russo One" font-size="11.5" text-anchor="middle">ГОТОВ К ПРИЁМУ</text>
+  </g>
+  <rect y="292" width="${W}" height="14" fill="url(#pHz)" opacity=".85"/>
+  <rect y="306" width="${W}" height="${H-306}" fill="url(#gFloor)"/>
+  <g stroke="#000" stroke-opacity=".22">${[-600,-300,0,300,600,900,1200,1500,1800].map(x=>`<line x1="${600+(x-600)*.35}" y1="306" x2="${x}" y2="${H}"/>`).join('')}</g>
+  <line x1="600" y1="0" x2="600" y2="62" stroke="#111" stroke-width="3"/>
+  <polygon points="568,94 632,94 980,640 220,640" fill="url(#gCone)"/>`;
+}
+
+function sceneTable(cat){
+  const e = cat ? cat.e : '☢️', t = cat ? cat.t.toUpperCase() : 'КАТАСТРОФА НЕИЗВЕСТНА';
+  return `<ellipse cx="${TC.x}" cy="${TC.y+58}" rx="${TR.x+40}" ry="${TR.y+20}" fill="#000" opacity=".45"/>
+  <ellipse cx="${TC.x}" cy="${TC.y+22}" rx="${TR.x}" ry="${TR.y}" fill="#2b1a10"/>
+  <ellipse cx="${TC.x}" cy="${TC.y}" rx="${TR.x}" ry="${TR.y}" fill="url(#gWood)" stroke="#7b573b" stroke-width="3"/>
+  <ellipse cx="${TC.x}" cy="${TC.y}" rx="${TR.x-22}" ry="${TR.y-12}" fill="none" stroke="#000" stroke-opacity=".18" stroke-width="2"/>
+  <ellipse cx="${TC.x}" cy="${TC.y}" rx="${TR.x}" ry="${TR.y}" fill="url(#gTableLight)"/>
+  <g transform="translate(0 24)"><ellipse cx="${TC.x}" cy="${TC.y+8}" rx="96" ry="34" fill="url(#gHolo)"/>
+  <polygon points="${TC.x-26},${TC.y+8} ${TC.x+26},${TC.y+8} ${TC.x+50},${TC.y-56} ${TC.x-50},${TC.y-56}" fill="#ffd400" opacity=".07"/>
+  <ellipse cx="${TC.x}" cy="${TC.y+8}" rx="26" ry="8" fill="#1a1a1a" stroke="#ffd400" stroke-opacity=".6"/>
+  <text x="${TC.x}" y="${TC.y-10}" font-size="50" text-anchor="middle" opacity=".95">${e}</text>
+  <text x="${TC.x}" y="${TC.y+46}" font-family="Russo One" font-size="17" fill="#ffe9a8" text-anchor="middle">${svgEsc(t)}</text></g>`;
+}
+
+function pill(x, y, str, fs, bg, fg, stroke, cls){
+  const w = textW(str, fs) + 18, h = fs + 10;
+  return `<g class="${cls||''}"><rect x="${(x-w/2).toFixed(1)}" y="${(y-h).toFixed(1)}" width="${w.toFixed(1)}" height="${h}" rx="${h/2}" fill="${bg}" stroke="${stroke||'none'}"/><text x="${x.toFixed(1)}" y="${(y-h/2+fs*.36).toFixed(1)}" font-size="${fs}" fill="${fg}" text-anchor="middle" font-weight="600">${svgEsc(str)}</text></g>`;
+}
+function bioPill(x, y, b, cls){
+  const str = ' ' + b.age + ' · ' + b.ori, fs = 13.5, w = textW(str, fs) + 34, h = fs + 11;
+  const fem = b.g === 'Ж';
+  return `<g class="${cls||''}"><rect x="${(x-w/2).toFixed(1)}" y="${(y-h).toFixed(1)}" width="${w.toFixed(1)}" height="${h}" rx="${h/2}" fill="${fem?'#ffd6e2':'#d3e4ff'}" stroke="rgba(0,0,0,.25)"/><text x="${x.toFixed(1)}" y="${(y-h/2+fs*.38).toFixed(1)}" font-size="${fs}" fill="#16181a" text-anchor="middle" font-weight="600"><tspan font-size="19" font-weight="700" fill="${fem?'#c2185b':'#1554c0'}" font-family="Segoe UI Symbol,DejaVu Sans,sans-serif">${fem?'♀':'♂'}</tspan>${svgEsc(str)}</text></g>`;
+}
+function bubble(x, y, lines, fs, cls){
+  const lh = fs*1.22, w = Math.max(...lines.map(l=>textW(l,fs))) + 20, h = lines.length*lh + 12;
+  const x0 = x - w/2, y0 = y - h - 8;
+  let s = `<g class="${cls||''}"><path d="M${x0+8} ${y0} H${x0+w-8} Q${x0+w} ${y0} ${x0+w} ${y0+8} V${y0+h-8} Q${x0+w} ${y0+h} ${x0+w-8} ${y0+h} H${x+7} L${x} ${y0+h+8} L${x-7} ${y0+h} H${x0+8} Q${x0} ${y0+h} ${x0} ${y0+h-8} V${y0+8} Q${x0} ${y0} ${x0+8} ${y0} Z" fill="#fff6dc" stroke="#d9c58e"/>`;
+  lines.forEach((l,k)=>{ s += `<text x="${x}" y="${(y0+8+lh*(k+.78)).toFixed(1)}" font-size="${fs}" fill="#2a2418" text-anchor="middle">${svgEsc(l)}</text>`; });
+  return s + `</g>`;
+}
+
+const SEV_SHORT = {'лёгкая форма':'лёгкая','средняя тяжесть':'средняя','тяжёлая форма':'тяжёлая'};
+function healthShort(h){ return h.n + (h.sev ? ' (' + (SEV_SHORT[h.sev] || h.sev) + ')' : ''); }
+function phobiaShort(n){ const pr = String(n).split(' — '); return pr[1] ? pr[1].charAt(0).toUpperCase() + pr[1].slice(1) : pr[0]; }
+// карточка над головой: строки с иконками; длинный текст переносится (не больше 2 строк на пункт)
+function infoCard(x, yBottom, rows, maxW, cls){
+  const fs = 10.5, lh = 13, padX = 5, iconW = 14, chars = Math.max(10, Math.floor((maxW - padX*2 - iconW) / (fs*.5)));
+  const lines = [];
+  rows.forEach(r => {
+    if(r.bio){ lines.push({bio:r.bio}); return; }
+    let ls = wrap(r.t, chars);
+    if(ls.length > 2){ ls = ls.slice(0, 2); ls[1] = ls[1].replace(/.?$/, '…'); }
+    ls.forEach((t, k) => lines.push({i: k ? '' : r.i, t}));
+  });
+  let w = 0;
+  lines.forEach(l => { w = Math.max(w, l.bio ? textW(' ' + l.bio.age + ' · ' + l.bio.ori, 11) + 26 : textW(l.t, fs) + iconW + padX*2); });
+  w = Math.min(maxW, Math.max(60, w));
+  const h = lines.reduce((a, l) => a + (l.bio ? 17 : lh), 0) + 8;
+  const x0 = x - w/2, y0 = yBottom - h;
+  let s = `<g class="${cls||''}"><rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${w.toFixed(1)}" height="${h}" rx="7" fill="rgba(12,14,13,.82)" stroke="rgba(255,255,255,.16)"/>`;
+  let yy = y0 + 4;
+  lines.forEach(l => {
+    if(l.bio){
+      const fem = l.bio.g === 'Ж';
+      s += `<rect x="${(x0+3).toFixed(1)}" y="${yy.toFixed(1)}" width="${(w-6).toFixed(1)}" height="15" rx="5" fill="${fem ? '#ffd6e2' : '#d3e4ff'}"/>`;
+      const bt = l.bio.age + ' · ' + l.bio.ori, bw = textW(bt, 11) * 1.12 + 18, ba = w - 12;
+      s += `<text x="${x.toFixed(1)}" y="${(yy+11.5).toFixed(1)}" font-size="11" font-weight="700" fill="#16181a" text-anchor="middle"${bw > ba ? ` textLength="${ba.toFixed(1)}" lengthAdjust="spacingAndGlyphs"` : ''}><tspan font-size="14" fill="${fem ? '#c2185b' : '#1554c0'}" font-family="Segoe UI Symbol,DejaVu Sans,sans-serif">${fem ? '♀' : '♂'}</tspan> ${svgEsc(l.bio.age + ' · ' + l.bio.ori)}</text>`;
+      yy += 17; return;
+    }
+    if(l.i) s += `<text x="${(x0+padX).toFixed(1)}" y="${(yy+10).toFixed(1)}" font-size="9.5">${l.i}</text>`;
+    const avail = w - padX*2 - iconW, tw = textW(l.t, fs) * 1.08;
+    s += `<text x="${(x0+padX+iconW).toFixed(1)}" y="${(yy+10).toFixed(1)}" font-size="${fs}" fill="#f3efe4"${tw > avail ? ` textLength="${avail.toFixed(1)}" lengthAdjust="spacingAndGlyphs"` : ''}>${svgEsc(l.t)}</text>`;
+    yy += lh;
+  });
+  return {svg: s + '</g>', h};
+}
+function burst(x, y){
+  let s = '<g class="burst">';
+  for(let k=0;k<12;k++){ const a = k/12*Math.PI*2, r = 50 + (k%3)*14;
+    s += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${3+(k%2)*2}" fill="${k%2?'#ffd400':'#fff'}" style="--dx:${(Math.cos(a)*r).toFixed(0)}px;--dy:${(Math.sin(a)*r).toFixed(0)}px"/>`; }
+  return s + '</g>';
+}
+
+// главный рендер сцены. ctx: {players, cat, curId, fx, phase, voteCounts, led}
+function renderSceneSVG(ctx){
+  const ps = ctx.players, n = ps.length, seats = seatLayout(n);
+  const fx = ctx.fx || [];
+  const fxOf = (id, k) => fx.some(f => f.id === id && (k ? f.k === k : true));
+  const order = seats.slice().sort((a,b)=>a.y-b.y);
+  let back = '', front = '', near = '', table = '', labels = '', props = '';
+  const gap = n > 1 ? seats[1].x - seats[0].x : 300, maxW = Math.max(86, Math.min(160, gap - 8));
+  for(const st of order){
+    const p = ps[st.i], cur = ctx.curId === p.id;
+    const T = `translate(${st.x.toFixed(1)} ${st.y.toFixed(1)}) scale(${st.s.toFixed(3)})`;
+    const exiled = !p.alive, leaving = exiled && fxOf(p.id, 'exile');
+    // стул и тело
+    let body = `<g transform="${T}">`;
+    if(cur && !exiled) body += `<ellipse class="spot" cx="0" cy="-50" rx="70" ry="92" fill="url(#gSpot)"/>`;
+    if(ctx.talk && !exiled) body += `<ellipse id="talk-${p.id}" cx="0" cy="-52" rx="62" ry="86" fill="none" stroke="#5fd068" stroke-width="6" opacity="0" style="transition:opacity .15s"/>`;
+    body += `<rect x="-38" y="-122" width="76" height="146" rx="13" fill="#3b2b21" stroke="#1f150e" stroke-width="2"/><rect x="-38" y="-122" width="76" height="15" rx="7" fill="#4d382a"/>`;
+    let fig = null;
+    if(!exiled || leaving){
+      const morph = fxOf(p.id,'bio') || fxOf(p.id,'prof') || fxOf(p.id,'health') || fxOf(p.id,'all');
+      fig = figureBack(p, p.id, leaving ? 'leave' : (morph ? 'morph' : ''));
+      body += seatExtras(fig.L) + fig.svg;
+    }
+    body += `</g>`;
+    const arms = fig ? `<g transform="${T}">${figureFront(p, st, fig.L, fig.sleeve, leaving ? 'leave' : '')}</g>` : '';
+    if(fig) props += `<g transform="${T}">${figureProps(st, fig.L, leaving ? 'leave' : (fxOf(p.id,'prof') ? 'popin' : ''))}</g>`;
+    if(st.front) near += body + arms; else { back += body; front += arms; }
+    // табличка с именем
+    const cd = {x: st.d.x * (Math.abs(st.d.x) > .75 ? 1 : .6), y: st.d.y};
+    const cx = st.x + cd.x*74*st.s, cy = st.y + cd.y*74*st.s, s = st.s;
+    const profShown = p.r.prof && p.alive;
+    const cw = 84*s, ch = (profShown ? 38 : 26)*s;
+    const fill = exiled ? '#6d6f6c' : cur ? '#ffd400' : '#f4f1e8';
+    table += `<g><polygon points="${cx-cw/2},${cy+ch/2} ${cx+cw/2},${cy+ch/2} ${cx+cw*.45},${cy-ch/2} ${cx-cw*.45},${cy-ch/2}" fill="${fill}" stroke="rgba(0,0,0,.35)"/>`;
+    const nm = p.name.length > 10 ? p.name.slice(0,9)+'…' : p.name;
+    table += `<text x="${cx.toFixed(1)}" y="${(cy-ch/2+15*s).toFixed(1)}" font-size="${(12.5*s).toFixed(1)}" font-weight="700" fill="#1b1b1b" text-anchor="middle">${svgEsc(nm)}</text>`;
+    if(profShown){ const pn = p.c.prof.n.length > 14 ? p.c.prof.n.slice(0,13)+'…' : p.c.prof.n;
+      table += `<text class="${fxOf(p.id,'prof')?'popin':''}" x="${cx.toFixed(1)}" y="${(cy-ch/2+29*s).toFixed(1)}" font-size="${(10.5*s).toFixed(1)}" fill="#5a4a2a" text-anchor="middle">${svgEsc(pn)}</text>`; }
+    if(ctx.meId === p.id) table += `<g><rect x="${(cx-17*s).toFixed(1)}" y="${(cy-ch/2-15*s).toFixed(1)}" width="${(34*s).toFixed(1)}" height="${(13*s).toFixed(1)}" rx="${(6*s).toFixed(1)}" fill="#ffd400"/><text x="${cx.toFixed(1)}" y="${(cy-ch/2-5.5*s).toFixed(1)}" font-size="${(9.5*s).toFixed(1)}" font-weight="700" fill="#151515" text-anchor="middle">ВЫ</text></g>`;
+    if(exiled) table += `<text x="${cx.toFixed(1)}" y="${(cy+ch/2+16*s).toFixed(1)}" font-family="Russo One" font-size="${(13*s).toFixed(1)}" fill="#ff5a4a" text-anchor="middle" transform="rotate(-7 ${cx.toFixed(1)} ${cy.toFixed(1)})">ИЗГНАН</text>`;
+    if(ctx.voteCounts && ctx.voteCounts[p.id]){ const vx = cx + cw/2, vy = cy - ch/2;
+      table += `<g class="popin"><circle cx="${vx}" cy="${vy}" r="${13*s}" fill="#e8251a" stroke="#fff" stroke-width="2"/><text x="${vx}" y="${vy+5*s}" font-size="${14*s}" font-weight="700" fill="#fff" text-anchor="middle">${ctx.voteCounts[p.id]}</text></g>`; }
+    table += `</g>`;
+    // багаж на столе
+    if(p.r.bag && p.alive){
+      const ix = st.x + cd.x*122*s, iy = st.y + cd.y*122*s;
+      table += `<g transform="translate(${ix.toFixed(1)} ${iy.toFixed(1)})"><g class="${fxOf(p.id,'bag')?'drop':''}">${itemSVG(p.c.bag.icon, 34*s)}</g></g>`;
+    }
+    // над головой: пол/возраст/ориентация, здоровье, хобби, фобия, характер и факт
+    if(p.alive){
+      const L = fig ? fig.L : lookOf(p);
+      const rows = [];
+      if(p.r.bio) rows.push({bio:p.c.bio});
+      if(p.r.health) rows.push({i: p.c.health.good ? '💚' : '🩹', t: healthShort(p.c.health)});
+      if(p.r.hobby) rows.push({i: p.c.hobby.icon || '🎯', t: p.c.hobby.n});
+      if(p.r.phobia) rows.push({i: '😱', t: phobiaShort(p.c.phobia.n)});
+      if(p.r.trait) rows.push({i: '🧠', t: gtext(p.c.trait.n, p)});
+      const pop = ['bio','health','hobby','phobia','trait','fact','all'].some(k => fxOf(p.id, k)) ? 'popin' : '';
+      let y = st.y + L.top*s*L.scale - 4;
+      const cxl = Math.max(maxW/2 + 4, Math.min(W - maxW/2 - 4, st.x));
+      if(rows.length){ const ic = infoCard(cxl, y, rows, maxW, pop); labels += ic.svg; y -= ic.h + 4; }
+      if(p.r.fact) labels += bubble(cxl, y + 4, wrap(gtext(p.c.fact.n, p), Math.max(12, Math.floor((maxW - 18)/6.3))), 11, pop);
+    }
+    if(p.alive){
+      if(fx.some(f=>f.id===p.id && f.k!=='exile')) labels += burst(st.x, st.y - 100*s);
+    }
+  }
+  return sceneBackground() + back + sceneTable(ctx.cat) + front + table + near + props + labels +
+    `<rect width="${W}" height="${H}" fill="url(#gVign)" pointer-events="none"/>` +
+    `<g id="hits">${seats.map(st=>`<rect data-pid="${ps[st.i].id}" x="${st.x-46*st.s}" y="${st.y-140*st.s}" width="${92*st.s}" height="${240*st.s}" fill="transparent" style="cursor:pointer"/>`).join('')}</g>`;
+}
+
+// окончания для пола: {а} и {ый|ая}
+function gtext(str, p){
+  const g = p && p.r && p.r.bio ? p.c.bio.g : null;
+  return String(str).replace(/\{([^}|]*)\|([^}]*)\}/g, (m,a,b) => g==='М' ? a : g==='Ж' ? b : a+'/'+b)
+                    .replace(/\{([^}]*)\}/g, (m,a) => g==='М' ? '' : g==='Ж' ? a : '('+a+')');
+}
+
+// ===== Веер карт снизу и карта в центре (общий для обеих версий) =====
+function hPlural(n, a, b, c){ const m = n%10, h = n%100; return (m===1 && h!==11) ? a : (m>=2 && m<=4 && (h<10 || h>=20)) ? b : c; }
+function hYears(n){ return n + ' ' + hPlural(n,'год','года','лет'); }
+function hForm(str, g){
+  if(!g) return gtext(str, null);
+  return String(str).replace(/\{([^}|]*)\|([^}]*)\}/g,(m,a,b)=>g==='Ж'?b:a).replace(/\{([^}]*)\}/g,(m,a)=>g==='Ж'?a:'');
+}
+// c — все карты игрока, g — пол для окончаний (null, если неизвестен)
+function cardTextC(c, k, g){
+  const x = c[k];
+  switch(k){
+    case 'prof': return [x.n, x.exp ? 'стаж ' + hYears(x.exp) : 'без опыта'];
+    case 'bio': return [(x.g==='Ж' ? 'Женщина' : 'Мужчина') + ', ' + hYears(x.age), 'ориентация: ' + x.ori];
+    case 'health': return [x.n, x.sev || (x.good ? 'без ограничений' : '')];
+    case 'phobia': { const pr = x.n.split(' — '); return [pr[0], pr[1] || '']; }
+    case 'fact': case 'trait': return [hForm(x.n, g), ''];
+    default: return [x.n, ''];
+  }
+}
+
+// cards: [{key, icon, cat, val, sub, open, can, down, sp, used}]
+function handHTML(o){
+  const n = o.cards.length, mid = (n-1)/2;
+  const items = o.cards.map((c, i) => {
+    const d = i - mid, rot = d*2.6, y = Math.abs(d)*Math.abs(d)*1.1;
+    const cls = ['hc', c.open?'open':'', c.can?'can':'', c.down?'down':'', c.sp?'sp':'', c.used?'used':''].join(' ');
+    const face = c.down
+      ? `<span class="hci">${c.icon}</span><span class="hct">${svgEsc(c.cat)}</span><span class="hcq">?</span>`
+      : `<span class="hci">${c.icon}</span><span class="hct">${svgEsc(c.cat)}</span><span class="hcv">${svgEsc(c.val)}</span>`;
+    return `<button class="${cls}" data-key="${c.key}" style="--rot:${rot.toFixed(1)}deg;--ty:${y.toFixed(1)}px;--i:${i}" aria-label="${svgEsc(c.cat)}">${face}${c.open?'<span class="hcb">✓</span>':''}${c.can?'<span class="hcg"></span>':''}</button>`;
+  }).join('');
+  return `<div class="hand-head"><b>${svgEsc(o.title)}</b><span>${svgEsc(o.sub||'')}</span>${o.action ? `<button class="hand-act" data-hand="act">${svgEsc(o.action)}</button>` : ''}<button class="hand-tog" data-hand="tog" aria-label="Свернуть карты">${o.collapsed?'▴':'▾'}</button></div>
+    <div class="hand-fan ${o.collapsed?'col':''} ${o.deal?'deal':''}" style="--n:${n}">${items}</div>`;
+}
+
+// карта в центре экрана; o: {from, icon, cat, val, sub, state, down, sp, note, actions:[{label, cls, fn, disabled}], body}
+let BIG = null;
+function showBig(o){
+  closeBig(true);
+  const w = document.createElement('div');
+  w.className = 'bigwrap';
+  w.innerHTML = `<div class="bigcard ${o.down?'down':''} ${o.sp?'sp':''} ${o.open?'open':''}">
+      <div class="bc-icon">${o.icon}</div><div class="bc-cat">${svgEsc(o.cat)}</div>
+      <div class="bc-val">${o.down ? '?' : svgEsc(o.val)}</div>${o.sub && !o.down ? `<div class="bc-sub">${svgEsc(o.sub)}</div>` : ''}
+      ${o.state ? `<div class="bc-state">${svgEsc(o.state)}</div>` : ''}</div>
+    <div class="bc-body">${o.note ? `<p class="bc-note">${svgEsc(o.note)}</p>` : ''}<div class="bc-actions"></div></div>`;
+  document.body.appendChild(w);
+  const card = w.querySelector('.bigcard');
+  setBigActions(o.actions || [], w);
+  // полёт из веера в центр
+  if(o.from){
+    const a = o.from.getBoundingClientRect(), b = card.getBoundingClientRect();
+    const sx = a.width / b.width, dx = (a.left + a.width/2) - (b.left + b.width/2), dy = (a.top + a.height/2) - (b.top + b.height/2);
+    card.style.transform = `translate(${dx}px,${dy}px) scale(${sx})`;
+    card.style.opacity = '.6';
+    card.getBoundingClientRect();
+    card.style.transition = 'transform .45s cubic-bezier(.2,.9,.3,1.15), opacity .3s';
+    card.style.transform = ''; card.style.opacity = '';
+  }
+  w.addEventListener('click', e => { if(e.target === w) closeBig(); });
+  requestAnimationFrame(() => w.classList.add('on'));
+  BIG = {el: w, from: o.from};
+  return BIG;
+}
+function setBigActions(actions, w){
+  w = w || (BIG && BIG.el); if(!w) return;
+  const box = w.querySelector('.bc-actions');
+  box.innerHTML = actions.map((a, i) => `<button class="btn ${a.cls||''}" data-bi="${i}" ${a.disabled?'disabled':''}>${svgEsc(a.label)}</button>`).join('');
+  box.querySelectorAll('[data-bi]').forEach(b => b.addEventListener('click', () => { const a = actions[+b.dataset.bi]; if(a && a.fn) a.fn(); }));
+}
+function setBigNote(t){ if(!BIG) return; const b = BIG.el.querySelector('.bc-body'); let p = b.querySelector('.bc-note'); if(!p){ p = document.createElement('p'); p.className = 'bc-note'; b.prepend(p); } p.textContent = t; }
+function flipBig(o){
+  if(!BIG) return;
+  const c = BIG.el.querySelector('.bigcard');
+  c.classList.add('flipping');
+  setTimeout(() => {
+    c.classList.remove('down');
+    c.querySelector('.bc-val').textContent = o.val;
+    if(o.sub){ let s = c.querySelector('.bc-sub'); if(!s){ s = document.createElement('div'); s.className = 'bc-sub'; c.querySelector('.bc-val').after(s); } s.textContent = o.sub; }
+    if(o.state !== undefined){ const st = c.querySelector('.bc-state'); if(st) st.textContent = o.state; }
+    if(o.open) c.classList.add('open');
+    c.classList.remove('flipping');
+  }, 260);
+}
+function closeBig(instant){
+  if(!BIG) return;
+  const w = BIG.el; BIG = null;
+  if(instant){ w.remove(); return; }
+  w.classList.remove('on'); w.classList.add('off');
+  setTimeout(() => w.remove(), 260);
+}
+
+// ===== Голосовой чат: WebRTC-сетка между всеми за столом (PeerJS) =====
+const Voice = (() => {
+  const PEER_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
+  const S = {on:false, connecting:false, muted:false, listen:false, peer:null, id:null, stream:null, calls:{}, audio:{}, an:{}, levels:{}, keyOf:{}, myKey:null, actx:null, timer:null};
+  let send = null, onChange = () => {};
+
+  function loadPeer(){
+    if(window.Peer) return Promise.resolve();
+    return new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = window.BUNKER_PEER_URL || PEER_URL; s.onload = res; s.onerror = () => rej(new Error('Не удалось загрузить голосовой модуль'));
+      document.head.appendChild(s);
+    });
+  }
+  function ctx(){
+    if(!S.actx){ const C = window.AudioContext || window.webkitAudioContext; if(C) S.actx = new C(); }
+    if(S.actx && S.actx.state === 'suspended') S.actx.resume().catch(() => {});
+    return S.actx;
+  }
+  function analyse(key, stream){
+    const c = ctx(); if(!c) return;
+    try{
+      const src = c.createMediaStreamSource(stream), an = c.createAnalyser();
+      an.fftSize = 512; src.connect(an);
+      S.an[key] = {an, buf:new Uint8Array(an.fftSize), src};
+    }catch(e){}
+  }
+  function tick(){
+    for(const k in S.an){
+      const {an, buf} = S.an[k];
+      an.getByteTimeDomainData(buf);
+      let sum = 0; for(let i = 0; i < buf.length; i++){ const v = (buf[i] - 128)/128; sum += v*v; }
+      const rms = Math.sqrt(sum/buf.length);
+      S.levels[k] = Math.max(rms, (S.levels[k] || 0)*.75);
+    }
+    if(S.myKey && S.muted) S.levels[S.myKey] = 0;
+    onChange('levels');
+  }
+  function silentStream(){
+    const c = ctx(); if(!c) return new MediaStream();
+    const dst = c.createMediaStreamDestination(); return dst.stream;
+  }
+
+  async function join(opts){
+    if(S.on || S.connecting) return;
+    opts = opts || {};
+    S.connecting = true; S.listen = !!opts.listen; onChange('state');
+    try{
+      ctx();
+      if(!S.listen){
+        if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('NOMIC');
+        S.stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true, autoGainControl:true}, video:false});
+      } else S.stream = silentStream();
+      await loadPeer();
+      S.myKey = opts.myKey;
+      S.id = ('ymbunker-' + opts.code + '-' + opts.myKey + '-' + Math.random().toString(36).slice(2, 8)).toLowerCase();
+      const peer = new window.Peer(S.id, Object.assign({debug:0}, window.BUNKER_PEER || {}));
+      S.peer = peer;
+      await new Promise((res, rej) => {
+        const t = setTimeout(() => rej(new Error('Сервер голосовой связи не отвечает')), 15000);
+        peer.on('open', () => { clearTimeout(t); res(); });
+        peer.on('error', e => { if(!S.on){ clearTimeout(t); rej(e); } });
+      });
+      peer.on('call', call => { call.answer(S.stream); attach(call); });
+      peer.on('disconnected', () => { try{ peer.reconnect(); }catch(e){} });
+      peer.on('error', e => { if(e && e.type === 'peer-unavailable'){ const m = /peer\s+(\S+)/.exec(e.message || ''); if(m) drop(m[1]); } });
+      if(!S.listen) analyse(S.myKey, S.stream);
+      S.on = true; S.muted = false;
+      clearInterval(S.timer); S.timer = setInterval(tick, 120);
+      if(send) await send({peer:S.id, on:1, muted:false, listen:S.listen});
+    }catch(e){
+      cleanup();
+      S.connecting = false; onChange('state');
+      throw e;
+    }
+    S.connecting = false; onChange('state');
+  }
+  function attach(call){
+    const rid = call.peer;
+    if(S.calls[rid] && S.calls[rid].call !== call){ try{ S.calls[rid].call.close(); }catch(e){} }
+    S.calls[rid] = {call, t:Date.now(), ok:false};
+    call.on('stream', st => {
+      const c = S.calls[rid]; if(c){ c.ok = true; c.stream = st; }
+      let a = S.audio[rid];
+      if(!a){ a = document.createElement('audio'); a.autoplay = true; a.setAttribute('playsinline', ''); a.style.display = 'none'; document.body.appendChild(a); S.audio[rid] = a; }
+      a.srcObject = st; a.play().catch(() => {});
+      const key = S.keyOf[rid]; if(key){ analyse(key, st); }
+      onChange('peers');
+    });
+    call.on('close', () => drop(rid));
+    call.on('error', () => drop(rid));
+  }
+  function drop(rid){
+    const c = S.calls[rid]; if(c){ try{ c.call.close(); }catch(e){} delete S.calls[rid]; }
+    const a = S.audio[rid]; if(a){ a.srcObject = null; a.remove(); delete S.audio[rid]; }
+    const key = S.keyOf[rid]; if(key && S.an[key]){ try{ S.an[key].src.disconnect(); }catch(e){} delete S.an[key]; delete S.levels[key]; }
+    onChange('peers');
+  }
+  // вызывается после каждого обновления состояния игры: созваниваемся со всеми, кто в голосе
+  function sync(list, myKey){
+    if(!S.on || !S.peer || S.peer.destroyed) return;
+    const want = {};
+    (list || []).forEach(v => { if(v.key !== myKey && v.peer){ want[v.peer] = v; S.keyOf[v.peer] = v.key; } });
+    Object.keys(S.calls).forEach(rid => { if(!want[rid]) drop(rid); });
+    Object.keys(S.calls).forEach(rid => { const c = S.calls[rid], key = S.keyOf[rid]; if(c.stream && key && !S.an[key]) analyse(key, c.stream); });
+    const now = Date.now();
+    Object.keys(want).forEach(rid => {
+      const c = S.calls[rid], v = want[rid];
+      if(c && !c.ok && now - c.t > 12000) drop(rid);
+      if(S.calls[rid]) return;
+      if(S.listen && v.listen) return;
+      // звонит тот, чей идентификатор больше; слушатель всегда ждёт звонка
+      if(S.listen) return;
+      if(S.id > rid || v.listen){ const call = S.peer.call(rid, S.stream); if(call) attach(call); }
+    });
+  }
+  function setMuted(m){
+    S.muted = !!m;
+    if(S.stream) S.stream.getAudioTracks().forEach(t => t.enabled = !S.muted);
+    if(send) send({peer:S.id, on:1, muted:S.muted, listen:S.listen});
+    onChange('state');
+  }
+  function cleanup(){
+    clearInterval(S.timer);
+    Object.keys(S.calls).forEach(drop);
+    if(S.peer){ try{ S.peer.destroy(); }catch(e){} }
+    if(S.stream){ S.stream.getTracks().forEach(t => t.stop()); }
+    for(const k in S.an){ try{ S.an[k].src.disconnect(); }catch(e){} }
+    Object.assign(S, {on:false, peer:null, id:null, stream:null, calls:{}, an:{}, levels:{}, muted:false});
+  }
+  async function leave(){
+    const was = S.on; cleanup(); onChange('state');
+    if(was && send) await send({on:0});
+  }
+  return {
+    S, join, leave, sync, setMuted,
+    toggleMute(){ setMuted(!S.muted); },
+    setSender(fn){ send = fn; }, onChange(fn){ onChange = fn; },
+    level(key){ return S.levels[key] || 0; },
+    speaking(key){ return (S.levels[key] || 0) > 0.035; },
+    connected(){ return Object.values(S.calls).filter(c => c.ok).length; }
+  };
+})();
+
+// ===== 3D-стол (Three.js): комната бункера, круглый стол, персонажи-фигурки =====
+const Scene3D = (() => {
+  const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
+  const K = 0.0068, TY = 0.78, AY = 0.84;
+  let RT = 1.6, RF = 1.98, RS = 2.2;
+  const VB = {x:-75, y:-165, w:150, h:235};
+  let T = null, R = null, scene = null, cam = null, host = null, loading = null, running = false, raf = 0;
+  const S = {ctx:null, n:-1, meIdx:-1, seats:[], mode:'seat', yaw:0, pitch:-0.36, orbit:Math.PI/2, oh:3.3, fov:62, spectator:false,
+             anims:{}, idle:0, level:() => 0, catKey:'', led:'', room:{}};
+  let onPick = () => {};
+
+  // ---------- текстуры ----------
+  function canvasTex(w, h){
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4;
+    return {c, g:c.getContext('2d'), t};
+  }
+  function svgInto(ct, svg){
+    const img = new Image();
+    img.onload = () => { ct.g.clearRect(0, 0, ct.c.width, ct.c.height); ct.g.drawImage(img, 0, 0, ct.c.width, ct.c.height); ct.t.needsUpdate = true; };
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+  function noiseTex(base, lines, rep){
+    const {c, g, t} = canvasTex(512, 512);
+    g.fillStyle = base; g.fillRect(0, 0, 512, 512);
+    for(let i = 0; i < 2600; i++){ const v = Math.random(); g.fillStyle = v > .5 ? 'rgba(255,255,255,.035)' : 'rgba(0,0,0,.07)'; g.fillRect(Math.random()*512, Math.random()*512, 2 + Math.random()*3, 2 + Math.random()*3); }
+    if(lines){ g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 3; g.strokeRect(0, 0, 512, 512); g.beginPath(); g.moveTo(256, 0); g.lineTo(256, 512); g.stroke();
+      g.fillStyle = 'rgba(0,0,0,.3)'; [[64,64],[448,64],[64,448],[448,448]].forEach(([x,y]) => { g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill(); }); }
+    t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(rep[0], rep[1]);
+    return t;
+  }
+  function woodTex(){
+    const {c, g, t} = canvasTex(1024, 1024);
+    const gr = g.createRadialGradient(512, 512, 10, 512, 512, 512); gr.addColorStop(0, '#7a5236'); gr.addColorStop(1, '#4a2e1c');
+    g.fillStyle = gr; g.fillRect(0, 0, 1024, 1024);
+    for(let r = 8; r < 520; r += 6 + Math.random()*10){ g.strokeStyle = `rgba(${Math.random() > .5 ? '30,15,5' : '140,95,60'},${.12 + Math.random()*.12})`; g.lineWidth = 1 + Math.random()*2; g.beginPath(); g.arc(512, 512, r, 0, 7); g.stroke(); }
+    g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 10; g.beginPath(); g.arc(512, 512, 470, 0, 7); g.stroke();
+    return t;
+  }
+  function hazardTex(){
+    const {c, g, t} = canvasTex(128, 32);
+    g.fillStyle = '#151515'; g.fillRect(0, 0, 128, 32); g.fillStyle = '#ffd400';
+    for(let x = -32; x < 160; x += 32){ g.beginPath(); g.moveTo(x, 32); g.lineTo(x + 16, 32); g.lineTo(x + 32, 0); g.lineTo(x + 16, 0); g.fill(); }
+    t.wrapS = T.RepeatWrapping; t.repeat.set(60, 1); return t;
+  }
+  function vaultTex(){
+    const {c, g, t} = canvasTex(512, 512);
+    g.translate(256, 256);
+    g.fillStyle = '#2d312f'; g.beginPath(); g.arc(0, 0, 250, 0, 7); g.fill();
+    g.strokeStyle = '#1a1c1b'; g.lineWidth = 18; g.stroke();
+    g.fillStyle = '#3e4441'; g.beginPath(); g.arc(0, 0, 200, 0, 7); g.fill();
+    g.fillStyle = '#565c59'; for(let a = 0; a < 6; a++){ g.save(); g.rotate(a*Math.PI/3); g.fillRect(-12, -190, 24, 120); g.restore(); }
+    g.fillStyle = '#2b2f2d'; g.beginPath(); g.arc(0, 0, 64, 0, 7); g.fill(); g.strokeStyle = '#666'; g.lineWidth = 8; g.stroke();
+    g.fillStyle = '#ffd400'; g.beginPath(); g.arc(0, 0, 20, 0, 7); g.fill();
+    return t;
+  }
+  function glowTex(){
+    const {c, g, t} = canvasTex(128, 128);
+    const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.45, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return t;
+  }
+  function textSprite(w, h, draw){
+    const ct = canvasTex(w, h); draw(ct.g, w, h); ct.t.needsUpdate = true;
+    const sp = new T.Sprite(new T.SpriteMaterial({map:ct.t, transparent:true, depthWrite:false}));
+    sp.userData.ct = ct; return sp;
+  }
+  const FONT = '"Rubik", system-ui, sans-serif';
+
+  // ---------- комната ----------
+  function buildRoom(){
+    scene = new T.Scene();
+    scene.background = new T.Color('#0b0d0c');
+    scene.fog = new T.Fog('#0b0d0c', 7.5, 15);
+    cam = new T.PerspectiveCamera(S.fov, 1, 0.05, 40);
+    scene.add(new T.HemisphereLight('#b9c0bc', '#202020', 1.1));
+    const spot = new T.SpotLight('#ffe7bf', 42, 10, 1.0, 0.6, 1.4);
+    spot.position.set(0, 2.9, 0); spot.target.position.set(0, 0, 0);
+    spot.castShadow = true; spot.shadow.mapSize.set(1024, 1024); spot.shadow.bias = -0.0005;
+    scene.add(spot, spot.target);
+    const red = new T.PointLight('#ff3b2a', 5, 7, 2); red.position.set(0, 3, -5.6); scene.add(red);
+    const fill = new T.PointLight('#9fb4ff', 3, 9, 2); fill.position.set(0, 2.2, 5.5); scene.add(fill);
+    const wallT = noiseTex('#3b3f3d', true, [10, 2]);
+    const wall = new T.Mesh(new T.CylinderGeometry(6.5, 6.5, 4.3, 48, 1, true), new T.MeshStandardMaterial({map:wallT, side:T.BackSide, roughness:.95}));
+    wall.position.y = 2.15; scene.add(wall);
+    const floor = new T.Mesh(new T.CircleGeometry(6.6, 48), new T.MeshStandardMaterial({map:noiseTex('#2a2d2b', true, [8, 8]), roughness:1}));
+    floor.rotation.x = -Math.PI/2; floor.receiveShadow = true; scene.add(floor);
+    const ceil = new T.Mesh(new T.CircleGeometry(6.6, 48), new T.MeshStandardMaterial({color:'#151716', roughness:1}));
+    ceil.rotation.x = Math.PI/2; ceil.position.y = 4.3; scene.add(ceil);
+    const hz = new T.Mesh(new T.CylinderGeometry(6.47, 6.47, 0.24, 48, 1, true), new T.MeshBasicMaterial({map:hazardTex(), side:T.BackSide}));
+    hz.position.y = 0.55; scene.add(hz);
+    const metal = new T.MeshStandardMaterial({color:'#5d6360', metalness:.6, roughness:.45});
+    [3.55, 3.78].forEach((y, i) => { const p = new T.Mesh(new T.TorusGeometry(6.35, i ? .05 : .08, 8, 96), i ? new T.MeshStandardMaterial({color:'#6b4a32', roughness:.7}) : metal); p.rotation.x = Math.PI/2; p.position.y = y; scene.add(p); });
+    const vault = new T.Mesh(new T.CircleGeometry(1.2, 48), new T.MeshStandardMaterial({map:vaultTex(), roughness:.7, metalness:.3}));
+    S.room.vault = vault; scene.add(vault);
+    const ledCt = canvasTex(512, 160);
+    const led = new T.Mesh(new T.PlaneGeometry(1.7, .53), new T.MeshBasicMaterial({map:ledCt.t, transparent:true}));
+    led.userData.ct = ledCt; S.room.led = led; scene.add(led);
+    // лампа
+    const cord = new T.Mesh(new T.CylinderGeometry(.012, .012, 1.3, 6), new T.MeshBasicMaterial({color:'#111'})); cord.position.y = 3.65; scene.add(cord);
+    const shade = new T.Mesh(new T.ConeGeometry(.45, .34, 32, 1, true), new T.MeshStandardMaterial({color:'#2b2f2d', metalness:.5, roughness:.5, side:T.DoubleSide}));
+    shade.position.y = 2.98; scene.add(shade);
+    const bulb = new T.Mesh(new T.SphereGeometry(.09, 16, 12), new T.MeshBasicMaterial({color:'#fff3d6'})); bulb.position.y = 2.86; scene.add(bulb);
+    const beam = new T.Mesh(new T.ConeGeometry(2.0, 2.1, 48, 1, true), new T.MeshBasicMaterial({color:'#fff3d6', transparent:true, opacity:.045, depthWrite:false, side:T.DoubleSide, blending:T.AdditiveBlending}));
+    beam.position.y = 2.86 - 1.05; scene.add(beam);
+    // стол (размер подстраивается под число игроков через масштаб группы)
+    const tbl = new T.Group(); S.room.table = tbl; scene.add(tbl);
+    const woodSide = new T.MeshStandardMaterial({color:'#3a2416', roughness:.7});
+    const top = new T.Mesh(new T.CylinderGeometry(1.6, 1.6, .07, 96), [woodSide, new T.MeshStandardMaterial({map:woodTex(), roughness:.55}), woodSide]);
+    top.position.y = TY; top.castShadow = top.receiveShadow = true; tbl.add(top);
+    const rim = new T.Mesh(new T.TorusGeometry(1.6, .04, 10, 128), new T.MeshStandardMaterial({color:'#7b573b', roughness:.5}));
+    rim.rotation.x = Math.PI/2; rim.position.y = TY + .03; tbl.add(rim);
+    const leg = new T.Mesh(new T.CylinderGeometry(.17, .24, TY - .04, 24), woodSide); leg.position.y = (TY - .04)/2; leg.castShadow = true; scene.add(leg);
+    const base = new T.Mesh(new T.CylinderGeometry(.55, .62, .05, 32), woodSide); base.position.y = .025; scene.add(base);
+    // голограмма катастрофы
+    const em = new T.Mesh(new T.CylinderGeometry(.2, .25, .05, 32), new T.MeshStandardMaterial({color:'#1a1a1a', roughness:.4})); em.position.y = TY + .06; scene.add(em);
+    const ring = new T.Mesh(new T.TorusGeometry(.215, .014, 8, 48), new T.MeshBasicMaterial({color:'#ffd400'})); ring.rotation.x = Math.PI/2; ring.position.y = TY + .088; scene.add(ring);
+    const holo = new T.Mesh(new T.ConeGeometry(.3, .4, 32, 1, true), new T.MeshBasicMaterial({color:'#ffd400', transparent:true, opacity:.1, depthWrite:false, side:T.DoubleSide, blending:T.AdditiveBlending}));
+    holo.rotation.x = Math.PI; holo.position.y = TY + .09 + .2; scene.add(holo);
+    S.room.catE = textSprite(256, 256, () => {}); S.room.catE.scale.set(.24, .24, 1); S.room.catE.material.opacity = .85; scene.add(S.room.catE);
+    S.room.catT = textSprite(768, 96, () => {}); S.room.catT.scale.set(.95, .119, 1); S.room.catT.position.y = TY + .16; scene.add(S.room.catT);
+    S.room.glow = glowTex();
+    S.seatGroup = new T.Group(); scene.add(S.seatGroup);
+  }
+
+  // ---------- места за столом ----------
+  const angleOf = (i, n, meIdx) => Math.PI/2 + (i - Math.max(0, meIdx)) * 2*Math.PI/n;
+  const at = (r, a, y) => new T.Vector3(r*Math.cos(a), y, r*Math.sin(a));
+  function chair(){
+    const g = new T.Group(), mat = new T.MeshStandardMaterial({color:'#3b2b21', roughness:.8}), dark = new T.MeshStandardMaterial({color:'#251a12', roughness:.8});
+    const seat = new T.Mesh(new T.BoxGeometry(.52, .06, .5), mat); seat.position.y = .46; g.add(seat);
+    const back = new T.Mesh(new T.BoxGeometry(.52, .8, .06), mat); back.position.set(0, .88, -.24); g.add(back);
+    const topb = new T.Mesh(new T.BoxGeometry(.56, .08, .08), dark); topb.position.set(0, 1.3, -.24); g.add(topb);
+    [[-.22,-.2],[.22,-.2],[-.22,.2],[.22,.2]].forEach(([x,z]) => { const l = new T.Mesh(new T.BoxGeometry(.05, .46, .05), dark); l.position.set(x, .23, z); g.add(l); });
+    g.traverse(o => { if(o.isMesh){ o.castShadow = true; o.receiveShadow = true; } });
+    return g;
+  }
+  function buildSeats(n, meIdx){
+    RT = 1.05 + .05*Math.max(4, n); RF = RT + .38; RS = RT + .6;
+    S.room.table.scale.set(RT/1.6, 1, RT/1.6);
+    while(S.seatGroup.children.length){ const o = S.seatGroup.children.pop(); o.traverse(x => { if(x.material){ if(x.material.map && x.material.map.dispose) x.material.map.dispose(); x.material.dispose && x.material.dispose(); } if(x.geometry) x.geometry.dispose(); }); }
+    S.seats = [];
+    for(let i = 0; i < n; i++){
+      const a = angleOf(i, n, meIdx), st = {a, i, sig:{}};
+      st.chair = chair(); st.chair.position.copy(at(RS, a, 0)); st.chair.lookAt(0, 0, 0); S.seatGroup.add(st.chair);
+      st.figCt = canvasTex(300, 470);
+      st.fig = new T.Mesh(new T.PlaneGeometry(VB.w*K, VB.h*K), new T.MeshBasicMaterial({map:st.figCt.t, transparent:true, alphaTest:.35, side:T.DoubleSide}));
+      st.base = at(RF, a, AY + (-(VB.y + VB.h/2))*K); st.fig.position.copy(st.base); st.fig.userData.pick = i; S.seatGroup.add(st.fig);
+      st.halo = new T.Sprite(new T.SpriteMaterial({map:S.room.glow, color:'#ffd400', transparent:true, opacity:0, depthWrite:false, blending:T.AdditiveBlending}));
+      st.halo.position.copy(at(RF + .12, a, AY + .3)); st.halo.scale.set(1.5, 1.9, 1); S.seatGroup.add(st.halo);
+      st.card = textSprite(320, 120, () => {}); st.card.scale.set(.46, .1725, 1); st.card.position.copy(at(RT - .22, a, TY + .12)); st.card.userData.pick = i; S.seatGroup.add(st.card);
+      st.bagCt = canvasTex(160, 160);
+      st.bag = new T.Sprite(new T.SpriteMaterial({map:st.bagCt.t, transparent:true})); st.bag.scale.set(.3, .3, 1);
+      st.bagPos = at(RT - .62, a, TY + .17); st.bag.position.copy(st.bagPos); st.bag.visible = false; S.seatGroup.add(st.bag);
+      st.labelCt = canvasTex(340, 200);
+      st.label = new T.Sprite(new T.SpriteMaterial({map:st.labelCt.t, transparent:true, depthWrite:false})); st.label.center.set(.5, 0); st.label.visible = false; S.seatGroup.add(st.label);
+      st.badge = textSprite(96, 96, () => {}); st.badge.scale.set(.16, .16, 1); st.badge.position.copy(at(RT - .22, a, TY + .3)); st.badge.visible = false; S.seatGroup.add(st.badge);
+      S.seats.push(st);
+    }
+  }
+
+  // ---------- содержимое мест ----------
+  function figureSVG(p){
+    const fb = figureBack(p, '3d' + p.id, ''), L = fb.L, seat = {d:{x:0, y:1}};
+    return {L, svg:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${VB.x} ${VB.y} ${VB.w} ${VB.h}" width="300" height="470" font-family="Rubik, Arial, sans-serif">${seatExtras(L)}${fb.svg}${figureFront(p, seat, L, fb.sleeve, '')}${figureProps(seat, L, '')}</svg>`};
+  }
+  function labelSVG(p){
+    const rows = [];
+    if(p.r.bio) rows.push({bio:p.c.bio});
+    if(p.r.health) rows.push({i: p.c.health.good ? '💚' : '🩹', t: healthShort(p.c.health)});
+    if(p.r.hobby) rows.push({i: p.c.hobby.icon || '🎯', t: p.c.hobby.n});
+    if(p.r.phobia) rows.push({i: '😱', t: phobiaShort(p.c.phobia.n)});
+    if(p.r.trait) rows.push({i: '🧠', t: gtext(p.c.trait.n, p)});
+    if(!rows.length && !p.r.fact) return null;
+    const W = 170, cx = W/2;
+    const ic = rows.length ? infoCard(cx, 0, rows, W - 4, '') : {h:0};
+    const fl = p.r.fact ? wrap(gtext(p.c.fact.n, p), 24) : [];
+    const bh = fl.length ? fl.length*11*1.22 + 12 + 8 : 0;
+    const H = Math.ceil(ic.h + bh + 6);
+    let s = '';
+    if(rows.length) s += infoCard(cx, H - 2, rows, W - 4, '').svg;
+    if(fl.length) s += bubble(cx, H - 2 - ic.h, fl, 11, '');
+    return {W, H, svg:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W*2}" height="${H*2}" font-family="Rubik, Arial, sans-serif">${s}</svg>`};
+  }
+  function drawCard(st, p, cur, votes){
+    const ct = st.card.userData.ct, g = ct.g, w = 320, h = 120;
+    g.clearRect(0, 0, w, h);
+    const fill = !p.alive ? '#6d6f6c' : cur ? '#ffd400' : '#f4f1e8';
+    g.fillStyle = 'rgba(0,0,0,.35)'; roundRect(g, 10, 14, w - 20, h - 20, 16); g.fill();
+    g.fillStyle = fill; roundRect(g, 6, 6, w - 20, h - 22, 16); g.fill();
+    g.fillStyle = '#1b1b1b'; g.textAlign = 'center'; g.font = `700 40px ${FONT}`;
+    g.fillText(p.name.length > 12 ? p.name.slice(0, 11) + '…' : p.name, (w - 8)/2, p.r.prof && p.alive ? 52 : 70);
+    if(p.r.prof && p.alive){ g.fillStyle = '#5a4a2a'; g.font = `500 28px ${FONT}`; g.fillText(p.c.prof.n.length > 18 ? p.c.prof.n.slice(0, 17) + '…' : p.c.prof.n, (w - 8)/2, 88); }
+    if(!p.alive){ g.save(); g.translate(w/2, h/2); g.rotate(-.12); g.strokeStyle = '#e8251a'; g.lineWidth = 5; roundRect(g, -110, -26, 220, 52, 8); g.stroke(); g.fillStyle = '#e8251a'; g.font = `800 38px ${FONT}`; g.fillText('ИЗГНАН', 0, 14); g.restore(); }
+    ct.t.needsUpdate = true;
+    const b = st.badge, bg = b.userData.ct.g;
+    b.visible = !!votes;
+    if(votes){ bg.clearRect(0, 0, 96, 96); bg.fillStyle = '#e8251a'; bg.beginPath(); bg.arc(48, 48, 42, 0, 7); bg.fill(); bg.strokeStyle = '#fff'; bg.lineWidth = 5; bg.stroke(); bg.fillStyle = '#fff'; bg.font = `800 48px ${FONT}`; bg.textAlign = 'center'; bg.fillText(String(votes), 48, 64); b.userData.ct.t.needsUpdate = true; }
+  }
+  function roundRect(g, x, y, w, h, r){ g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+
+  function updateSeats(ctx){
+    const ps = ctx.players, n = ps.length;
+    const meIdx = ctx.meId === null || ctx.meId === undefined ? -1 : ps.findIndex(p => p.id === ctx.meId);
+    if(n !== S.n || meIdx !== S.meIdx){ S.n = n; S.meIdx = meIdx; buildSeats(n, meIdx); }
+    const now = performance.now();
+    (ctx.fx || []).forEach(f => { const i = ps.findIndex(p => p.id === f.id); if(i >= 0) S.anims[i] = Object.assign(S.anims[i] || {}, {[f.k === 'exile' ? 'exile' : f.k === 'bag' ? 'bag' : 'flash']: now}); });
+    ps.forEach((p, i) => {
+      const st = S.seats[i]; st.p = p;
+      const figSig = JSON.stringify([p.r, p.c, p.look, p.name]);
+      if(st.sig.fig !== figSig){ st.sig.fig = figSig; const f = figureSVG(p); st.L = f.L; svgInto(st.figCt, f.svg); }
+      const showFig = p.alive || (S.anims[i] && S.anims[i].exile && now - S.anims[i].exile < 1700);
+      const mine = S.mode === 'seat' && i === S.meIdx;
+      st.fig.visible = showFig && !mine; st.card.visible = !mine;
+      const cur = ctx.curId === p.id, votes = ctx.voteCounts ? ctx.voteCounts[p.id] || 0 : 0;
+      const cardSig = JSON.stringify([p.name, p.alive, p.r.prof && p.c.prof && p.c.prof.n, cur, votes]);
+      if(st.sig.card !== cardSig){ st.sig.card = cardSig; drawCard(st, p, cur, votes); }
+      st.cur = cur && p.alive;
+      const bagSig = p.alive && p.r.bag ? p.c.bag.icon : '';
+      st.bag.visible = !!bagSig && !mine;
+      if(st.sig.bag !== bagSig){ st.sig.bag = bagSig; st.bag.visible = !!bagSig && !mine;
+        if(bagSig) svgInto(st.bagCt, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-40 -40 80 80" width="160" height="160">${itemSVG(bagSig, 46)}</svg>`); }
+      const lab = p.alive ? labelSVG(p) : null, labSig = lab ? lab.svg : '';
+      if(st.sig.label !== labSig){ st.sig.label = labSig; st.hasLabel = !!lab;
+        if(lab){ st.labelCt.c.width = lab.W*2; st.labelCt.c.height = lab.H*2; st.labelCt.t.dispose(); st.labelCt.t = new T.CanvasTexture(st.labelCt.c); st.labelCt.t.colorSpace = T.SRGBColorSpace;
+          st.label.material.map = st.labelCt.t; st.label.material.needsUpdate = true; st.labelAspect = lab.H/lab.W; svgInto(st.labelCt, lab.svg); } }
+    });
+    // голограмма и табло
+    const catKey = ctx.cat ? ctx.cat.e + ctx.cat.t : '';
+    if(S.catKey !== catKey){ S.catKey = catKey;
+      const e = S.room.catE.userData.ct; e.g.clearRect(0, 0, 256, 256); e.g.font = `190px ${FONT}`; e.g.textAlign = 'center'; e.g.textBaseline = 'middle'; e.g.fillText(ctx.cat ? ctx.cat.e : '☢️', 128, 140); e.t.needsUpdate = true;
+      const t = S.room.catT.userData.ct; t.g.clearRect(0, 0, 768, 96); t.g.font = `800 52px ${FONT}`; t.g.textAlign = 'center'; t.g.fillStyle = '#ffe9a8'; t.g.shadowColor = 'rgba(0,0,0,.8)'; t.g.shadowBlur = 10; t.g.fillText(ctx.cat ? ctx.cat.t.toUpperCase() : 'БУНКЕР', 384, 66); t.t.needsUpdate = true; }
+    const led = (ctx.led || []).join('|');
+    if(S.led !== led){ S.led = led; const l = S.room.led.userData.ct, g = l.g;
+      g.clearRect(0, 0, 512, 160); g.fillStyle = '#0b0c0c'; roundRect(g, 4, 4, 504, 152, 18); g.fill(); g.strokeStyle = '#3f4441'; g.lineWidth = 8; g.stroke();
+      g.textAlign = 'center'; g.fillStyle = '#ff4b3a'; g.font = `800 56px ${FONT}`; g.fillText((ctx.led || [])[0] || 'БУНКЕР', 256, 74); g.fillStyle = '#ffb3a8'; g.font = `600 34px ${FONT}`; g.fillText((ctx.led || [])[1] || '', 256, 126); l.t.needsUpdate = true; }
+    // стена: дверь и табло напротив моего места
+    const opp = angleOf(Math.max(0, meIdx), Math.max(1, n), meIdx) + Math.PI;
+    S.room.vault.position.copy(at(6.42, opp + .75, 1.9)); S.room.vault.lookAt(0, 1.9, 0);
+    S.room.led.position.copy(at(6.4, opp - .55, 2.55)); S.room.led.lookAt(0, 2.55, 0);
+  }
+
+  // ---------- камера и управление ----------
+  function placeCamera(dt){
+    if(S.mode === 'seat' && S.meIdx >= 0 && S.seats[S.meIdx]){
+      const narrow = cam.aspect < 1.3, a = S.seats[S.meIdx].a, pos = at(RS + (narrow ? .12 : .5), a, narrow ? 1.5 : 1.62);
+      const dir = Math.atan2(-pos.z, -pos.x) + S.yaw;
+      cam.position.copy(pos);
+      const pt = S.pitch + (narrow ? .1 : 0);
+      cam.lookAt(pos.x + Math.cos(dir)*Math.cos(pt), pos.y + Math.sin(pt), pos.z + Math.sin(dir)*Math.cos(pt));
+    } else {
+      if(S.spectator && performance.now() - S.idle > 6000) S.orbit += dt*.06;
+      cam.position.set(Math.cos(S.orbit)*5.1, S.oh, Math.sin(S.orbit)*5.1);
+      cam.lookAt(0, .95, 0);
+    }
+    const fov = S.fov + (cam.aspect < 1 ? 16 : 0);
+    if(cam.fov !== fov){ cam.fov = fov; cam.updateProjectionMatrix(); }
+  }
+  function bindControls(el){
+    const pts = new Map(); let moved = 0, pinch = 0;
+    el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); pts.set(e.pointerId, {x:e.clientX, y:e.clientY}); moved = 0; S.idle = performance.now(); });
+    el.addEventListener('pointermove', e => {
+      const p = pts.get(e.pointerId); if(!p) return;
+      const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+      if(pts.size === 2){ const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if(pinch) S.fov = Math.max(35, Math.min(80, S.fov - (d - pinch)*.08)); pinch = d; moved += 10; return; }
+      moved += Math.abs(dx) + Math.abs(dy);
+      if(S.mode === 'seat' && S.meIdx >= 0){ S.yaw = Math.max(-2.2, Math.min(2.2, S.yaw - dx*.005)); S.pitch = Math.max(-.75, Math.min(.35, S.pitch - dy*.004)); }
+      else { S.orbit -= dx*.006; S.oh = Math.max(1.6, Math.min(6, S.oh + dy*.01)); }
+      S.idle = performance.now();
+    });
+    const up = e => {
+      pts.delete(e.pointerId); if(pts.size < 2) pinch = 0;
+      if(moved < 6 && e.type === 'pointerup') pick(e);
+    };
+    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    el.addEventListener('wheel', e => { e.preventDefault(); S.fov = Math.max(35, Math.min(80, S.fov + e.deltaY*.03)); }, {passive:false});
+  }
+  function pick(e){
+    const r = R.domElement.getBoundingClientRect();
+    const ray = new T.Raycaster(); ray.setFromCamera(new T.Vector2((e.clientX - r.left)/r.width*2 - 1, -(e.clientY - r.top)/r.height*2 + 1), cam);
+    const objs = []; S.seats.forEach(st => { if(st.fig.visible) objs.push(st.fig); objs.push(st.card); });
+    const hit = ray.intersectObjects(objs, false)[0];
+    if(hit && S.seats[hit.object.userData.pick]) onPick(S.seats[hit.object.userData.pick].p.id);
+  }
+
+  // ---------- кадр ----------
+  let last = 0;
+  function frame(t){
+    raf = requestAnimationFrame(frame);
+    const dt = Math.min(.05, (t - last)/1000 || 0); last = t;
+    placeCamera(dt);
+    const now = performance.now(), tt = t/1000;
+    S.room.catE.position.set(0, TY + .33 + Math.sin(tt*1.6)*.025, 0);
+    S.seats.forEach((st, i) => {
+      const f = st.fig, an = S.anims[i] || {};
+      f.rotation.y = Math.atan2(cam.position.x - f.position.x, cam.position.z - f.position.z);
+      let fl = 1, sc = 1, dy = 0, op = 1;
+      if(an.flash){ const u = (now - an.flash)/900; if(u < 1){ fl = 1 + 2.2*(1 - u); sc = 1 + .08*Math.sin(u*Math.PI); } }
+      if(an.exile){ const u = (now - an.exile)/1600; if(u < 1){ dy = u*.6; op = 1 - u; } }
+      const lvl = st.p ? S.level(st.p) : 0;
+      if(lvl > .035) sc *= 1 + Math.min(.03, lvl*.25);
+      f.material.color.setScalar(fl); f.material.opacity = op;
+      f.scale.set(sc, sc, 1); f.position.set(st.base.x, st.base.y + dy + (sc - 1)*VB.h*K*.4, st.base.z);
+      // ореол: зелёный — говорит, жёлтый — его ход
+      const talk = lvl > .035 && st.p && st.p.alive;
+      st.halo.material.color.set(talk ? '#5fd068' : '#ffd400');
+      st.halo.material.opacity = talk ? Math.min(.75, .25 + lvl*5) : st.cur ? .38 + .12*Math.sin(tt*4) : 0;
+      st.halo.visible = f.visible || (talk && i !== S.meIdx);
+      if(an.bag){ const u = Math.min(1, (now - an.bag)/700), b = u < 1 ? (1 - u)*(1 - u)*.7 + Math.abs(Math.sin(u*Math.PI*2.5))*(1 - u)*.08 : 0; st.bag.position.set(st.bagPos.x, st.bagPos.y + b, st.bagPos.z); }
+      st.label.visible = !!st.hasLabel && f.visible && !!(st.p && st.p.alive);
+      if(st.label.visible && st.L){
+        const top = AY + (-st.L.top)*K*st.L.scale + .05;
+        st.label.position.copy(at(RF, st.a, top));
+        const d = cam.position.distanceTo(st.label.position), w = .62*Math.max(.85, Math.min(1.7, d/3.1));
+        st.label.scale.set(w, w*(st.labelAspect || .6), 1);
+      }
+    });
+    R.render(scene, cam);
+  }
+  function resize(){
+    if(!R || !host) return;
+    const w = host.clientWidth, h = host.clientHeight; if(!w || !h) return;
+    R.setSize(w, h, false); cam.aspect = w/h; cam.updateProjectionMatrix();
+  }
+
+  return {
+    available(){ try{ const c = document.createElement('canvas'); return !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl'))); }catch(e){ return false; } },
+    async init(el){
+      if(R){ return; }
+      if(!loading) loading = import(window.BUNKER_THREE_URL || THREE_URL).then(m => { T = m; });
+      await loading;
+      if(R) return;
+      host = el;
+      R = new T.WebGLRenderer({antialias:true});
+      R.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+      R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap;
+      R.domElement.style.cssText = 'width:100%;height:100%;display:block;touch-action:none';
+      el.appendChild(R.domElement);
+      buildRoom(); bindControls(R.domElement);
+      new ResizeObserver(resize).observe(el); resize();
+    },
+    ready(){ return !!R; },
+    update(ctx){ if(!R) return; S.ctx = ctx; S.spectator = ctx.meId === null || ctx.meId === undefined; if(S.spectator && S.mode === 'seat') S.mode = 'orbit'; updateSeats(ctx); },
+    start(){ if(R && !running){ running = true; last = performance.now(); raf = requestAnimationFrame(frame); resize(); } },
+    stop(){ running = false; cancelAnimationFrame(raf); },
+    setMode(m){ S.mode = m; if(m === 'orbit' && S.meIdx >= 0 && S.seats[S.meIdx]) S.orbit = S.seats[S.meIdx].a; S.yaw = 0; if(S.ctx) updateSeats(S.ctx); },
+    mode(){ return S.mode; },
+    setLevel(fn){ S.level = fn; }, onPick(fn){ onPick = fn; }
+  };
+})();
+
+// ===== БУНКЕР — сетевая версия. СТРАНИЦА ИГРОКА =====
+{
+const $ = s => document.querySelector(s);
+const esc = svgEsc;
+const LS = 'bunker-net-v1';
+const G = {code:null, token:null, view:null, v:0, fxSeq:null, toastSeq:null, offset:0, busy:false, pollH:null,
+           modal:'', handSig:'', handCol:false, sound:true, deal:false, beeped:0, threatsKey:'', lastPhase:'', inboxShown:''};
+let modalH = {}, panelH = {};
+const lsGet = () => { try{ return JSON.parse(localStorage.getItem(LS) || 'null'); }catch(e){ return null; } };
+const lsSet = o => { try{ if(o) localStorage.setItem(LS, JSON.stringify(o)); else localStorage.removeItem(LS); }catch(e){} };
+const plural = hPlural, years = hYears;
+const catT = k => CATS.find(c => c.k === k);
+const spDef = id => SPECIALS.find(s => s.id === id);
+const pById = id => G.view.players.find(p => p.id === +id);
+const alive = () => G.view.players.filter(p => p.alive);
+const hiddenOf = p => CATS.filter(c => !p.r[c.k]).map(c => c.k);
+const now = () => Date.now() + G.offset;
+
+// ---------- связь с сервером ----------
+// Внутри Apps Script страница говорит с сервером через google.script.run,
+// а на GitHub Pages — через fetch на ссылку /exec (её вписывают в API_URL вверху файла).
+const hasGAS = () => typeof google !== 'undefined' && google.script && google.script.run;
+const apiUrl = () => (window.BUNKER_API || (typeof API_URL !== 'undefined' && API_URL) || (() => { try{ return localStorage.getItem('bunker-api') || ''; }catch(e){ return ''; } })()).trim();
+function rpc(fn, ...args){
+  if(hasGAS()) return new Promise((res, rej) => { google.script.run.withSuccessHandler(res).withFailureHandler(rej)[fn](...args); });
+  const url = apiUrl();
+  if(!url) return Promise.reject(new Error('Не указана ссылка на сервер игры'));
+  return fetch(url, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({fn, args})})
+    .then(r => { if(!r.ok) throw new Error('Сервер ответил ' + r.status); return r.json(); });
+}
+const inviteBase = () => hasGAS() ? (G.view && G.view.url) || '' : location.origin + location.pathname;
+async function act(action, extra){
+  G.busy = true;
+  try{
+    const r = await rpc('call', action, Object.assign({code:G.code, token:G.token}, extra || {}));
+    if(r && r.error){ toast(r.error, true); return r; }
+    if(r && r.view) apply(r.view);
+    return r;
+  }catch(e){ toast('Нет связи с сервером. Попробуй ещё раз.', true); return {error:'net'}; }
+  finally{ G.busy = false; }
+}
+async function pollLoop(){
+  clearTimeout(G.pollH);
+  if(G.code && G.token && !G.busy){
+    try{
+      const r = await rpc('poll', G.code, G.token, G.v);
+      setNet(true);
+      if(r.gone){ leaveLocal(r.error); return; }
+      if(r.same) G.offset = r.now - Date.now(); else if(r.view) apply(r.view);
+    }catch(e){ setNet(false); }
+  }
+  G.pollH = setTimeout(pollLoop, document.hidden ? 4000 : 1500);
+}
+function setNet(ok){ const n = $('#net'); if(n) n.classList.toggle('bad', !ok); }
+function apply(V){
+  if(G.view && V.v < G.v && V.game === G.view.game) return;
+  const prev = G.view ? G.view.phase : '';
+  G.view = V; G.v = V.v; G.offset = V.now - Date.now();
+  if(V.phase !== prev) onPhase(prev, V.phase);
+  render();
+  Voice.sync(V.voice, V.myKey);
+  voiceUI();
+}
+function onPhase(from, to){
+  if(to === 'intro'){ G.deal = true; G.handSig = ''; }
+  if(to === 'bunker') sfx.door();
+  if(to === 'end'){ const v = G.view.verdict; if(v){ if(v.win > 0) sfx.win(); else if(v.win < 0) sfx.lose(); } }
+  if(['intro','bunker','threats','end'].indexOf(to) < 0 && $('#modal').classList.contains('on') && G.modal.indexOf('phase:') === 0) closeModal();
+  if(to !== 'threats' && to !== 'end') G.threatsKey = '';
+  closeBig(true);
+}
+
+// ---------- звук ----------
+let actx = null;
+function tone(f, d, type, v, delay){
+  if(!G.sound) return;
+  try{ actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const t0 = actx.currentTime + (delay||0), o = actx.createOscillator(), g = actx.createGain();
+    o.type = type || 'sine'; o.frequency.value = f; g.gain.setValueAtTime(v || .07, t0); g.gain.exponentialRampToValueAtTime(.0001, t0 + d);
+    o.connect(g); g.connect(actx.destination); o.start(t0); o.stop(t0 + d + .05); }catch(e){}
+}
+const sfx = {
+  reveal(){ tone(520,.15,'triangle'); tone(780,.3,'triangle',.06,.08); },
+  exile(){ tone(190,.5,'sawtooth',.05); tone(120,.7,'sawtooth',.05,.15); },
+  beep(){ tone(880,.18,'square',.04); tone(880,.18,'square',.04,.28); },
+  door(){ tone(80,1.5,'sawtooth',.05); tone(60,1.2,'square',.03,.4); },
+  win(){ [523,659,784,1046].forEach((f,i)=>tone(f,.35,'triangle',.06,i*.13)); },
+  lose(){ [392,294,196].forEach((f,i)=>tone(f,.5,'sawtooth',.04,i*.22)); },
+  turn(){ tone(660,.12,'triangle',.07); tone(990,.2,'triangle',.06,.12); },
+  flip(){ tone(660,.12,'triangle',.06); }
+};
+
+// ---------- главный рендер ----------
+function render(){
+  const V = G.view; if(!V) return;
+  $('#home').classList.remove('on');
+  renderTop(); renderScene(); renderPanel(); renderHand(); phaseModals(); inbox(); toastsFromServer(); updTimer();
+}
+function renderTop(){
+  const V = G.view;
+  let h = `<span class="chip">Комната <b>${esc(V.code)}</b></span>`;
+  if(V.phase !== 'lobby') h += `<span class="chip">Раунд <b>${V.round || '—'}</b>/${Math.max(V.total, V.round)}</span><span class="chip">Мест <b>${V.places}</b></span><span class="chip">В игре <b>${alive().length}</b></span>`;
+  else h += `<span class="chip">Игроков <b>${V.players.length}</b>/12</span>`;
+  $('#chips').innerHTML = h + `<span class="chip net" id="net" title="Связь">●</span>`;
+}
+function renderScene(){
+  const V = G.view;
+  const fresh = G.fxSeq !== null && V.fx && V.fx.seq !== G.fxSeq;
+  const fx = fresh ? V.fx.list : [];
+  const curId = V.phase === 'turn' ? V.order[V.ti] : null;
+  const map = {lobby:'ЛОББИ', intro:'КАТАСТРОФА', bunker:'ДВЕРЬ ЗАКРЫТА', threats:'УГРОЗЫ', end:'ФИНАЛ'};
+  const led = [map[V.phase] || ('РАУНД ' + V.round + '/' + Math.max(V.total, V.round)), V.phase === 'lobby' ? 'КОМНАТА ' + V.code : 'МЕСТ: ' + V.places + ' · В ИГРЕ: ' + alive().length];
+  const sctx = {players: V.players, cat: V.cat, curId, fx, meId: V.me ? V.me.id : null, voteCounts: V.phase === 'result' && V.result ? V.result.cnt : null, led, talk:true};
+  if(fresh && fx.length){ if(fx.some(f => f.k === 'exile')) sfx.exile(); else sfx.reveal(); }
+  G.fxSeq = V.fx ? V.fx.seq : 0;
+  if(G.mode3d && Scene3D.ready()){ Scene3D.update(sctx); return; }
+  $('#scene').innerHTML = renderSceneSVG(sctx);
+  const a = $('#ledA'), b = $('#ledB');
+  if(a){ a.textContent = led[0]; b.textContent = led[1]; }
+  const w = $('.scene-wrap');
+  if(w.scrollWidth > w.clientWidth + 4){
+    const focus = fx.length ? fx[0].id : curId;
+    let x = 600;
+    if(focus !== null && focus !== undefined){ const i = V.players.findIndex(p => p.id === focus); if(i >= 0) x = seatLayout(V.players.length)[i].x; }
+    const left = x/1200*w.scrollWidth - w.clientWidth/2;
+    try{ w.scrollTo({left, behavior: w.dataset.c ? 'smooth' : 'auto'}); }catch(e){ w.scrollLeft = left; }
+    w.dataset.c = 1;
+  }
+}
+
+// ---------- таймер ----------
+function timerLeft(){ const V = G.view; return V && V.timerEnd ? Math.max(0, Math.round((V.timerEnd - now())/1000)) : 0; }
+const fmt = s => Math.floor(s/60) + ':' + String(s%60).padStart(2,'0');
+function timerHTML(){
+  const V = G.view;
+  return `<div class="row" style="align-items:center"><div id="timer" class="timer">${V.timerEnd ? fmt(timerLeft()) : '—'}</div>${V.isHost ? `<button class="btn ghost" data-act="addTime">+1 мин</button>${V.timerEnd ? '<button class="btn ghost" data-act="stopTimer">Стоп</button>' : ''}` : ''}</div>`;
+}
+function updTimer(){
+  const el = $('#timer'), V = G.view; if(!el || !V) return;
+  if(!V.timerEnd){ el.textContent = '—'; el.classList.remove('low'); return; }
+  const s = timerLeft(); el.textContent = fmt(s); el.classList.toggle('low', s <= 10);
+  if(s === 0 && G.beeped !== V.timerEnd){ G.beeped = V.timerEnd; sfx.beep(); }
+}
+setInterval(updTimer, 500);
+
+// ---------- панель ----------
+function box(inner){ return `<div class="box">${inner}</div>`; }
+function renderPanel(){
+  const V = G.view, P = $('#panel');
+  panelH = {
+    addTime(){ act('addTime'); }, stopTimer(){ act('stopTimer'); },
+    info(d){ openInfo(+d.id); },
+    rules: showRules,
+    abort(){ openModal(`<h2>Прервать партию?</h2><p class="muted">Все вернутся в лобби, карты раздадутся заново.</p><div class="row"><button class="btn danger" data-act="y">Да, в лобби</button><button class="btn ghost" data-act="x">Отмена</button></div>`, {y(){ closeModal(); act('again'); }, x: closeModal}); },
+    showIntro(){ G.modal = ''; showIntro(true); }, showThreats(){ G.threatsKey = ''; showThreats(true); }, showEnd(){ showEnd(true); }, showBunker(){ showBunker(true); }
+  };
+  let h = '';
+  switch(V.phase){
+    case 'lobby': h = lobbyPanel(); break;
+    case 'intro': h = introPanel(); break;
+    case 'turn': h = turnPanel(); break;
+    case 'discuss': h = discussPanel(); break;
+    case 'vote': h = votePanel(); break;
+    case 'result': h = resultPanel(); break;
+    case 'exiled': h = exiledPanel(); break;
+    case 'bunker': h = bunkerPanel(); break;
+    case 'threats': h = box(`<div class="step">ФИНАЛ</div><h3>Угрозы бункера</h3><button class="btn primary wide" data-act="showThreats">Открыть угрозы</button>`); break;
+    case 'end': h = box(`<div class="step">ИГРА ОКОНЧЕНА</div><h3>${esc(V.verdict ? V.verdict.e + ' ' + V.verdict.t : '')}</h3><div class="row" style="margin-top:10px"><button class="btn" data-act="showEnd">Итоги</button>${V.isHost ? '<button class="btn primary" data-act="again">Новая партия</button>' : ''}</div>${V.isHost ? '' : '<p class="small muted">Ведущий может начать новую партию.</p>'}`); panelH.again = () => act('again'); break;
+  }
+  if(V.phase !== 'lobby'){
+    if(V.me && !V.me.alive && ['turn','discuss','vote','result','exiled'].includes(V.phase)) h += box(`<p class="small" style="margin:0">🚪 Тебя изгнали из бункера. Можно остаться и наблюдать за игрой.</p>`);
+    h += catBox() + playersBox() + logBox();
+    if(V.isHost && !['end'].includes(V.phase)) h += `<button class="btn ghost wide" data-act="abort">Прервать партию и вернуться в лобби</button>`;
+  }
+  if(V.me) h += `<p class="small muted pin">Твой PIN: <b>${esc(V.me.pin)}</b> — с ним можно вернуться в игру с другого устройства.</p>`;
+  P.innerHTML = h;
+}
+function catBox(){
+  const V = G.view; if(!V.cat) return '';
+  const b = V.bunker;
+  return `<details class="box" ${window.innerWidth > 980 ? 'open' : ''}><summary style="cursor:pointer"><b>${esc(V.cat.e + ' ' + V.cat.t)}</b></summary>
+    <p class="small muted" style="margin:8px 0">${esc(V.cat.d)}</p>
+    <div class="small">В бункере — <b>${years(V.cat.years)}</b> · ${b.area} м² · еды на ${years(b.food)}</div>
+    <div class="feat">${b.features.map(f=>`<span>${f.icon} ${esc(f.n)}</span>`).join('')}</div></details>`;
+}
+function playersBox(){
+  const V = G.view, cur = V.phase === 'turn' ? V.order[V.ti] : null;
+  return box(`<h3>Игроки</h3><div class="plist">${V.players.map(p => {
+    const st = p.alive ? (p.r.prof ? esc(p.c.prof.n) : 'в игре') : 'изгнан в раунде ' + p.out;
+    const vc = (V.voice || []).find(x => x.key === 'p' + p.id);
+    return `<button class="pl ${p.alive?'':'out'} ${cur===p.id?'cur':''}" data-act="info" data-id="${p.id}" data-vk="p${p.id}"><span class="nm">${vc ? (vc.muted ? '🔇 ' : '🎙 ') : ''}${esc(p.name)}${V.me && V.me.id===p.id ? ' (ты)' : ''}${p.host?' 👑':''}</span><span class="st">${st}</span><span class="dots">${CATS.map(c=>`<i class="${p.r[c.k]?'on':''}"></i>`).join('')}</span></button>`;
+  }).join('')}</div>`);
+}
+function logBox(){ const V = G.view; return V.log.length ? box(`<h3>Журнал</h3><div class="log">${V.log.slice(-8).reverse().map(t=>`<div>${esc(t)}</div>`).join('')}</div>`) : ''; }
+
+function lobbyPanel(){
+  const V = G.view, st = V.settings, base = inviteBase();
+  const fixedApi = typeof API_URL !== 'undefined' && API_URL;
+  const link = base ? base + '?room=' + V.code + (!hasGAS() && !fixedApi && apiUrl() ? '&api=' + encodeURIComponent(apiUrl()) : '') : '';
+  Object.assign(panelH, {
+    copy(){ const i = $('#inv'); if(i){ i.select(); try{ navigator.clipboard.writeText(i.value).then(()=>toast('Ссылка скопирована')).catch(()=>{ document.execCommand('copy'); toast('Ссылка скопирована'); }); }catch(e){ try{ document.execCommand('copy'); toast('Ссылка скопирована'); }catch(e2){} } } },
+    kick(d){ act('kick', {id:+d.id}); },
+    start(){ act('start'); },
+    leave(){ act('leave').then(r => { if(r && r.left) leaveLocal(); }); }
+  });
+  const need = Math.max(0, 4 - V.players.length);
+  let h = box(`<div class="step">КОМНАТА</div><div class="roomcode">${esc(V.code)}</div>
+    <p class="small muted" style="margin:4px 0 8px">Остальные открывают ту же ссылку и вводят этот код${link ? ' — или сразу заходят по ссылке-приглашению' : ''}.</p>
+    ${link ? `<div class="row"><input type="text" id="inv" readonly value="${esc(link)}" aria-label="Ссылка-приглашение"><button class="btn" data-act="copy">Копировать</button></div>` : ''}`);
+  h += box(`<h3>За столом · ${V.players.length}/12</h3><div class="plist">${V.players.map(p => `<div class="pl" style="cursor:default" data-vk="p${p.id}"><span class="nm">${(V.voice || []).some(x => x.key === 'p' + p.id) ? '🎙 ' : ''}${esc(p.name)}${V.me && V.me.id===p.id ? ' (ты)' : ''}${p.host?' 👑':''}</span>${V.isHost && !p.host ? `<button class="btn ghost" style="min-height:34px;padding:2px 10px" data-act="kick" data-id="${p.id}" aria-label="Убрать ${esc(p.name)}">✕</button>` : ''}</div>`).join('') || '<p class="small muted">Пока никого.</p>'}</div>
+    ${V.specs ? `<p class="small muted" style="margin:8px 0 0">Экранов-зрителей: ${V.specs}</p>` : ''}`);
+  if(V.isHost){
+    h += box(`<h3>Настройки</h3>
+      <label class="f" for="catSel">Катастрофа</label>
+      <select id="catSel"><option value="random">🎲 Случайная</option>${CATASTROPHES.map((c,i)=>`<option value="${i}" ${String(st.cat)===String(i)?'selected':''}>${c.e} ${esc(c.t)}</option>`).join('')}</select>
+      <div class="grid2"><div><label class="f" for="spk">Рассказ о себе</label><select id="spk">${[[0,'без таймера'],[30,'30 сек'],[60,'1 мин'],[90,'1,5 мин']].map(([v,t])=>`<option value="${v}" ${st.speak==v?'selected':''}>${t}</option>`).join('')}</select></div>
+      <div><label class="f" for="dsc">Обсуждение</label><select id="dsc">${[[0,'без таймера'],[60,'1 мин'],[120,'2 мин'],[180,'3 мин'],[300,'5 мин']].map(([v,t])=>`<option value="${v}" ${st.discuss==v?'selected':''}>${t}</option>`).join('')}</select></div></div>
+      <label class="check" style="margin-top:8px"><input type="checkbox" id="spOpt" ${st.specials?'checked':''}> Особые условия — у каждого секретная способность</label>
+      <button class="btn primary wide" style="margin-top:12px" data-act="start" ${need?'disabled':''}>${need ? 'Нужно ещё ' + need + ' ' + plural(need,'игрок','игрока','игроков') : 'Начать игру · мест в бункере: ' + Math.floor(V.players.length/2)}</button>`);
+  } else {
+    h += box(`<p style="margin:0">⏳ Ждём, пока ведущий начнёт игру.</p><p class="small muted" style="margin:6px 0 0">Катастрофа: ${st.cat==='random' ? 'случайная' : esc(CATASTROPHES[+st.cat] ? CATASTROPHES[+st.cat].t : '')} · особые условия: ${st.specials?'да':'нет'}</p>`);
+  }
+  h += `<div class="row"><button class="btn ghost" data-act="rules">Правила</button><button class="btn ghost" data-act="leave">Выйти из комнаты</button></div>`;
+  return h;
+}
+function introPanel(){
+  const V = G.view;
+  panelH.begin = () => act('begin');
+  return box(`<div class="step">ПОДГОТОВКА</div><h3>${esc(V.cat.e + ' ' + V.cat.t)}</h3>
+    <p class="small muted">${V.me ? 'Карты розданы — они внизу экрана. Нажми на карту, чтобы рассмотреть её. Видишь их только ты.' : 'Игроки смотрят свои карты.'}</p>
+    <div class="row"><button class="btn" data-act="showIntro">Описание катастрофы</button>${V.isHost ? '<button class="btn primary" data-act="begin">Начать первый раунд</button>' : ''}</div>
+    ${V.isHost ? '' : '<p class="small muted" style="margin:8px 0 0">Ведущий скоро начнёт первый раунд.</p>'}`);
+}
+function turnPanel(){
+  const V = G.view, p = pById(V.order[V.ti]); if(!p) return '';
+  const isMe = V.me && V.me.id === p.id, hid = hiddenOf(p).length;
+  const quota = V.rc >= V.need || hid === 0;
+  const last = V.ti >= V.order.length - 1;
+  panelH.endTurn = () => act('endTurn');
+  let h = `<div class="step">РАУНД ${V.round} · ХОД ${V.ti+1} ИЗ ${V.order.length}</div><div class="speaker">🎤 ${esc(p.name)}${isMe?' (ты)':''}</div>`;
+  if(isMe && !quota){
+    h += `<p class="yourturn">Твой ход! ${V.round === 1 && V.rc === 0 && !V.me.r.prof ? 'Сначала открой <b>профессию</b>: нажми на подсвеченную карту внизу.' : V.round === 1 ? 'Теперь открой ещё одну карту на выбор.' : 'Выбери карту внизу и открой её.'}</p>`;
+  } else if(isMe){
+    h += `<p class="small muted" style="margin:0 0 6px">Расскажи, чем ты будешь полезен(на) в бункере.</p>${timerHTML()}<button class="btn primary wide" style="margin-top:10px" data-act="endTurn">${last ? 'Закончить ход — к обсуждению' : 'Передать ход →'}</button>`;
+  } else {
+    h += `<p class="small muted" style="margin:0 0 6px">${quota ? esc(p.name) + ' рассказывает о себе.' : esc(p.name) + ' выбирает, какую карту открыть…'}</p>${quota ? timerHTML() : ''}`;
+    if(V.isHost) h += `<button class="btn ghost wide" style="margin-top:8px" data-act="endTurn">${quota ? 'Передать ход дальше' : 'Пропустить ход игрока'}</button>`;
+  }
+  return box(h);
+}
+function discussPanel(){
+  const V = G.view, voteRound = V.round >= 2 && alive().length > V.places;
+  panelH.toVote = () => act('toVote'); panelH.nextRound = () => act('nextRound');
+  return box(`<div class="step">РАУНД ${V.round} · ОБСУЖДЕНИЕ</div><h3>Кому место в бункере?</h3>
+    <p class="small muted">${voteRound ? 'Обсудите открытые карты. Потом голосование — один игрок покинет стол.' : 'Первый раунд без голосования. Обсудите, кто чем полезен.'}</p>${timerHTML()}
+    ${V.isHost ? `<button class="btn primary wide" style="margin-top:10px" data-act="${voteRound?'toVote':'nextRound'}">${voteRound ? 'Начать голосование' : 'Следующий раунд →'}</button>` : '<p class="small muted" style="margin:8px 0 0">Ведущий запустит следующий шаг.</p>'}`);
+}
+function votePanel(){
+  const V = G.view, al = alive(), cand = (V.tie ? V.tie.map(pById) : al);
+  const voted = al.filter(p => p.voted).length;
+  panelH.vote = d => act('vote', {target:+d.id});
+  panelH.tally = () => act('tally');
+  const eff = [...V.dbl.map(id => '×2 у ' + pById(id).name), ...V.imm.map(id => '🛡 иммунитет у ' + pById(id).name)];
+  let h = `<div class="step">РАУНД ${V.round} · ГОЛОСОВАНИЕ${V.tie?' · ПЕРЕГОЛОСОВАНИЕ':''}</div><h3>Кого изгнать?</h3>`;
+  if(eff.length) h += `<p class="small" style="color:var(--yellow);margin:0 0 6px">${esc(eff.join(' · '))}</p>`;
+  if(V.me && V.me.alive){
+    const mv = V.me.myVote;
+    h += `<p class="small muted" style="margin:0 0 8px">${mv === undefined ? 'Твой голос тайный до подсчёта. Выбери игрока:' : 'Голос принят. Можно передумать до подсчёта.'}</p>
+      <div class="vgrid">${cand.filter(c => c.id !== V.me.id).map(c => `<button class="btn vbtn ${mv===c.id?'on':''}" data-act="vote" data-id="${c.id}">${esc(c.name)}</button>`).join('')}
+      <button class="btn ghost vbtn ${mv===-1?'on':''}" data-act="vote" data-id="-1">Воздержаться</button></div>`;
+  } else h += `<p class="small muted">Игроки голосуют на своих телефонах…</p>`;
+  h += `<p class="small" style="margin:10px 0 4px">Проголосовали: <b>${voted} из ${al.length}</b></p><div class="feat">${al.map(p=>`<span>${p.voted?'✅':'⏳'} ${esc(p.name)}</span>`).join('')}</div>`;
+  if(V.isHost) h += `<button class="btn ${voted===al.length?'primary':''} wide" style="margin-top:10px" data-act="tally">Подвести итоги сейчас</button>`;
+  return box(h);
+}
+function resultPanel(){
+  const V = G.view, R = V.result, rows = alive().map(p => ({p, n:R.cnt[p.id]||0})).sort((a,b)=>b.n-a.n), mx = Math.max(1, ...rows.map(r=>r.n));
+  const by = {}; Object.keys(R.votes||{}).forEach(v => { const t = R.votes[v]; if(t >= 0){ (by[t] = by[t] || []).push(pById(v).name); } });
+  panelH.res = d => act('resolve', {how:d.how});
+  let h = `<div class="step">РАУНД ${V.round} · ИТОГИ ГОЛОСОВАНИЯ</div><div style="display:flex;flex-direction:column;gap:6px;margin:8px 0 12px">`;
+  h += rows.map(r => `<div><div class="bar"><span>${esc(r.p.name)}${V.imm.includes(r.p.id)?' 🛡':''}</span><span class="track"><i style="width:${r.n/mx*100}%"></i></span><b>${r.n}</b></div>${by[r.p.id] ? `<div class="small muted" style="margin:-2px 0 2px">← ${esc(by[r.p.id].join(', '))}</div>` : ''}</div>`).join('');
+  h += `</div>`;
+  if(R.type === 'out'){ const p = pById(R.ids[0]);
+    h += `<h3>Большинство против: ${esc(p.name)}</h3>` + (V.isHost ? `<div class="row"><button class="btn danger" data-act="res" data-how="exile">Изгнать ${esc(p.name)}</button><button class="btn ghost" data-act="res" data-how="revote">Переголосовать</button></div>` : `<p class="small muted">Ведущий подтверждает изгнание. Если у кого-то есть «Вето» — самое время.</p>`); }
+  else if(R.type === 'tie') h += `<h3>Ничья: ${esc(R.ids.map(id=>pById(id).name).join(', '))}</h3><p class="small muted">Дайте каждому 30 секунд на оправдание.</p>` + (V.isHost ? `<div class="row"><button class="btn primary" data-act="res" data-how="revoteTie">Переголосовать между ними</button><button class="btn" data-act="res" data-how="lot">🎲 Жребий</button><button class="btn ghost" data-act="res" data-how="noone">Никого не изгонять</button></div>` : '');
+  else h += `<h3>Голосов нет</h3>` + (V.isHost ? `<div class="row"><button class="btn primary" data-act="res" data-how="revote">Переголосовать</button><button class="btn ghost" data-act="res" data-how="noone">Никого не изгонять</button></div>` : '');
+  return box(h);
+}
+function exiledPanel(){
+  const V = G.view, p = pById(V.lastOut);
+  panelH.next = () => act('next');
+  return box(`<div class="step">РАУНД ${V.round}</div><div class="speaker" style="color:var(--red)">🚪 ${esc(p ? p.name : '')}</div>
+    <p class="small muted" style="margin-top:0">Покидает стол. Последнее слово — 30 секунд.</p>${timerHTML()}
+    ${V.isHost ? `<button class="btn primary wide" style="margin-top:10px" data-act="next">${alive().length <= V.places ? 'Закрыть двери бункера →' : 'Следующий раунд →'}</button>` : ''}`);
+}
+function bunkerPanel(){
+  const V = G.view, al = alive(), left = al.some(p => hiddenOf(p).length);
+  panelH.revealAll = () => act('revealAll'); panelH.threats = () => act('threats');
+  return box(`<div class="step">ФИНАЛ</div><h3>Двери закрылись</h3><p class="small">В бункере: <b>${esc(al.map(p=>p.name).join(', '))}</b></p>
+    ${V.isHost ? `<div class="row">${left ? '<button class="btn primary" data-act="revealAll">Открыть все карты выживших</button>' : ''}<button class="btn ${left?'':'primary'}" data-act="threats">Встретить угрозы →</button></div>` : '<p class="small muted">Ведущий откроет карты выживших и угрозы.</p>'}
+    <button class="btn ghost wide" style="margin-top:8px" data-act="showBunker">Показать дверь бункера</button>`);
+}
+
+// ---------- мои карты ----------
+function canUseSpC(d){
+  const V = G.view;
+  if(d.when === 'vote') return V.phase === 'vote';
+  if(d.when === 'result') return V.phase === 'result' && V.result && V.result.type === 'out';
+  return ['turn','discuss','vote','result'].includes(V.phase);
+}
+function myTurn(){ const V = G.view; return V.me && V.phase === 'turn' && V.order[V.ti] === V.me.id; }
+function canReveal(k){
+  const V = G.view, me = V.me;
+  return myTurn() && me.alive && !me.r[k] && V.rc < V.need && !(V.round === 1 && V.rc === 0 && !me.r.prof && k !== 'prof');
+}
+function whyNot(k){
+  const V = G.view, me = V.me;
+  if(me.r[k]) return '';
+  if(!me.alive) return 'Ты изгнан(а) — открывать карты больше не нужно.';
+  if(V.phase !== 'turn') return 'Открывать карты можно в свой ход.';
+  if(!myTurn()) return 'Сейчас ход другого игрока.';
+  if(V.rc >= V.need) return 'В этом ходу ты уже открыл(а) карту.';
+  if(V.round === 1 && !me.r.prof) return 'В первом раунде сначала открой профессию.';
+  return '';
+}
+function renderHand(){
+  const V = G.view, el = $('#hand');
+  if(!V.me || !V.me.c || V.phase === 'lobby'){ el.innerHTML = ''; G.handSig = ''; document.body.classList.remove('has-hand','hand-col'); return; }
+  const me = V.me, g = me.c.bio.g;
+  const cards = CATS.map(c => { const [val, sub] = cardTextC(me.c, c.k, g); return {key:c.k, icon:c.i, cat:c.t, val, sub, open:me.r[c.k], can:canReveal(c.k)}; });
+  if(me.sp){ const d = spDef(me.sp.id); cards.push({key:'sp', icon:'🃏', cat:'Особое', val:d.t, sp:true, used:me.sp.used}); }
+  const n = CATS.filter(c => me.r[c.k]).length;
+  const sub = `открыто ${n} из 8` + (myTurn() && V.rc < V.need ? ' · твой ход — выбери карту' : '');
+  const done = myTurn() && (V.rc >= V.need || CATS.every(c => me.r[c.k]));
+  const action = done ? (V.ti >= V.order.length - 1 ? 'К обсуждению →' : 'Передать ход →') : '';
+  const sig = JSON.stringify([cards.map(c => [c.key, c.val, c.open, c.can, c.used]), G.handCol, sub, V.game, action]);
+  if(sig === G.handSig) return;
+  if(myTurn() && V.rc === 0 && !G.handSig.includes('твой ход')) sfx.turn();
+  G.handSig = sig;
+  el.innerHTML = handHTML({title:'Мои карты', sub, cards, collapsed:G.handCol, deal:G.deal, action});
+  G.deal = false;
+  document.body.classList.add('has-hand'); document.body.classList.toggle('hand-col', G.handCol);
+}
+function pickCard(key, from){
+  const V = G.view, me = V.me; if(!me || !me.c) return;
+  if(key === 'sp') return pickSpecial(from);
+  const c = catT(key), [val, sub] = cardTextC(me.c, key, me.c.bio.g), open = me.r[key];
+  if(open) return showBig({from, icon:c.i, cat:c.t, val, sub, open:true, state:'👁 Открыта — её видят все', actions:[{label:'Закрыть', cls:'primary', fn:() => closeBig()}]});
+  if(canReveal(key)){
+    showBig({from, icon:c.i, cat:c.t, val, sub, state:'🔒 Закрыта — видишь только ты', note:'Открыть эту карту всем?',
+      actions:[{label:'Открыть всем', cls:'primary', fn: async () => {
+        setBigActions([{label:'Открываю…', disabled:true}]);
+        const r = await act('reveal', {k:key});
+        if(!r || r.error){ closeBig(); return; }
+        flipBig({val, sub, state:'👁 Открыта — её видят все', open:true}); setBigNote(''); setBigActions([]);
+        setTimeout(() => closeBig(), 900);
+      }}, {label:'Не открывать', cls:'ghost', fn: () => closeBig()}]});
+    return;
+  }
+  showBig({from, icon:c.i, cat:c.t, val, sub, state:'🔒 Закрыта — видишь только ты', note:whyNot(key), actions:[{label:'Закрыть', cls:'primary', fn:() => closeBig()}]});
+}
+function pickSpecial(from){
+  const V = G.view, me = V.me, d = spDef(me.sp.id);
+  const usable = me.alive && !me.sp.used && canUseSpC(d);
+  const when = d.when === 'vote' ? 'Можно применить только во время голосования.' : d.when === 'result' ? 'Можно применить, когда объявлен изгоняемый.' : 'Можно применить в любой момент раунда.';
+  showBig({from, icon:'🃏', cat:'Особое условие', val:d.t, sub:d.d, sp:true,
+    state: me.sp.used ? 'Уже использована' : !me.alive ? 'Изгнанные не применяют карты' : usable ? '✅ Можно применить сейчас' : when,
+    actions: usable ? [{label:'Применить', cls:'primary', fn:() => spStep(d)}, {label:'Не сейчас', cls:'ghost', fn:() => closeBig()}] : [{label:'Закрыть', cls:'primary', fn:() => closeBig()}]});
+}
+function bigGrid(on){ if(BIG) BIG.el.querySelector('.bc-actions').classList.toggle('grid', on); }
+async function doSp(args){
+  setBigActions([{label:'Применяю…', disabled:true}]);
+  const r = await act('special', args);
+  closeBig();
+  return r;
+}
+function spStep(d){
+  const V = G.view, me = V.me;
+  if(!d.target){ setBigNote('Точно применить «' + d.t + '»? Все увидят, что ты её использовал(а).'); setBigActions([{label:'Да, применить', cls:'primary', fn:() => doSp({})}, {label:'Отмена', cls:'ghost', fn:() => closeBig()}]); return; }
+  const opts = alive().filter(t => d.target === 'any' || t.id !== me.id);
+  setBigNote('Выбери игрока');
+  bigGrid(true);
+  setBigActions(opts.map(t => ({label:t.name, disabled:(d.id==='expose'||d.id==='peek') && !hiddenOf(t).length,
+    fn:() => d.id === 'peek' ? peekCat(t) : doSp({target:t.id})})).concat([{label:'Отмена', cls:'ghost', fn:() => closeBig()}]));
+}
+function peekCat(t){
+  setBigNote('Какую закрытую карту подсмотреть у ' + t.name + '?');
+  setBigActions(hiddenOf(t).map(k => ({label:catT(k).i + ' ' + catT(k).t, fn:() => doSp({target:t.id, k})})).concat([{label:'Отмена', cls:'ghost', fn:() => closeBig()}]));
+}
+function inbox(){
+  const V = G.view; if(!V.me || !V.me.inbox || !V.me.inbox.length) return;
+  const key = V.me.inbox.map(m => m.id).join(',');
+  if(G.inboxShown === key) return;
+  G.inboxShown = key;
+  const m = V.me.inbox[V.me.inbox.length - 1];
+  openModal(`<div class="secret"><div class="lock">🕵️</div><h2>${esc(m.title)}</h2><div class="cards"><div class="card" style="grid-column:1/-1"><div class="cv">${esc(m.text)}</div></div></div><p class="small muted">Это видишь только ты.</p><button class="btn primary wide" data-act="ok">Запомнил(а)</button></div>`, {ok(){ closeModal(); act('ackInbox'); }}, '', 'inbox');
+}
+function toastsFromServer(){
+  const V = G.view, seq = V.toast ? V.toast.seq : 0;
+  if(G.toastSeq !== null && V.toast && seq !== G.toastSeq) toast(V.toast.text);
+  G.toastSeq = seq;
+}
+
+// ---------- окна ----------
+function openModal(html, handlers, cls, key){
+  const m = $('#modal'); m.innerHTML = `<div class="mbox ${cls||''}" role="dialog" aria-modal="true">${html}</div>`;
+  m.classList.add('on'); modalH = handlers || {}; G.modal = key || '';
+}
+function closeModal(){ const m = $('#modal'); m.classList.remove('on'); m.innerHTML = ''; modalH = {}; G.modal = ''; }
+function toast(t, bad){ const d = document.createElement('div'); d.className = 'toast' + (bad ? ' bad' : ''); d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 4200); }
+function phaseModals(){
+  const V = G.view;
+  if(V.phase === 'intro') showIntro();
+  if(V.phase === 'bunker') showBunker();
+  if(V.phase === 'threats') showThreats();
+  if(V.phase === 'end') showEnd();
+}
+const seen = {};
+function once(key){ if(seen[key]) return false; seen[key] = 1; return true; }
+function showIntro(force){
+  const V = G.view, key = 'intro:' + V.code + ':' + V.game;
+  if(!force && !once(key)) return;
+  const c = V.cat, b = V.bunker;
+  openModal(`<div class="step">КАТАСТРОФА</div><div class="bigemoji">${c.e}</div><h2>${esc(c.t)}</h2><div class="hazard"></div><p>${esc(c.d)}</p>
+    <div class="params"><div><b>${years(c.years)}</b><span>нужно провести в бункере</span></div><div><b>~${c.pop}%</b><span>людей выжило</span></div><div><b>${V.places} из ${V.players.length}</b><span>мест в бункере</span></div>
+    <div><b>${b.area} м²</b><span>площадь бункера</span></div><div><b>${years(b.food)}</b><span>запас еды</span></div><div><b>${b.features.length}</b><span>особых помещения</span></div></div>
+    <div class="feat" style="margin-bottom:14px">${b.features.map(f=>`<span>${f.icon} ${esc(f.n)}</span>`).join('')}</div>
+    <button class="btn primary wide" data-act="x">${V.me ? 'Смотреть свои карты' : 'Понятно'}</button>`, {x: closeModal}, '', 'phase:intro');
+}
+function showBunker(force){
+  const V = G.view, key = 'bunker:' + V.code + ':' + V.game;
+  if(!force && !once(key)) return;
+  const al = alive();
+  openModal(`<h2>Гермодверь закрывается</h2><div class="hazard"></div>
+    <div class="vault"><div class="in">${al.map(()=> '🧍').join('')}</div><div class="dl"></div><div class="dr"></div></div>
+    <p>В бункере ${al.length} ${plural(al.length,'человек','человека','человек')}: <b>${esc(al.map(p=>p.name).join(', '))}</b>.</p>
+    <p class="small muted">Впереди ${years(V.cat.years)} под землёй. Ведущий откроет все карты выживших, а потом — угрозы.</p>
+    <button class="btn primary wide" data-act="x">Смотреть на стол</button>`, {x: closeModal}, '', 'phase:bunker');
+}
+function threatFront(t, i){
+  const V = G.view;
+  return `<div class="te">${t.e}</div><h4>${esc(t.t)}</h4><p>${esc(t.d)}</p><div class="need">Поможет: ${esc(t.c.map(x=>TAGS[x]).join(', '))}</div>
+    ${t.helpers.length ? `<div class="help">✅ ${t.helpers.map(h=>`<b>${esc(h.name)}</b> — ${esc(h.via)}`).join('<br>')}</div>` : `<div class="help no">❌ Никто не подходит. Убедите остальных, что справитесь!</div>`}
+    ${t.blocked.length ? `<div class="need">😱 Не может помочь: ${esc(t.blocked.map(b=>b.name+' ('+b.why+')').join(', '))}</div>` : ''}
+    <div class="tog"><button class="ok ${t.ok?'on':''}" data-act="ok" data-i="${i}" ${V.isHost?'':'disabled'}>Справились</button><button class="bad ${!t.ok?'on':''}" data-act="bad" data-i="${i}" ${V.isHost?'':'disabled'}>Провал</button></div>`;
+}
+function showThreats(force){
+  const V = G.view, key = V.code + ':' + V.game + ':' + V.threats.map(t => t.t).join('|');
+  const m = $('#modal');
+  if(G.threatsKey === key && m.classList.contains('on') && G.modal === 'phase:threats'){
+    // обновляем открытые карты и отметки на месте, чтобы шла анимация переворота
+    V.threats.forEach((t, i) => {
+      const el = m.querySelector(`.tcard[data-i="${i}"]`); if(!el) return;
+      if(t.open && !el.classList.contains('open')){ el.classList.add('open'); sfx.flip(); }
+      el.querySelector('.ok').classList.toggle('on', t.ok); el.querySelector('.bad').classList.toggle('on', !t.ok);
+    });
+    const fin = m.querySelector('[data-act="fin"]'); if(fin) fin.disabled = !V.threats.every(t => t.open);
+    return;
+  }
+  if(!force && G.threatsKey === key) return;
+  G.threatsKey = key;
+  const surv = alive(), k = V.threats.length, canFlip = V.isHost || (V.me && V.me.alive);
+  openModal(`<h2>Угрозы бункера</h2><div class="hazard"></div>
+    <p class="muted" style="margin:0">В бункере ${surv.length} ${plural(surv.length,'человек','человека','человек')} — ${k} ${plural(k,'угроза','угрозы','угроз')} (одна на каждых двоих). ${canFlip ? 'Нажми на карту, чтобы перевернуть её для всех.' : 'Выжившие переворачивают карты.'}</p>
+    <div class="surv">${surv.map(p=>`<div><b>${esc(p.name)}</b>${esc(p.c.prof ? p.c.prof.n : '')}${p.c.bag ? ' · ' + (p.c.bag.icon.startsWith('svg:')?'🎒':p.c.bag.icon) + ' ' + esc(p.c.bag.n) : ''}</div>`).join('')}</div>
+    <div class="tgrid">${V.threats.map((t,i)=>`<div class="tcard ${t.open?'open':''}" data-i="${i}" data-act="flip" role="button" tabindex="0" aria-label="Угроза ${i+1}"><div class="tin"><div class="tb"><span class="q">⚠️</span>УГРОЗА ${i+1}</div><div class="tf">${threatFront(t,i)}</div></div></div>`).join('')}</div>
+    ${V.isHost ? `<button class="btn primary wide" data-act="fin" style="margin-top:16px" ${V.threats.every(t=>t.open)?'':'disabled'}>Подвести итог</button>` : '<p class="small muted" style="margin-top:12px">Отметки «справились / провал» ставит ведущий.</p>'}
+    <button class="btn ghost wide" data-act="x" style="margin-top:8px">Свернуть</button>`,
+  {
+    flip(d, el){ if(!canFlip || el.classList.contains('open')) return; el.classList.add('open'); sfx.flip(); act('flip', {i:+d.i}); },
+    ok(d){ act('setThreat', {i:+d.i, ok:1}); }, bad(d){ act('setThreat', {i:+d.i, ok:0}); },
+    fin(){ act('finish'); }, x: closeModal
+  }, 'wide', 'phase:threats');
+}
+function showEnd(force){
+  const V = G.view, key = 'end:' + V.code + ':' + V.game;
+  if(!force && !once(key)) return;
+  const v = V.verdict; if(!v) return;
+  const out = V.players.filter(p => !p.alive).sort((a,b)=>a.out-b.out);
+  openModal(`<div class="verdict"><div class="bigemoji">${v.e}</div><h2>${esc(v.t)}</h2><p class="muted">${esc(v.d)}</p><p>Угроз пережито: <b>${v.ok} из ${v.n}</b></p></div>
+    <div class="hazard"></div>
+    <h3 style="margin-bottom:6px">В бункере</h3><div class="surv">${alive().map(p=>`<div><b>${esc(p.name)}</b>${esc(p.c.prof ? p.c.prof.n : '')}${p.c.bio ? ', ' + esc(bioLine(p.c.bio)) : ''}</div>`).join('')}</div>
+    ${out.length ? `<h3 style="margin-bottom:6px">Изгнаны</h3><div class="surv">${out.map(p=>`<div><b>${esc(p.name)}</b>раунд ${p.out}${p.r.prof?' · '+esc(p.c.prof.n):''}</div>`).join('')}</div>` : ''}
+    <div class="row" style="margin-top:12px">${V.isHost ? '<button class="btn primary" data-act="again">Новая партия с теми же игроками</button>' : ''}<button class="btn ghost" data-act="x">К столу</button></div>`,
+  {again(){ closeModal(); act('again'); }, x: closeModal}, '', 'phase:end');
+}
+const bioLine = b => (b.g === 'Ж' ? 'женщина' : 'мужчина') + ', ' + years(b.age) + ', ' + b.ori;
+function cardsPublic(p){
+  return '<div class="cards">' + CATS.map(c => {
+    if(!p.r[c.k]) return `<div class="card hid"><div class="ct">${c.i} ${c.t}</div><div class="cv">🔒 закрыта</div></div>`;
+    const [a, b] = cardTextC(p.c, c.k, p.r.bio ? p.c.bio.g : null);
+    return `<div class="card"><div class="ct">${c.i} ${c.t}</div><div class="cv">${esc(a)}</div>${b?`<div class="cs">${esc(b)}</div>`:''}</div>`;
+  }).join('') + (p.sp && p.sp.used ? `<div class="card sp"><div class="ct">🃏 Особое условие · использовано</div><div class="cv">${esc(spDef(p.sp.id).t)}</div></div>` : '') + '</div>';
+}
+function openInfo(id){
+  const V = G.view; if(!V || V.phase === 'lobby') return;
+  const p = pById(id); if(!p) return;
+  openModal(`<h2>${esc(p.name)}${V.me && V.me.id===p.id ? ' (ты)' : ''}</h2><p class="muted" style="margin:0">${p.alive ? 'В игре' : 'Изгнан в раунде ' + p.out} · открыто ${CATS.filter(c=>p.r[c.k]).length} из 8</p>${cardsPublic(p)}
+    <button class="btn primary wide" data-act="x">Закрыть</button>`, {x: closeModal});
+}
+function showRules(){
+  openModal(`<h2>Правила «Бункера»</h2><div class="hazard"></div><div class="rules">
+    <h4>Как играть по сети</h4><p>Ведущий создаёт комнату и сообщает код. Каждый открывает ту же ссылку на своём телефоне и входит по коду. Можно открыть игру на телевизоре как «экран стола» — там видно только стол. Если телефон сел, вернуться можно по имени и PIN.</p>
+    <h4>Цель</h4><p>Случилась катастрофа. Мест в бункере — половина от числа игроков. Убедите остальных, что именно вы нужны для выживания.</p>
+    <h4>Карты</h4><p>Твои 8 карт лежат веером внизу экрана: профессия, биология, здоровье, хобби, багаж, факт, фобия, характер. Если включены особые условия — ещё карта со способностью. Нажми на карту — она выйдет в центр, и ты решишь, открыть её всем или нет.</p>
+    <h4>Стол</h4><ul><li>Пока карты закрыты, все сидят белыми манекенами.</li><li><b>Биология</b> превращает манекен в мужчину или женщину своего возраста. Стиль одежды зависит от ориентации: гетеро — классика, гомо — яркий верх и радужный шарф, би — худи в цветах би-флага, асексуал — чёрная водолазка с полосой цветов асексуального флага.</li><li><b>Багаж</b> появляется на столе, <b>факт</b> — облачком над головой, <b>профессия</b> — на табличке и часто шапкой или инструментом.</li></ul>
+    <h4>Раунды и голосование</h4><p>В первом раунде каждый открывает профессию и ещё одну карту, дальше — по одной за ход. Со второго раунда после обсуждения все тайно голосуют на своих телефонах, ведущий подтверждает итог. Ничья — переголосование, жребий или никто не уходит.</p>
+    <h4>Финал</h4><p>Когда людей остаётся столько, сколько мест, двери закрываются, карты выживших открываются, и бункер встречает угрозы — одну на каждых двух человек. Угрозу можно пережить, если у кого-то есть подходящий навык или в бункере есть нужное помещение. Все угрозы пережиты — победа, половина и больше — выжили с потерями, меньше половины — бункер пал.</p></div>
+    <button class="btn primary wide" data-act="x">Понятно</button>`, {x: closeModal}, 'wide');
+}
+
+// ---------- 3D-стол и голосовой чат ----------
+G.mode3d = (() => { try{ const v = localStorage.getItem('bunker-3d'); return v === null ? true : v === '1'; }catch(e){ return true; } })();
+function setStageUI(){
+  const bar = $('#stagebar'); if(!bar) return;
+  const V = G.view, inRoom = !!(G.code && V), vs = Voice.S;
+  let h = '';
+  if(inRoom){
+    if(!vs.on) h += `<button class="sbtn mic" data-st="vjoin" ${vs.connecting ? 'disabled' : ''}>${vs.connecting ? '⏳ Подключаю…' : '🎙 Голосовой чат'}</button>`;
+    else h += `${vs.listen ? '<span class="sbtn" style="cursor:default">🎧 Слушаю</span>' : `<button class="sbtn mic ${vs.muted ? 'off' : 'on'}" data-st="vmute" aria-label="Микрофон">${vs.muted ? '🔇 Микрофон выкл' : '🎤 Микрофон вкл'}</button>`}<span class="sbtn vcount" style="cursor:default">👥 ${Voice.connected() + 1}</span><button class="sbtn" data-st="vleave" aria-label="Выйти из голосового чата">✕</button>`;
+  }
+  h += `<span style="flex:1"></span>`;
+  if(G.mode3d && Scene3D.ready()) h += `<button class="sbtn" data-st="cam">${Scene3D.mode() === 'seat' ? '🛰 Обзор' : '🪑 Моё место'}</button>`;
+  h += `<button class="sbtn" data-st="dim">${G.mode3d ? '2D' : '3D'}</button>`;
+  bar.innerHTML = h;
+}
+function voiceUI(){ setStageUI(); }
+const stageH = {
+  async vjoin(){
+    const V = G.view; if(!V) return;
+    const listenOnly = !V.me;
+    try{ await Voice.join({code:V.code, myKey:V.myKey, listen:listenOnly}); toast(listenOnly ? 'Вы слушаете голосовой чат' : 'Голосовой чат включён. Говорите!'); }
+    catch(e){
+      const inFrame = hasGAS();
+      const msg = e && e.message === 'NOMIC' || (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError'))
+        ? (inFrame ? 'Браузер не дал микрофон странице Apps Script. Откройте игру по ссылке GitHub Pages — там голос работает.' : 'Разреши доступ к микрофону в настройках браузера и попробуй ещё раз.')
+        : (e && e.message) || 'Не удалось подключить голос';
+      toast(msg, true);
+    }
+    voiceUI();
+  },
+  vmute(){ Voice.toggleMute(); },
+  vleave(){ Voice.leave(); },
+  cam(){ Scene3D.setMode(Scene3D.mode() === 'seat' ? 'orbit' : 'seat'); setStageUI(); },
+  async dim(){ G.mode3d = !G.mode3d; try{ localStorage.setItem('bunker-3d', G.mode3d ? '1' : '0'); }catch(e){} await applyMode(); }
+};
+async function applyMode(){
+  const box3 = $('#three'), sw = $('.scene-wrap');
+  if(G.mode3d && Scene3D.available()){
+    box3.hidden = false; sw.hidden = true; document.body.classList.add('is3d');
+    try{ await Scene3D.init(box3); }catch(e){ G.mode3d = false; toast('3D не загрузилось — показываю 2D', true); return applyMode(); }
+    Scene3D.start();
+    if(!G.hint3d){ G.hint3d = 1; setTimeout(() => toast('3D: проведи по столу, чтобы оглядеться. «Обзор» — вид сверху, нажми на игрока — его карты.'), 1200); }
+  } else {
+    G.mode3d = false; Scene3D.stop(); box3.hidden = true; sw.hidden = false; document.body.classList.remove('is3d');
+  }
+  if(G.view) renderScene();
+  setStageUI();
+}
+function initStage(){
+  Voice.setSender(payload => act('voice', payload));
+  Voice.onChange(kind => {
+    if(kind === 'state' || kind === 'peers'){ setStageUI(); return; }
+    // кто сейчас говорит: подсветка в списке и на 2D-столе
+    document.querySelectorAll('[data-vk]').forEach(el => el.classList.toggle('talking', Voice.speaking(el.dataset.vk)));
+    if(!G.mode3d && G.view) G.view.players.forEach(p => { const r = document.getElementById('talk-' + p.id); if(r) r.style.opacity = Voice.speaking('p' + p.id) ? '1' : '0'; });
+  });
+  Scene3D.setLevel(p => Voice.level('p' + p.id));
+  Scene3D.onPick(id => openInfo(id));
+  window.addEventListener('pagehide', () => { if(Voice.S.on) Voice.leave(); });
+  document.addEventListener('visibilitychange', () => { if(!G.mode3d) return; if(document.hidden) Scene3D.stop(); else Scene3D.start(); });
+  applyMode();
+}
+
+// ---------- вход ----------
+function leaveLocal(msg){
+  clearTimeout(G.pollH);
+  if(Voice.S.on) Voice.leave();
+  setStageUI();
+  lsSet(null); Object.assign(G, {code:null, token:null, view:null, v:0, fxSeq:null, toastSeq:null, handSig:''});
+  closeModal(); closeBig(true);
+  $('#hand').innerHTML = ''; document.body.classList.remove('has-hand','hand-col');
+  $('#panel').innerHTML = ''; $('#chips').innerHTML = '';
+  showHome();
+  if(msg) toast(msg, true);
+}
+function enter(res){
+  G.code = res.code; G.token = res.token; G.v = 0; G.view = null; G.fxSeq = null; G.toastSeq = null;
+  lsSet({code:res.code, token:res.token});
+  if(res.view){ G.fxSeq = res.view.fx ? res.view.fx.seq : 0; apply(res.view); }
+  pollLoop();
+}
+let homeTab = 'join';
+function showHome(){
+  const pre = G.prefill || '';
+  $('#scene').innerHTML = renderSceneSVG({players: Array.from({length:8}, (_, i) => ({id:i, name:'', alive:true, look:{}, c:{}, r:{}})), cat:null});
+  const needApi = !hasGAS() && !apiUrl();
+  $('#home').innerHTML = `<div class="home-card"><div class="logo big"><i></i>БУНКЕР</div><p class="muted" style="margin:4px 0 14px">Сетевая игра: каждый играет со своего телефона, с 3D-столом и голосовым чатом. До 12 игроков.</p>
+    ${needApi ? `<div class="box" style="margin-bottom:12px"><label class="f" for="apiIn" style="margin-top:0">Ссылка на сервер игры (веб-приложение Apps Script, заканчивается на /exec)</label><input type="text" id="apiIn" placeholder="https://script.google.com/macros/s/…/exec"><button class="btn wide" type="button" style="margin-top:8px" data-h="api">Сохранить</button></div>` : ''}
+    <div class="tabs"><button class="${homeTab==='join'?'on':''}" data-h="tab" data-t="join">Войти в комнату</button><button class="${homeTab==='create'?'on':''}" data-h="tab" data-t="create">Создать комнату</button></div>
+    ${homeTab === 'join' ? `<form id="fJoin"><label class="f" for="jCode">Код комнаты</label><input type="text" id="jCode" maxlength="6" autocomplete="off" value="${esc(pre)}" placeholder="Например, K7QF" style="text-transform:uppercase">
+      <label class="f" for="jName">Твоё имя</label><input type="text" id="jName" maxlength="18" autocomplete="nickname" placeholder="Как тебя зовут?">
+      <button class="btn primary wide" style="margin-top:12px" type="submit">Войти</button>
+      <details style="margin-top:10px"><summary class="small muted" style="cursor:pointer">Вернуться в начатую игру по PIN</summary><label class="f" for="jPin">PIN (4 цифры)</label><input type="text" id="jPin" inputmode="numeric" maxlength="4"><button class="btn wide" style="margin-top:8px" type="button" data-h="rejoin">Вернуться в игру</button></details>
+      <button class="btn ghost wide" style="margin-top:8px" type="button" data-h="spec">Открыть как экран стола (без карт)</button></form>`
+    : `<form id="fCreate"><label class="f" for="cName">Твоё имя</label><input type="text" id="cName" maxlength="18" autocomplete="nickname" placeholder="Как тебя зовут?">
+      <label class="check" style="margin-top:8px"><input type="checkbox" id="cHost"> Я только веду игру и не играю</label>
+      <button class="btn primary wide" style="margin-top:12px" type="submit">Создать комнату</button></form>`}</div>`;
+  $('#home').classList.add('on');
+}
+async function homeSubmit(kind){
+  const b = $('#home button[type=submit]'); if(b) b.disabled = true;
+  try{
+    let r;
+    if(kind === 'create') r = await rpc('call', 'create', {name: $('#cName').value, hostOnly: $('#cHost').checked});
+    else {
+      const code = $('#jCode').value.trim();
+      if(!code){ toast('Введи код комнаты', true); return; }
+      if(kind === 'join'){ const name = $('#jName').value.trim(); if(!name){ toast('Введи своё имя', true); return; } r = await rpc('call', 'join', {code, name}); }
+      if(kind === 'rejoin') r = await rpc('call', 'join', {code, name: $('#jName').value, pin: $('#jPin').value});
+      if(kind === 'spec') r = await rpc('call', 'join', {code, spectator: 1});
+    }
+    if(r.error){ toast(r.error, true); return; }
+    enter(r);
+  }catch(e){ toast(e.message || 'Нет связи с сервером', true); }
+  finally{ if(b) b.disabled = false; }
+}
+
+// ---------- события ----------
+document.addEventListener('click', e => {
+  const hb = e.target.closest('[data-h]');
+  if(hb){ const h = hb.dataset.h;
+    if(h === 'api'){ const v = $('#apiIn').value.trim(); if(!/^https:\/\/script\.google(usercontent)?\.com\//.test(v)){ toast('Нужна ссылка вида https://script.google.com/macros/s/…/exec', true); return; } try{ localStorage.setItem('bunker-api', v); }catch(e){} showHome(); toast('Сервер сохранён'); return; }
+    if(h === 'tab'){ homeTab = hb.dataset.t; showHome(); } else homeSubmit(h); return; }
+  const sb = e.target.closest('[data-st]'); if(sb){ stageH[sb.dataset.st] && stageH[sb.dataset.st](sb); return; }
+  const hc = e.target.closest('#hand .hc'); if(hc){ pickCard(hc.dataset.key, hc); return; }
+  if(e.target.closest('[data-hand="tog"]')){ G.handCol = !G.handCol; G.handSig = ''; renderHand(); return; }
+  if(e.target.closest('[data-hand="act"]')){ act('endTurn'); return; }
+  const b = e.target.closest('[data-act]');
+  if(!b){ const hit = e.target.closest('#scene [data-pid]'); if(hit) openInfo(+hit.dataset.pid); if(e.target.id === 'modal' && !G.modal.startsWith('inbox')) closeModal(); return; }
+  if(b.disabled) return;
+  const H = b.closest('#modal') ? modalH : b.closest('.top') ? topH : panelH;
+  const f = H[b.dataset.act]; if(f){ e.preventDefault(); f(b.dataset, b); }
+});
+document.addEventListener('submit', e => { e.preventDefault(); homeSubmit(e.target.id === 'fCreate' ? 'create' : 'join'); });
+document.addEventListener('keydown', e => {
+  if(e.key === 'Escape'){ if(BIG) closeBig(); else if($('#modal').classList.contains('on') && !G.modal.startsWith('inbox')) closeModal(); }
+  if((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('tcard')){ e.preventDefault(); e.target.click(); }
+});
+document.addEventListener('change', e => {
+  const V = G.view; if(!V || V.phase !== 'lobby' || !V.isHost) return;
+  const t = e.target;
+  if(t.id === 'catSel') act('settings', {cat:t.value});
+  if(t.id === 'spk') act('settings', {speak:+t.value});
+  if(t.id === 'dsc') act('settings', {discuss:+t.value});
+  if(t.id === 'spOpt') act('settings', {specials:t.checked});
+});
+document.addEventListener('visibilitychange', () => { if(!document.hidden && G.code) pollLoop(); });
+const topH = {
+  rules: showRules,
+  snd(d, el){ G.sound = !G.sound; el.textContent = G.sound ? '🔊' : '🔇'; },
+  exit(){ if(!G.code) return;
+    openModal(`<h2>Выйти с этого устройства?</h2><p class="muted">${G.view && G.view.phase !== 'lobby' ? 'Игра продолжится. Вернуться можно по коду комнаты, имени и PIN' + (G.view.me ? ' (' + esc(G.view.me.pin) + ')' : '') + '.' : 'Ты выйдешь из лобби.'}</p><div class="row"><button class="btn danger" data-act="y">Выйти</button><button class="btn ghost" data-act="x">Остаться</button></div>`,
+    {y(){ closeModal(); if(G.view && G.view.phase === 'lobby') act('leave').then(() => leaveLocal()); else leaveLocal(); }, x: closeModal}); }
+};
+
+// ---------- старт ----------
+function boot(){
+  const saved = lsGet();
+  const go = params => {
+    if(params && params.room) G.prefill = String(params.room).toUpperCase();
+    if(saved && saved.code && saved.token){
+      rpc('poll', saved.code, saved.token, 0).then(r => {
+        if(r && r.view && (!G.prefill || G.prefill === saved.code)){ enter({code:saved.code, token:saved.token, view:r.view}); }
+        else { lsSet(null); showHome(); }
+      }).catch(() => showHome());
+    } else showHome();
+  };
+  if(hasGAS()){ try{ google.script.url.getLocation(loc => go(loc && loc.parameter)); }catch(e){ go(null); } }
+  else { const q = new URLSearchParams(location.search); if(q.get('api')){ try{ localStorage.setItem('bunker-api', q.get('api')); }catch(e){} } go({room:q.get('room')}); }
+  initStage();
+}
+boot();
+window.__net = G; window.__voice = Voice; window.__s3d = Scene3D;
+}
+
+</script>
+</body>
+</html>
