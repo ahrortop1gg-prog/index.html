@@ -60,9 +60,10 @@
     ui.join.onclick=join; ui.leave.onclick=leave; p.querySelector('#ymv-diag').onclick=diag;
     ui.mute.onclick=()=>{ micOn=!micOn; if(stream) stream.getAudioTracks().forEach(t=>t.enabled=micOn); ui.mute.textContent=micOn?'🎤 Вкл':'🔇 Выкл'; };
   }
+  const names={}, iceSt={};
   function render(){
     ui.mem.innerHTML='';
-    const all=[{id:'me',name:myName()+' (ты)'}].concat(Object.entries(members).map(([id,m])=>({id,name:m.name})));
+    const all=[{id:'me',name:myName()+' (ты)'}].concat(Object.entries(members).map(([id,m])=>{ const st=iceSt[id]; const tag=(st==='failed'||st==='disconnected')?' · нет связи':((st==='new'||st==='checking')?' · соединение…':''); return {id,name:(names[id]||m.name)+tag}; }));
     all.forEach(m=>{const d=document.createElement('span'); d.className='m'; d.dataset.id=m.id; d.textContent='● '+m.name; ui.mem.appendChild(d);});
   }
   function watch(id,s){
@@ -86,6 +87,8 @@
       if(members[id]) return;
       const a=document.createElement('audio'); a.autoplay=true; a.playsInline=true; a.srcObject=remote; document.body.appendChild(a); a.style.cssText='position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none';
       members[id]={name:(call.metadata&&call.metadata.name)||'Игрок',audio:a}; render(); watch(id,remote); tryPlay(a);
+      const pc=call.peerConnection;
+      if(pc){ const mark=()=>{ iceSt[id]=pc.iceConnectionState; render(); if(pc.iceConnectionState==='failed') say('Нет прямого соединения с «'+(names[id]||members[id]&&members[id].name||'игроком')+'». Скорее всего, нужен ретранслятор (TURN) — нажми «Проверить связь».'); }; pc.addEventListener('iceconnectionstatechange',mark); mark(); }
     });
     const drop=()=>{ const m=members[id]; if(m&&m.audio) m.audio.remove(); delete members[id]; delete calls[id]; render(); };
     call.on('close',drop); call.on('error',drop);
@@ -93,8 +96,8 @@
   function callPeer(id){ if(!peer||calls[id]||id===peer.id) return; const c=peer.call(id,stream,{metadata:{name:myName()}}); if(c) attach(c); }
   function data(c){
     conns[c.peer]=c;
-    c.on('open',()=>{ if(isHost) c.send({t:'peers',list:Object.keys(conns).filter(x=>x!==c.peer)}); });
-    c.on('data',d=>{ if(d&&d.t==='peers') d.list.forEach(callPeer); });
+    c.on('open',()=>{ c.send({t:'hello',name:myName()}); if(isHost) c.send({t:'peers',list:Object.keys(conns).filter(x=>x!==c.peer)}); });
+    c.on('data',d=>{ if(d&&d.t==='peers') d.list.forEach(callPeer); else if(d&&d.t==='hello'){ names[c.peer]=String(d.name||'Игрок').slice(0,20); render(); } });
     c.on('close',()=>{ delete conns[c.peer]; });
   }
   function wire(p){
