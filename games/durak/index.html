@@ -140,7 +140,7 @@ svg.card{display:block;width:100%;height:auto;filter:drop-shadow(0 3px 4px #0006
 <div id="toast"></div>
 <div id="over"><div class="glass box" id="overBox"></div></div>
 
-<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="../mq.js"></script>
 <script>
 /* ================= КАРТЫ ================= */
 const SUITS=[{n:'Роллы',c:'#d6284a'},{n:'Суши',c:'#ea580c'},{n:'Рамен',c:'#3b3fa8'},{n:'Гёдза',c:'#15803d'}];
@@ -178,69 +178,84 @@ const ranksOn=t=>{const s=new Set();t.forEach(x=>{s.add(x.a.r);if(x.d)s.add(x.d.
 function nextActive(P,i){const n=P.length;let j=(i+1)%n,k=0;while(P[j].out&&k<n){j=(j+1)%n;k++}return j}
 
 /* ================= СЕТЬ ================= */
-const ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:global.stun.twilio.com:3478'},{urls:'turn:openrelay.metered.ca:80',username:'openrelayproject',credential:'openrelayproject'},{urls:'turn:openrelay.metered.ca:443',username:'openrelayproject',credential:'openrelayproject'},{urls:'turn:openrelay.metered.ca:443?transport=tcp',username:'openrelayproject',credential:'openrelayproject'}]};
 const $=id=>document.getElementById(id);
-let peer=null,isHost=false,code='',myId='',hostConn=null,V=null,G=null,mode='classic',sel=null,lastHandIds='';
-const conns={};
+let mq=null,isHost=false,code='',myId=rnd(8),V=null,G=null,sel=null,lastHandIds='',lastHost=0,seen={},joined=false,joinTimer=null,hbTimer=null;
+const ALPH='ABCDEFGHJKLMNPQRSTUVWXYZ';
+const brokerOf=c=>Math.max(0,ALPH.indexOf(String(c||'')[0]))%BROKERS.length;
+const TP=c=>'ymdk1/'+c+'/';
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const qp=new URLSearchParams(location.search);
 $('nm').value=(qp.get('name')||LS.get('hub_name','')||'').slice(0,16);
 const myName=()=>($('nm').value.trim()||'Игрок'+Math.floor(Math.random()*900+100)).slice(0,16);
-const hostIdFor=c=>'ymdurak1-'+c;
 function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2600)}
 const hue=s=>[...String(s)].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7)%360;
 const avatar=(n,sz)=>`<span class="av" style="background:linear-gradient(135deg,hsl(${hue(n)} 80% 62%),hsl(${(hue(n)+50)%360} 75% 45%));${sz?`width:${sz}px;height:${sz}px`:''}">${(String(n).trim()[0]||'?').toUpperCase()}</span>`;
 
-function newPeer(id){return new Promise((res,rej)=>{const p=new Peer(id||undefined,{config:ICE});p.on('open',()=>res(p));p.on('error',e=>{if(!p.open)rej(e);else console.warn(e)})})}
-function genCode(){const a='ABCDEFGHJKLMNPQRSTUVWXYZ';let s='';for(let i=0;i<4;i++)s+=a[Math.floor(Math.random()*a.length)];return s}
-
+function newCode(bi){const r=new Uint32Array(4);crypto.getRandomValues(r);const firsts=[...ALPH].filter((ch,i)=>i%BROKERS.length===bi);let s=firsts[r[0]%firsts.length];for(let i=1;i<4;i++)s+=ALPH[r[i]%ALPH.length];return s}
+function pubTo(id,m){ if(mq) mq.pub(TP(code)+'p/'+id,JSON.stringify(m)); }
+function resetNet(){
+  clearInterval(hbTimer);clearTimeout(joinTimer);
+  try{mq&&mq.close()}catch(e){}
+  mq=null;isHost=false;joined=false;V=null;G=null;seen={};
+}
 async function createRoom(){
-  $('lerr').textContent='';
-  for(let i=0;i<6;i++){
-    const c=genCode();
-    try{ peer=await newPeer(hostIdFor(c)); code=c; break; }
-    catch(e){ if(!(e&&e.type==='unavailable-id')){ $('lerr').textContent='Нет связи с сервером. Попробуй ещё раз.'; return; } }
+  $('lerr').textContent='Подключаюсь к серверу…';
+  let ok=false;
+  for(let bi=0;bi<BROKERS.length&&!ok;bi++){
+    const m=new MQ(BROKERS[bi]);
+    if(await m.start(6000)){ mq=m; code=newCode(bi); ok=true; } else { m.close(); }
   }
-  if(!peer){ $('lerr').textContent='Не удалось создать стол.'; return; }
-  isHost=true; myId=peer.id; LS.set('hub_name',myName());
+  if(!ok){ $('lerr').textContent='Нет связи с сервером игр. Проверь интернет и попробуй ещё раз.'; return; }
+  $('lerr').textContent='';
+  isHost=true; LS.set('hub_name',myName());
   G={phase:'lobby',mode:'classic',players:[{id:myId,name:myName(),hand:[],out:false}],deck:[],table:[],tok:0,placeN:0,discardN:0,msg:''};
-  peer.on('connection',c=>{
-    c.on('data',m=>hostMsg(c.peer,m,c));
-    c.on('close',()=>hostLeft(c.peer));
-    c.on('error',()=>hostLeft(c.peer));
-    conns[c.peer]=c;
-  });
-  peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}});
+  mq.onMsg=(t,b)=>{ let m; try{m=JSON.parse(td.decode(b))}catch(e){return} if(m&&m.from) hostMsg(m.from,m); };
+  mq.sub(TP(code)+'h');
+  hbTimer=setInterval(()=>{
+    const now=Date.now();
+    G.players.slice().forEach(p=>{ if(p.id!==myId&&seen[p.id]&&now-seen[p.id]>45000) hostLeft(p.id); });
+    G.players.forEach(p=>{ if(p.id!==myId) pubTo(p.id,{t:'hb',tok:G.tok}); });
+  },6000);
   broadcast();
 }
 async function joinRoom(c){
   c=(c||'').toUpperCase().replace(/[^A-Z]/g,'');
-  if(c.length!==4){ $('lerr').textContent='Код — 4 буквы.'; return; }
-  $('lerr').textContent='Подключаюсь…';
-  try{ peer=await newPeer(); }catch(e){ $('lerr').textContent='Нет связи с сервером.'; return; }
-  myId=peer.id; code=c; LS.set('hub_name',myName());
-  let opened=false;
-  const conn=peer.connect(hostIdFor(c),{reliable:true});
-  const to=setTimeout(()=>{ if(!opened){ $('lerr').textContent='Не удалось соединиться со столом. Проверь код и интернет у обоих и попробуй ещё раз.'; try{peer.destroy()}catch(e){} peer=null; } },20000);
-  peer.on('error',e=>{ if(e&&e.type==='peer-unavailable'){ clearTimeout(to); $('lerr').textContent='Стол с таким кодом не найден.'; try{peer.destroy()}catch(_){} peer=null; } });
-  conn.on('error',()=>{ if(!opened){ $('lerr').textContent='Ошибка соединения. Попробуй ещё раз.'; } });
-  conn.on('open',()=>{ opened=true; clearTimeout(to); hostConn=conn; conn.send({t:'join',name:myName()}); $('lerr').textContent=''; });
-  conn.on('data',m=>{
-    if(m.t==='view'){ V=m.v; render(); }
-    else if(m.t==='err'){ toast(m.m); if(!V){ $('lerr').textContent=m.m; try{peer.destroy()}catch(e){} peer=null; } }
-  });
-  conn.on('close',()=>{ if(V){ toast('Хозяин стола вышел'); } V=null; hostConn=null; try{peer&&peer.destroy()}catch(e){} peer=null; render(); });
+  if(c.length!==4){ $('lerr').textContent='Код — 4 латинские буквы.'; return; }
+  $('lerr').textContent='Подключаюсь…'; code=c; LS.set('hub_name',myName());
+  const m=new MQ(BROKERS[brokerOf(c)]);
+  if(!(await m.start(8000))){ m.close(); $('lerr').textContent='Нет связи с сервером игр. Проверь интернет и попробуй ещё раз.'; return; }
+  mq=m; isHost=false; joined=false; lastHost=Date.now();
+  mq.onMsg=(t,b)=>{
+    let o; try{o=JSON.parse(td.decode(b))}catch(e){return}
+    lastHost=Date.now();
+    if(o.t==='view'){ joined=true; V=o.v; $('lerr').textContent=''; render(); }
+    else if(o.t==='err'){ toast(o.m); if(!joined){ $('lerr').textContent=o.m; clientCleanup(); } }
+    else if(o.t==='hb'){ if(V&&V.tok!==o.tok) send({t:'sync'}); }
+  };
+  mq.onState=ok=>{ if(ok&&joined) send({t:'sync'}); };
+  mq.sub(TP(c)+'p/'+myId);
+  const tryJoin=()=>mq&&mq.pub(TP(c)+'h',JSON.stringify({from:myId,t:'join',name:myName()}));
+  tryJoin(); let n=0;
+  clearInterval(hbTimer);
+  hbTimer=setInterval(()=>{
+    if(!mq) return;
+    if(!joined){ if(++n>6){ $('lerr').textContent='Стол с таким кодом не найден. Проверь код — и что хозяин не закрыл игру.'; clientCleanup(); } else tryJoin(); return; }
+    send({t:'ping'});
+    if(Date.now()-lastHost>25000){ toast('Связь со столом потеряна'); clientCleanup(); }
+  },3000);
 }
-function send(m){ if(isHost) hostMsg(myId,m,null); else if(hostConn&&hostConn.open) hostConn.send(m); }
+function clientCleanup(){ resetNet(); render(); }
+function send(m){ if(isHost) hostMsg(myId,m); else if(mq) mq.pub(TP(code)+'h',JSON.stringify(Object.assign({from:myId},m))); }
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&mq){ mq.nudge(); if(!isHost&&joined) send({t:'sync'}); } });
 
 /* ================= ХОСТ ================= */
 function idx(id){return G.players.findIndex(p=>p.id===id)}
-function reply(id,m){ if(id===myId){ if(m.t==='err') toast(m.m); } else conns[id]&&conns[id].open&&conns[id].send(m); }
+function reply(id,m){ if(id===myId){ if(m.t==='err') toast(m.m); } else pubTo(id,m); }
 function viewFor(pid){
   const P=G.players, me=P.find(p=>p.id===pid);
   const play=G.phase!=='lobby';
   return {phase:G.phase,mode:G.mode,code,me:pid,hostId:myId,
-    players:P.map(p=>({id:p.id,name:p.name,n:p.hand.length,out:p.out,place:p.place||0})),
+    tok:G.tok,players:P.map(p=>({id:p.id,name:p.name,n:p.hand.length,out:p.out,place:p.place||0})),
     hand:me?me.hand:[],deckN:G.deck.length,trump:G.trump,trumpCard:G.deck.length?G.deck[0]:null,
     table:G.table,att:play?P[G.att].id:null,def:play?P[G.def].id:null,taking:G.taking,discardN:G.discardN,msg:G.msg,durak:G.durak||null};
 }
@@ -248,12 +263,12 @@ function broadcast(){
   G.tok++;
   for(const p of G.players){
     if(p.id===myId){ V=viewFor(myId); }
-    else if(conns[p.id]&&conns[p.id].open) conns[p.id].send({t:'view',v:viewFor(p.id)});
+    else pubTo(p.id,{t:'view',v:viewFor(p.id)});
   }
   render(); schedule();
 }
 function hostLeft(pid){
-  const i=idx(pid); if(i<0) return; delete conns[pid];
+  const i=idx(pid); if(i<0) return; delete seen[pid];
   const nm=G.players[i].name;
   if(G.phase==='lobby'){ G.players.splice(i,1); }
   else { G.players.splice(i,1); resetLobby('Игрок «'+nm+'» вышел — игра остановлена.'); return; }
@@ -265,10 +280,15 @@ function resetLobby(msg){
   broadcast();
   if(msg) toast(msg);
 }
-function hostMsg(from,m,conn){
+function hostMsg(from,m){
+  if(from!==myId) seen[from]=Date.now();
+  if(m.t==='ping') return;
+  if(m.t==='sync'){ return idx(from)>=0&&pubTo(from,{t:'view',v:viewFor(from)}); }
+  if(m.t==='bye') return hostLeft(from);
   if(m.t==='join'){
-    if(G.phase!=='lobby') return conn&&conn.send({t:'err',m:'Игра уже идёт.'});
-    if(G.players.length>=6) return conn&&conn.send({t:'err',m:'Стол заполнен (6 игроков).'});
+    if(idx(from)>=0) return pubTo(from,{t:'view',v:viewFor(from)});
+    if(G.phase!=='lobby') return reply(from,{t:'err',m:'Игра уже идёт.'});
+    if(G.players.length>=6) return reply(from,{t:'err',m:'Стол заполнен (6 игроков).'});
     if(idx(from)<0) G.players.push({id:from,name:String(m.name||'Игрок').slice(0,16),hand:[],out:false});
     return broadcast();
   }
@@ -486,12 +506,12 @@ $('cin').oninput=e=>e.target.value=e.target.value.toUpperCase().replace(/[^A-ZА
 $('cin').onkeydown=e=>{if(e.key==='Enter')joinRoom($('cin').value)};
 document.querySelectorAll('.mode').forEach(e=>e.onclick=()=>send({t:'mode',mode:e.dataset.m}));
 $('bStart').onclick=()=>send({t:'start'});
-$('bLeave').onclick=()=>{ try{peer&&peer.destroy()}catch(e){} peer=null; V=null; G=null; isHost=false; hostConn=null; render(); };
+$('bLeave').onclick=()=>{ if(!isHost&&mq) send({t:'bye'}); resetNet(); render(); };
 $('bShare').onclick=()=>{
   const u=location.origin+location.pathname+'?room='+code;
   (navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>toast('Ссылка скопирована'),()=>{prompt('Скопируй ссылку',u)});
 };
-window.addEventListener('beforeunload',()=>{try{peer&&peer.destroy()}catch(e){}});
+window.addEventListener('beforeunload',()=>{ try{ if(!isHost&&mq) send({t:'bye'}); }catch(e){} });
 $('nm').oninput=()=>LS.set('hub_name',$('nm').value.trim());
 const urlRoom=(qp.get('room')||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,4);
 if(urlRoom){ $('cin').value=urlRoom; }
