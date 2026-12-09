@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Шпион</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;800;900&family=PT+Mono&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#15233F; --ink-2:#1C2E52; --ink-3:#24395F; --line:#33497A;
+  --manila:#E7C68B; --manila-dk:#C9A563; --paper:#F4ECDC; --paper-ink:#2A2418;
+  --stamp:#C8322B; --lamp:#FFCF4D; --text:#EEF1F7; --muted:#93A3C2;
+  --sans:'Golos Text',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --typed:'PT Mono','Courier New',monospace;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%}
+body{
+  font-family:var(--sans);font-size:16px;line-height:1.45;color:var(--text);
+  background:radial-gradient(120% 70% at 50% -10%,#24406F 0%,var(--ink) 55%) fixed,var(--ink);
+  min-height:100vh;
+}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--lamp);outline-offset:2px}
+.wrap{max-width:460px;margin:0 auto;padding:18px 18px calc(28px + env(safe-area-inset-bottom))}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.center{text-align:center}
+.row{display:flex;gap:10px;align-items:center}
+.grow{flex:1}
+h2{font-size:22px;line-height:1.2;margin:0 0 6px;font-weight:800}
+h3{font-size:17px;margin:0 0 8px;font-weight:600}
+p{margin:0 0 10px}
+
+/* ---------- кнопки ---------- */
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;padding:12px 18px;
+  border-radius:14px;border:1.5px solid var(--line);background:transparent;font-weight:600;font-size:16px;transition:transform .08s,background .15s}
+.btn:active{transform:scale(.98)}
+.btn:disabled{opacity:.45;cursor:default;transform:none}
+.btn-lamp{background:var(--lamp);border-color:var(--lamp);color:#1B1A10;font-weight:800}
+.btn-stamp{background:var(--stamp);border-color:var(--stamp);color:#fff;font-weight:800}
+.btn-paper{background:var(--paper);border-color:var(--paper);color:var(--paper-ink);font-weight:800}
+.btn-ghost{border-color:transparent;color:var(--muted);min-height:44px;font-weight:500;font-size:15px}
+.btn + .btn{margin-top:10px}
+.linkbtn{background:none;border:0;padding:8px 4px;color:var(--muted);text-decoration:underline;text-underline-offset:3px;font-size:14px}
+
+/* ---------- поля ---------- */
+.field{display:block;margin:0 0 16px}
+.field > span{display:block;font-size:14px;color:var(--muted);margin-bottom:6px}
+.input{width:100%;min-height:52px;padding:12px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--ink-2);font-size:17px;outline:none}
+.input:focus{border-color:var(--lamp)}
+.input.code{letter-spacing:.35em;font-weight:800;text-align:center;font-size:22px}
+
+/* ---------- главная ---------- */
+.hero{padding:26px 0 18px;position:relative}
+.wordmark{font-family:var(--typed);font-size:56px;line-height:1;margin:0;letter-spacing:.02em;color:var(--paper)}
+.hero-lead{font-size:18px;margin:14px 0 0;max-width:30ch}
+.hero .stamp{position:absolute;right:2px;top:20px}
+.icons{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}
+.icon-opt{aspect-ratio:1;border-radius:50%;border:1.5px solid transparent;background:var(--ink-2);font-size:22px;padding:0;display:grid;place-items:center}
+.icon-opt[aria-pressed="true"]{border-color:var(--lamp);background:var(--ink-3);box-shadow:0 0 0 3px rgba(255,207,77,.18)}
+.or{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:14px;margin:22px 0 14px}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.err{background:rgba(200,50,43,.16);border:1px solid rgba(200,50,43,.5);border-radius:12px;padding:12px 14px;margin:0 0 14px;font-size:15px}
+.rules{margin-top:26px;border-top:1px solid var(--line);padding-top:6px}
+.rules summary{cursor:pointer;padding:12px 0;font-weight:600;list-style:none}
+.rules summary::-webkit-details-marker{display:none}
+.rules summary::after{content:"＋";float:right;color:var(--muted)}
+.rules[open] summary::after{content:"－"}
+.rules ol{margin:0 0 6px;padding-left:22px;color:#D5DCEA;font-size:15px}
+.rules li{margin-bottom:8px}
+
+/* ---------- штамп ---------- */
+.stamp{display:inline-block;border:3px solid var(--stamp);color:var(--stamp);font-weight:900;text-transform:uppercase;
+  letter-spacing:.08em;padding:4px 10px;border-radius:6px;transform:rotate(-9deg);font-size:15px;line-height:1.1;opacity:.92;
+  mix-blend-mode:normal;background:transparent}
+.stamp{white-space:nowrap}
+.stamp.big{font-size:27px;border-width:4px;padding:6px 14px}
+.paper .stamp.big{font-size:34px}
+
+/* ---------- шапка комнаты ---------- */
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;min-height:44px}
+.topbar .t-title{font-weight:800;font-size:17px}
+.iconbtn{width:44px;height:44px;border-radius:12px;border:1.5px solid var(--line);background:transparent;font-size:20px;line-height:1;display:grid;place-items:center}
+.codebox{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--ink-2);border:1.5px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:14px}
+.codebox .code{font-family:var(--typed);font-size:34px;letter-spacing:.18em;color:var(--paper);line-height:1}
+.codebox .btn{width:auto;min-height:44px;padding:8px 14px;font-size:15px}
+
+/* ---------- стол с игроками ---------- */
+.table{position:relative;width:min(100%,380px);aspect-ratio:1;margin:4px auto 10px}
+.table-top{position:absolute;inset:11%;border-radius:50%;background:radial-gradient(circle at 50% 40%,var(--ink-3),var(--ink-2) 70%);
+  border:1.5px solid var(--line);box-shadow:inset 0 0 40px rgba(0,0,0,.35)}
+.lamp{position:absolute;width:62%;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;
+  background:radial-gradient(circle,rgba(255,207,77,.42) 0%,rgba(255,207,77,.16) 38%,rgba(255,207,77,0) 70%);
+  transition:left .7s cubic-bezier(.5,0,.2,1),top .7s cubic-bezier(.5,0,.2,1)}
+.seat{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:0;padding:0}
+.tok{position:relative;width:var(--tok);height:var(--tok);border-radius:50%;display:grid;place-items:center;font-size:calc(var(--tok) * .52);
+  background:var(--ink-2);border:2px solid var(--line);transition:border-color .2s,box-shadow .2s}
+.seat.me .tok{border-color:var(--paper)}
+.seat.off .tok{opacity:.45;border-style:dashed}
+.seat.turn .tok{border-color:var(--lamp);box-shadow:0 0 0 4px rgba(255,207,77,.22),0 0 22px rgba(255,207,77,.55);animation:pulse 1.8s ease-in-out infinite}
+.seat.voted .tok::after{content:"✓";position:absolute;right:-4px;bottom:-4px;width:18px;height:18px;border-radius:50%;background:var(--lamp);color:#1B1A10;font-size:11px;font-weight:900;display:grid;place-items:center}
+.crown{position:absolute;top:-9px;right:-7px;font-size:15px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.5))}
+.nm{font-size:12px;line-height:1.15;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#D5DCEA}
+.seat.turn .nm{color:var(--lamp);font-weight:700}
+.seat.me .nm{font-weight:700}
+.nm.inner{position:absolute;transform:translate(-50%,-50%);text-align:center;font-size:10.5px;pointer-events:none}
+.nm.inner.turn{color:var(--lamp);font-weight:700}
+.nm.inner.me{font-weight:700;color:var(--text)}
+.nm.inner.off{opacity:.5}
+.table.crowded .table-top{inset:8%}
+.table.crowded .table-center{width:36%}
+.table.crowded .table-center .big{font-size:16px}
+.table.crowded .table-center .em{font-size:24px}
+.table.crowded .table-center .lbl{font-size:11px}
+.table-center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:46%;text-align:center;pointer-events:none}
+.table-center .big{font-size:22px;font-weight:800;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.table-center .lbl{font-size:13px;color:var(--muted)}
+.table-center .em{font-size:34px;line-height:1.1}
+@keyframes pulse{50%{box-shadow:0 0 0 7px rgba(255,207,77,.10),0 0 30px rgba(255,207,77,.7)}}
+
+/* ---------- досье ---------- */
+.dossier{position:relative;z-index:2;margin:4px auto 16px;width:100%;perspective:1400px;cursor:pointer;outline:none}
+.dossier .tab{display:inline-block;margin-left:18px;background:var(--manila-dk);color:var(--paper-ink);font-family:var(--typed);font-size:14px;padding:6px 14px 4px;border-radius:8px 8px 0 0}
+.folder{position:relative;min-height:212px;border-radius:4px 10px 10px 10px;background:var(--manila-dk);padding:10px}
+.paper{position:relative;min-height:192px;background:var(--paper);color:var(--paper-ink);border-radius:3px;padding:18px 18px 16px;
+  box-shadow:0 1px 0 rgba(0,0,0,.08),0 10px 24px rgba(0,0,0,.18);
+  background-image:repeating-linear-gradient(transparent 0 27px,rgba(42,36,24,.07) 27px 28px)}
+.paper .typed-lbl{font-family:var(--typed);font-size:14px;color:#7B6D52}
+.paper .loc{font-family:var(--typed);font-size:30px;line-height:1.15;margin:8px 0 10px;word-break:break-word}
+.paper .cat{font-size:15px;color:#5E5340}
+.paper .hint-close{position:absolute;right:14px;bottom:10px;font-size:12px;color:#8C7E62}
+.paper .spy-text{font-size:15px;margin:16px 0 12px;color:#3D3424;max-width:34ch}
+.paper .stamp{margin:4px 0 0}
+.flap{position:absolute;inset:0;border-radius:4px 10px 10px 10px;background:var(--manila);transform-origin:left center;
+  transition:transform .55s cubic-bezier(.6,0,.25,1);backface-visibility:hidden;-webkit-backface-visibility:hidden;
+  display:flex;flex-direction:column;justify-content:space-between;padding:18px;color:var(--paper-ink);
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.06),0 8px 20px rgba(0,0,0,.25)}
+.flap .f-top{display:flex;justify-content:space-between;align-items:flex-start}
+.flap .f-title{font-family:var(--typed);font-size:15px;line-height:1.5}
+.flap .f-hint{font-weight:600;font-size:16px}
+.flap .f-sub{font-size:13px;color:#6B5B3B}
+.flap .lines{height:2px;background:rgba(42,36,24,.2);margin:6px 0}
+.dossier.open .flap{transform:rotateY(-172deg)}
+.watch{border:1.5px dashed var(--line);border-radius:16px;padding:18px;text-align:center;margin-bottom:16px}
+
+/* ---------- блоки и панели ---------- */
+.turnbox{text-align:center;margin:2px 0 12px}
+.turnbox .yours{font-size:20px;font-weight:800;color:var(--lamp);margin-bottom:2px}
+.adminbar{margin-top:18px;padding-top:12px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:4px 14px;justify-content:center}
+.section{margin:18px 0}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 12px;border-radius:999px;border:1.5px solid var(--line);background:transparent;font-size:14px}
+.chip .n{color:var(--muted);font-size:12px}
+.chip[aria-pressed="true"]{background:var(--paper);border-color:var(--paper);color:var(--paper-ink)}
+.chip[aria-pressed="true"] .n{color:#7B6D52}
+.chip.adult[aria-pressed="true"]{background:var(--stamp);border-color:var(--stamp);color:#fff}
+.chip.adult[aria-pressed="true"] .n{color:#FFD6D3}
+.toggle{display:flex;align-items:center;gap:12px;padding:12px 0;cursor:pointer}
+.switch{flex:none;width:48px;height:28px;border-radius:999px;background:var(--ink-3);border:1.5px solid var(--line);position:relative;transition:background .2s}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:19px;height:19px;border-radius:50%;background:var(--muted);transition:transform .2s,background .2s}
+.toggle[aria-checked="true"] .switch{background:var(--lamp);border-color:var(--lamp)}
+.toggle[aria-checked="true"] .switch::after{transform:translateX(20px);background:#1B1A10}
+.score{display:flex;justify-content:center;gap:22px;font-size:14px;color:var(--muted);margin-top:16px}
+.score b{color:var(--text);font-size:18px;margin-left:4px}
+
+/* ---------- голосование и шторки ---------- */
+.overlay.noanim,.overlay.noanim .sheet{animation:none}
+.overlay{position:fixed;inset:0;z-index:20;background:rgba(10,16,30,.72);display:flex;align-items:flex-end;justify-content:center;animation:fade .2s}
+.sheet{width:100%;max-width:460px;max-height:92vh;overflow:auto;background:var(--ink);border:1.5px solid var(--line);border-bottom:0;
+  border-radius:22px 22px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));animation:up .25s cubic-bezier(.3,0,.2,1)}
+.sheet .grab{width:42px;height:4px;border-radius:4px;background:var(--line);margin:-8px auto 14px}
+.vote-progress{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 16px}
+.vp{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:16px;background:var(--ink-2);border:1.5px dashed var(--line);opacity:.5}
+.vp.on{opacity:1;border:1.5px solid var(--lamp)}
+.vlist{display:flex;flex-direction:column;gap:8px}
+.vopt{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 14px;border-radius:14px;border:1.5px solid var(--line);background:var(--ink-2);text-align:left;font-size:17px;font-weight:600}
+.vopt .em{font-size:26px}
+.vopt .mark{margin-left:auto}
+.vopt[aria-pressed="true"]{border-color:var(--stamp);background:rgba(200,50,43,.14)}
+.vopt[aria-pressed="true"] .mark .stamp{font-size:11px;padding:2px 6px;border-width:2px}
+.reveal{text-align:center;padding:6px 0 4px}
+.reveal .who{font-size:24px;font-weight:800;margin:14px 0 4px}
+.reveal .em{font-size:56px;line-height:1}
+.locline{background:var(--paper);color:var(--paper-ink);border-radius:6px;padding:12px 14px;margin:14px 0;text-align:left}
+.locline .typed-lbl{font-family:var(--typed);font-size:13px;color:#7B6D52}
+.locline .loc{font-family:var(--typed);font-size:24px;line-height:1.2}
+.locline .cat{font-size:14px;color:#5E5340}
+.decide{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.decide .btn{margin:0;min-height:68px;line-height:1.2;font-size:16px;flex-direction:column;gap:2px}
+.decide .btn small{font-size:13px;font-weight:500;opacity:.85}
+@keyframes fade{from{opacity:0}}
+@keyframes up{from{transform:translateY(40px);opacity:.4}}
+
+/* ---------- итог ---------- */
+.result-head{text-align:center;padding:18px 0 6px}
+.result-head h1{font-size:34px;line-height:1.1;margin:18px 0 6px;font-weight:900}
+.result-head .why{font-size:16px;color:#D5DCEA;max-width:32ch;margin:0 auto}
+.tally{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.trow{display:flex;align-items:center;gap:10px;font-size:15px}
+.trow .em{font-size:22px}
+.trow .bar{flex:1;height:8px;border-radius:8px;background:var(--ink-3);overflow:hidden}
+.trow .bar i{display:block;height:100%;background:var(--muted);border-radius:8px}
+.trow.top .bar i{background:var(--stamp)}
+.trow .voters{font-size:14px;letter-spacing:1px;min-width:2ch;text-align:right}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--stamp);color:#fff;margin-left:6px;vertical-align:2px}
+
+/* ---------- уведомления ---------- */
+#toast{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translate(-50%,-160%);visibility:hidden;z-index:40;max-width:min(92vw,440px);
+  background:var(--paper);color:var(--paper-ink);padding:12px 16px;border-radius:12px;font-weight:600;font-size:15px;box-shadow:0 10px 30px rgba(0,0,0,.35);
+  transition:transform .3s cubic-bezier(.3,0,.2,1),visibility 0s .3s;pointer-events:none}
+#toast.show{transform:translate(-50%,0);visibility:visible;transition:transform .3s cubic-bezier(.3,0,.2,1)}
+#toast.warn{background:var(--lamp);color:#1B1A10}
+#toast.bad{background:var(--stamp);color:#fff}
+#net{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--stamp);color:#fff;text-align:center;font-size:14px;padding:8px calc(8px + env(safe-area-inset-bottom));display:none}
+#net.show{display:block}
+.loading{min-height:60vh;display:grid;place-items:center;color:var(--muted);font-family:var(--typed)}
+
+@media (prefers-reduced-motion: reduce){
+  *{animation:none!important;transition:none!important}
+}
+@media (max-width:360px){
+  .wordmark{font-size:46px}
+  .icons{grid-template-columns:repeat(6,1fr)}
+  .paper .loc{font-size:26px}
+}
+</style>
+</head>
+<body>
+<div id="app"><div class="loading">Загрузка…</div></div>
+<div id="layer"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="net">Нет связи с сервером, пробую снова…</div>
+
+<script>
+(function(){
+'use strict';
+
+var ICONS = ['🦊','🐼','🐯','🦁','🐸','🐵','🐨','🐙','🦉','🐺','🐻','🐰','🐱','🐶','🦄','🐲','🐧','🦜','🐢','🦈','🐝','🦋','🌵','🍄'];
+
+/* ---------------- хранилище браузера ---------------- */
+var LS = {
+  get: function(k){ try { return JSON.parse(localStorage.getItem(k)); } catch(e){ return null; } },
+  set: function(k,v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} },
+  del: function(k){ try { localStorage.removeItem(k); } catch(e){} }
+};
+
+var S = {
+  meta: null,
+  sess: LS.get('spy.sess'),
+  prof: LS.get('spy.prof') || { name: '', icon: ICONS[Math.floor(Math.random()*ICONS.length)] },
+  codeInput: '',
+  st: null, v: 0, round: 0, phase: null,
+  busy: false, open: false, sheet: null,
+  noticeN: 0, lamp: null, joinErr: null, booted: false,
+  timer: null, inflight: false, fails: 0
+};
+
+/* ---------------- связь с сервером ---------------- */
+var GAS_URL='https://script.google.com/macros/s/AKfycbwG5bB_LX9cgmgwDFWmZF_GGk2yIrtCybjGx5cr6PlSotrQHHt4HVWDjqKYUxUGDkI/exec';
+function call(fn){
+  var args = Array.prototype.slice.call(arguments, 1);
+  return fetch(GAS_URL,{method:'POST',body:JSON.stringify({fn:fn,args:args})}).then(function(r){return r.text();}).then(function(t){
+    var o; try{o=JSON.parse(t);}catch(e){throw new Error('bad response');}
+    if (o && o.__error) throw new Error(o.__error);
+    return o;
+  });
+}
+
+function setNet(ok){
+  S.fails = ok ? 0 : S.fails + 1;
+  document.getElementById('net').classList.toggle('show', S.fails >= 2);
+}
+
+function schedule(){
+  clearTimeout(S.timer);
+  if (!S.sess || !S.st) return;
+  S.timer = setTimeout(poll, document.hidden ? 5000 : 1500);
+}
+
+function poll(){
+  if (!S.sess || !S.st) return;
+  if (S.inflight) return schedule();
+  S.inflight = true;
+  call('getState', S.sess.code, S.sess.pid, S.v).then(function(r){
+    S.inflight = false; setNet(true); handle(r); schedule();
+  }, function(){
+    S.inflight = false; setNet(false); schedule();
+  });
+}
+
+document.addEventListener('visibilitychange', function(){ if (!document.hidden) poll(); });
+
+function handle(r){
+  if (!r) return;
+  if (r.gone){ exitRoom('Комната закрыта или устарела'); return; }
+  if (r.kicked){ exitRoom('Тебя удалили из комнаты'); return; }
+  if (r.left){ exitRoom(null); return; }
+  if (r.state) apply(r.state);
+  if (r.error) toast(r.error, 'bad');
+}
+
+function act(fn){
+  if (S.busy || !S.sess) return Promise.resolve();
+  var args = [fn, S.sess.code, S.sess.pid].concat(Array.prototype.slice.call(arguments, 1));
+  S.busy = true; render();
+  return call.apply(null, args).then(function(r){
+    S.busy = false; setNet(true); handle(r); render();
+  }, function(){
+    S.busy = false; setNet(false); toast('Не получилось отправить, попробуй ещё раз', 'bad'); render();
+  });
+}
+
+function apply(st){
+  if (S.st && st.code === S.st.code && st.v <= S.v) return;
+  var prev = S.st;
+  if (st.round !== S.round){ S.open = false; S.lamp = null; S.round = st.round; }
+  if (prev && prev.phase !== st.phase) S.sheet = null;
+  // уведомления
+  if (st.notice && st.notice.n > S.noticeN){
+    if (st.now - st.notice.t < 20000 && prev && st.notice.by !== st.me.id) toast(st.notice.text, st.notice.kind === 'warn' ? 'warn' : '');
+    S.noticeN = st.notice.n;
+  }
+  // вибрация: мой ход / началось голосование
+  try {
+    if (prev && navigator.vibrate){
+      if (st.turnId === st.me.id && prev.turnId !== st.me.id && st.phase === 'playing') navigator.vibrate(120);
+      if (st.phase === 'voting' && prev.phase !== 'voting') navigator.vibrate([80,60,80]);
+    }
+  } catch(e){}
+  S.st = st; S.v = st.v; S.phase = st.phase;
+  render();
+}
+
+function enter(r){
+  S.sess = { code: r.code || r.state.code, pid: r.pid };
+  LS.set('spy.sess', S.sess);
+  S.st = null; S.v = 0; S.joinErr = null; S.sheet = null; S.round = 0;
+  S.noticeN = r.state.notice ? r.state.notice.n : 0;
+  try { google.script.history.replace(null, { room: S.sess.code }); } catch(e){}
+  apply(r.state);
+  schedule();
+}
+
+function exitRoom(msg){
+  clearTimeout(S.timer);
+  if (S.sess) S.codeInput = S.sess.code;
+  LS.del('spy.sess');
+  S.sess = null; S.st = null; S.v = 0; S.sheet = null; S.open = false;
+  try { google.script.history.replace(null, {}); } catch(e){}
+  if (msg) toast(msg, 'warn');
+  render();
+}
+
+/* ---------------- утилиты ---------------- */
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function $(sel){ return document.querySelector(sel); }
+function player(id){ var p = S.st && S.st.players.filter(function(x){ return x.id === id; })[0]; return p || { id:id, name:'?', icon:'❔' }; }
+function who(id){ var p = player(id); return p.icon + ' ' + esc(p.name); }
+function plural(n, a, b, c){ var m10 = n % 10, m100 = n % 100; if (m10 === 1 && m100 !== 11) return a; if (m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20)) return b; return c; }
+
+var toastT;
+function toast(text, kind){
+  var t = document.getElementById('toast');
+  t.textContent = text; t.className = 'show ' + (kind || '');
+  clearTimeout(toastT);
+  toastT = setTimeout(function(){ t.className = kind || ''; }, 3800);
+}
+
+/* ---------------- отрисовка ---------------- */
+function render(){
+  var app = document.getElementById('app');
+  if (!S.booted) { app.innerHTML = '<div class="loading">Загрузка…</div>'; return; }
+  if (!S.st) app.innerHTML = renderHome();
+  else if (S.st.phase === 'lobby') app.innerHTML = renderLobby();
+  else if (S.st.phase === 'result') app.innerHTML = renderResult();
+  else app.innerHTML = renderRound();
+  renderLayer();
+  moveLamp();
+}
+
+/* ---- главная ---- */
+function renderHome(){
+  var fromLink = !!S.codeInput && S.codeInput.length === 4;
+  var icons = ICONS.map(function(ic){
+    return '<button class="icon-opt" data-act="icon" data-arg="' + ic + '" aria-pressed="' + (S.prof.icon === ic) + '" aria-label="Аватар ' + ic + '">' + ic + '</button>';
+  }).join('');
+  var err = '';
+  if (S.joinErr){
+    err = '<div class="err">' + esc(S.joinErr.text);
+    if (S.joinErr.nameTaken) err += '<br><span class="small">Если это ты и телефон перезагрузился, вернись под этим именем.</span>' +
+      '<div style="margin-top:10px"><button class="btn btn-paper" data-act="takeover">Это я, вернуться в игру</button></div>';
+    err += '</div>';
+  }
+  var joinBlock =
+    '<label class="field"><span>Код комнаты</span>' +
+    '<input class="input code" id="code" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="0000" value="' + esc(S.codeInput) + '"></label>' +
+    '<button class="btn ' + (fromLink ? 'btn-lamp' : '') + '" data-act="join"' + (S.busy ? ' disabled' : '') + '>Войти в комнату</button>';
+  var createBlock = '<button class="btn ' + (fromLink ? '' : 'btn-lamp') + '" data-act="create"' + (S.busy ? ' disabled' : '') + '>Создать комнату</button>';
+
+  return '<div class="wrap">' +
+    '<div class="hero">' +
+      '<h1 class="wordmark">Шпион</h1>' +
+      '<p class="hero-lead">Все знают, где вы находитесь. Кроме одного.</p>' +
+      '<span class="stamp" aria-hidden="true">Секретно</span>' +
+    '</div>' +
+    err +
+    '<label class="field"><span>Как тебя зовут</span>' +
+      '<input class="input" id="name" maxlength="16" autocomplete="off" placeholder="Имя" value="' + esc(S.prof.name) + '"></label>' +
+    '<div class="field"><span>Аватар</span><div class="icons">' + icons + '</div></div>' +
+    (fromLink
+      ? joinBlock + '<div class="or">или</div>' + createBlock
+      : createBlock + '<div class="or">или войди по коду</div>' + joinBlock) +
+    '<details class="rules"><summary>Как играть</summary><ol>' +
+      '<li>Все, кроме шпиона, видят одну и ту же локацию. Шпион её не знает.</li>' +
+      '<li>По очереди задаёте вопросы любому игроку про локацию. Задал вопрос — нажми «Передать ход», подсветка перейдёт к следующему.</li>' +
+      '<li>Мирные ищут шпиона, не называя локацию прямо. Шпион старается не выдать себя и понять, где все.</li>' +
+      '<li>Любой может начать голосование. Выгнали шпиона — победили мирные. Выгнали мирного — победил шпион. Голоса поровну — играете дальше.</li>' +
+      '<li>Шпион в любой момент может нажать «Назвать локацию» и сказать её вслух. Ведущий решает, кто победил.</li>' +
+    '</ol></details>' +
+  '</div>';
+}
+
+/* ---- стол ---- */
+function seatPos(i, n, R){
+  var a = -Math.PI/2 + 2*Math.PI*i/n;
+  R = R || 39;
+  return { x: 50 + R*Math.cos(a), y: 50 + R*Math.sin(a) };
+}
+function tokSize(n){ return n <= 5 ? 62 : n <= 8 ? 54 : n <= 9 ? 48 : n <= 12 ? 40 : 36; }
+
+function renderTable(opts){
+  var st = S.st, n = st.players.length, size = tokSize(n);
+  // при 10+ игроках имена пишем внутри круга, чтобы они не наезжали на соседей
+  var inner = n >= 10, R = inner ? 42 : 39;
+  var tableW = Math.min((document.documentElement.clientWidth || 360) - 36, 380);
+  var labW = Math.round(Math.min(64, tableW * 2 * Math.PI * R / 100 / n - 2));
+  var slot = Math.min(26, 245 / Math.max(n, 1));
+  var votedSet = opts.voted || {};
+  var labels = '';
+  var seats = st.players.map(function(p, i){
+    var pos = seatPos(i, n, R);
+    var flags = (p.id === st.me.id ? ' me' : '') + (opts.turnId === p.id ? ' turn' : '') +
+      (opts.dimInactive && !p.active ? ' off' : '') + (votedSet[p.id] ? ' voted' : '');
+    var tappable = st.me.isAdmin && p.id !== st.me.id;
+    var tag = tappable ? 'button' : 'div';
+    var attrs = tappable ? ' data-act="pmenu" data-arg="' + p.id + '" aria-label="Действия с игроком ' + esc(p.name) + '"' : '';
+    var label = esc(p.id === st.me.id && !inner ? p.name + ' (ты)' : p.name);
+    if (inner){
+      // имя ставим вплотную к фишке со стороны центра стола
+      var a = -Math.PI/2 + 2*Math.PI*i/n;
+      var halfW = labW / 2, halfH = 7;
+      var d = size / 2 + 3 + Math.abs(Math.cos(a)) * halfW + Math.abs(Math.sin(a)) * halfH;
+      var lx = pos.x - Math.cos(a) * d / tableW * 100, ly = pos.y - Math.sin(a) * d / tableW * 100;
+      labels += '<span class="nm inner' + flags + '" style="left:' + lx + '%;top:' + ly + '%;width:' + labW + 'px">' + label + '</span>';
+    }
+    return '<' + tag + ' class="seat' + flags + '" style="left:' + pos.x + '%;top:' + pos.y + '%;width:' + (inner ? size + 'px' : slot + '%') + '"' + attrs + '>' +
+      '<span class="tok">' + p.icon + (p.id === st.adminId ? '<span class="crown" title="Ведущий">👑</span>' : '') + '</span>' +
+      (inner ? '' : '<span class="nm">' + label + '</span>') + '</' + tag + '>';
+  }).join('');
+  var lamp = '';
+  if (opts.turnId){
+    var idx = st.players.map(function(p){ return p.id; }).indexOf(opts.turnId);
+    if (idx >= 0){
+      var t = seatPos(idx, n, R);
+      var from = S.lamp || t;
+      lamp = '<div class="lamp" data-x="' + t.x + '" data-y="' + t.y + '" style="left:' + from.x + '%;top:' + from.y + '%"></div>';
+    }
+  }
+  return '<div class="table' + (inner ? ' crowded' : '') + '" style="--tok:' + size + 'px">' + lamp + '<div class="table-top"></div>' + seats + labels +
+    '<div class="table-center">' + (opts.center || '') + '</div></div>';
+}
+
+function moveLamp(){
+  var l = document.querySelector('.lamp');
+  if (!l) { S.lamp = null; return; }
+  var x = +l.getAttribute('data-x'), y = +l.getAttribute('data-y');
+  void l.offsetWidth;
+  requestAnimationFrame(function(){ l.style.left = x + '%'; l.style.top = y + '%'; });
+  S.lamp = { x: x, y: y };
+}
+
+/* ---- лобби ---- */
+function renderLobby(){
+  var st = S.st, me = st.me, n = st.players.length;
+  var min = (S.meta && S.meta.minPlayers) || 3, max = (S.meta && S.meta.maxPlayers) || 15;
+  var center = '<div class="lbl">Игроков</div><div class="big">' + n + ' из ' + max + '</div>';
+  var html = '<div class="wrap">' + topbar('Лобби') +
+    '<div class="codebox"><div><div class="small muted">Код комнаты</div><div class="code">' + esc(st.code) + '</div></div>' +
+    '<button class="btn" data-act="share">Пригласить</button></div>' +
+    renderTable({ center: center }) +
+    (me.isAdmin && n > 1 ? '<p class="small muted center">Нажми на игрока, чтобы передать роль ведущего или удалить его</p>' : '');
+
+  html += renderLocSettings(me.isAdmin);
+
+  if (me.isAdmin){
+    var need = min - n;
+    html += '<button class="btn btn-lamp" data-act="start"' + (need > 0 || S.busy ? ' disabled' : '') + '>Начать игру</button>';
+    if (need > 0) html += '<p class="small muted center" style="margin-top:8px">Нужно ещё ' + need + ' ' + plural(need, 'игрок', 'игрока', 'игроков') + '</p>';
+  } else {
+    html += '<p class="center muted">Ждём, пока ведущий ' + who(st.adminId) + ' начнёт игру</p>';
+  }
+  html += scoreLine() + '</div>';
+  return html;
+}
+
+function renderLocSettings(isAdmin){
+  var st = S.st;
+  if (!S.meta) return '<p class="muted small center">Загружаю список локаций…</p>';
+  var cats = st.settings.cats || [];
+  var total = 0;
+  S.meta.categories.forEach(function(c){ if (cats.indexOf(c.id) >= 0) total += c.count; });
+  var adultOn = S.meta.categories.some(function(c){ return c.adult && cats.indexOf(c.id) >= 0; });
+  if (!isAdmin){
+    return '<div class="section center small muted">В игре ' + total + ' ' + plural(total, 'локация', 'локации', 'локаций') +
+      ' из ' + cats.length + ' ' + plural(cats.length, 'категории', 'категорий', 'категорий') +
+      (adultOn ? '. Включены локации 21+' : '') + (st.settings.spyHint ? '. Шпион видит категорию' : '') + '</div>';
+  }
+  var chips = S.meta.categories.map(function(c){
+    var on = cats.indexOf(c.id) >= 0;
+    return '<button class="chip' + (c.adult ? ' adult' : '') + '" data-act="cat" data-arg="' + c.id + '" aria-pressed="' + on + '">' +
+      c.emoji + ' ' + esc(c.name) + ' <span class="n">' + c.count + '</span></button>';
+  }).join('');
+  return '<div class="section"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">Локации</h3><span class="muted small">в игре ' + total + '</span></div>' +
+    '<div class="chips">' + chips + '</div>' +
+    '<div class="toggle" role="switch" tabindex="0" data-act="hint" aria-checked="' + !!st.settings.spyHint + '">' +
+      '<span class="switch"></span><span><b style="font-weight:600">Подсказка шпиону</b><br><span class="small muted">Шпион увидит категорию локации, например «Транспорт»</span></span></div>' +
+  '</div>';
+}
+
+function scoreLine(){
+  var s = S.st.stats || {};
+  if (!S.st.round) return '';
+  return '<div class="score"><span>Мирные<b>' + (s.civ || 0) + '</b></span><span>Шпион<b>' + (s.spy || 0) + '</b></span></div>';
+}
+
+function topbar(title){
+  return '<div class="topbar"><div class="t-title">' + title + '</div>' +
+    '<button class="iconbtn" data-act="menu" aria-label="Меню">⋯</button></div>';
+}
+
+/* ---- раунд ---- */
+function renderRound(){
+  var st = S.st, me = st.me;
+  var myTurn = st.turnId === me.id;
+  var html = '<div class="wrap">' +
+    '<div class="topbar"><div class="t-title">Раунд ' + st.round + '<span class="muted" style="font-weight:500">, вопрос ' + (st.q || 1) + '</span></div>' +
+    '<button class="iconbtn" data-act="menu" aria-label="Меню">⋯</button></div>';
+
+  html += me.active && st.card ? renderDossier(st.card) :
+    '<div class="watch"><b>Раунд уже идёт</b><br><span class="muted small">Ты получишь карточку в следующем раунде. Пока можно наблюдать.</span></div>';
+
+  var asker = player(st.turnId);
+  var center = myTurn
+    ? '<div class="em">' + asker.icon + '</div><div class="big" style="color:var(--lamp)">Твой ход</div>'
+    : '<div class="em">' + asker.icon + '</div><div class="lbl">Спрашивает</div><div class="big">' + esc(asker.name) + '</div>';
+  html += renderTable({ turnId: st.turnId, center: center, dimInactive: true });
+
+  if (st.phase === 'playing'){
+    if (myTurn){
+      html += '<div class="turnbox"><div class="yours">Твой ход</div><div class="muted small">Задай вопрос любому игроку, потом передай ход</div></div>' +
+        '<button class="btn btn-lamp" data-act="pass"' + (S.busy ? ' disabled' : '') + '>Передать ход</button>';
+    }
+    if (me.active) html += '<button class="btn" data-act="vote-start"' + (S.busy ? ' disabled' : '') + '>🗳 Голосование</button>';
+    if (me.isAdmin){
+      html += '<div class="adminbar">' +
+        (!myTurn ? '<button class="linkbtn" data-act="pass">Передать ход за ' + esc(asker.name) + '</button>' : '') +
+        '<button class="linkbtn" data-act="abort">Прервать раунд</button></div>';
+    }
+  }
+  html += scoreLine() + '</div>';
+  return html;
+}
+
+function renderDossier(card){
+  var inner;
+  if (card.spy){
+    inner = '<span class="stamp big">Шпион</span>' +
+      '<p class="spy-text">Ты не знаешь локацию. Слушай вопросы, отвечай уклончиво и вычисли, где все находятся.</p>' +
+      (card.hint ? '<p class="cat" style="margin:0 0 12px">Подсказка: ' + esc(card.hint) + '</p>' : '') +
+      (S.st.phase === 'playing' ? '<button class="btn btn-stamp" data-act="guess">🎯 Назвать локацию</button>' : '');
+  } else {
+    inner = '<div class="typed-lbl">Локация</div>' +
+      '<div class="loc">' + esc(card.loc) + '</div>' +
+      '<div class="cat">' + card.emoji + ' ' + esc(card.cat) + '</div>' +
+      '<div class="hint-close">нажми, чтобы закрыть</div>';
+  }
+  return '<div class="dossier' + (S.open ? ' open' : '') + '" data-act="card" role="button" tabindex="0" aria-expanded="' + S.open + '" aria-label="Карточка с ролью">' +
+    '<div class="tab">Дело № ' + S.st.round + '</div>' +
+    '<div class="folder"><div class="paper">' + inner + '</div>' +
+    '<div class="flap"><div class="f-top"><div class="f-title">Совершенно<br>секретно</div><span class="stamp">Только тебе</span></div>' +
+    '<div><div class="lines"></div><div class="lines" style="width:70%"></div><div class="lines" style="width:40%"></div></div>' +
+    '<div><div class="f-hint">Нажми, чтобы открыть</div><div class="f-sub">Прикрой экран от соседей</div></div></div>' +
+    '</div></div>';
+}
+
+/* ---- итог ---- */
+function renderResult(){
+  var st = S.st, r = st.result, me = st.me;
+  var civWin = r.winner === 'civ';
+  var title = civWin ? 'Победили мирные' : 'Победил шпион';
+  var why = '';
+  if (r.reason === 'vote'){
+    why = civWin ? 'Голосованием вычислили шпиона: ' + who(r.spyId)
+                 : 'Голосованием выгнали мирного игрока ' + who(r.kickedId) + '. Шпионом был(а) ' + who(r.spyId);
+  } else {
+    why = civWin ? 'Шпион ' + who(r.spyId) + ' не угадал(а) локацию' : 'Шпион ' + who(r.spyId) + ' угадал(а) локацию';
+  }
+  var mine = '';
+  if (me.active !== false){
+    var iAmSpy = r.spyId === me.id;
+    var iWon = (iAmSpy && !civWin) || (!iAmSpy && civWin);
+    mine = '<p class="center" style="margin-top:10px;font-weight:600;color:' + (iWon ? 'var(--lamp)' : 'var(--muted)') + '">' + (iWon ? 'Ты в команде победителей' : 'В этот раз не повезло') + '</p>';
+  }
+  var html = '<div class="wrap">' + topbar('Раунд ' + st.round) +
+    '<div class="result-head"><span class="stamp big">Дело закрыто</span>' +
+    '<h1>' + title + '</h1><p class="why">' + why + '</p>' + mine + '</div>' +
+    '<div class="locline"><div class="typed-lbl">Локация была</div><div class="loc">' + esc(r.loc) + '</div><div class="cat">' + r.emoji + ' ' + esc(r.cat) + '</div></div>';
+
+  if (r.tally){
+    var max = 0, rows = Object.keys(r.tally).map(function(id){ max = Math.max(max, r.tally[id]); return { id: id, n: r.tally[id] }; });
+    rows.sort(function(a,b){ return b.n - a.n; });
+    html += '<div class="section"><h3>Как голосовали</h3><div class="tally">' + rows.map(function(row){
+      var p = player(row.id);
+      var voters = Object.keys(r.votes || {}).filter(function(v){ return r.votes[v] === row.id; }).map(function(v){ return player(v).icon; }).join('');
+      return '<div class="trow' + (row.id === r.kickedId ? ' top' : '') + '"><span class="em">' + p.icon + '</span><span style="min-width:6ch">' + esc(p.name) +
+        (row.id === r.spyId ? '<span class="tag">шпион</span>' : '') + '</span>' +
+        '<span class="bar"><i style="width:' + Math.round(row.n / max * 100) + '%"></i></span><span class="voters" title="Кто голосовал">' + voters + '</span></div>';
+    }).join('') + '</div></div>';
+  }
+
+  if (me.isAdmin){
+    html += '<button class="btn btn-lamp" data-act="new-round"' + (S.busy ? ' disabled' : '') + '>Новый раунд</button>' +
+      '<button class="btn" data-act="to-lobby"' + (S.busy ? ' disabled' : '') + '>В лобби: игроки и локации</button>';
+  } else {
+    html += '<p class="center muted">Ждём, пока ведущий ' + who(st.adminId) + ' начнёт новый раунд</p>';
+  }
+  html += scoreLine() + '</div>';
+  return html;
+}
+
+/* ---- слой поверх: голосование, раскрытие шпиона, подтверждения ---- */
+function renderLayer(){
+  var layer = document.getElementById('layer');
+  var html = '', key = '';
+  if (S.st && S.st.phase === 'voting'){ html = renderVote(); key = 'vote' + S.st.round; }
+  else if (S.st && S.st.phase === 'spyguess'){ html = renderSpyGuess(); key = 'guess' + S.st.round; }
+  // повторная отрисовка того же окна — без анимации появления
+  if (key && key === S.layerKey) html = html.replace('<div class="overlay">', '<div class="overlay noanim">');
+  S.layerKey = key;
+  if (S.sheet){
+    var sh = renderSheet();
+    if (S.sheetShown === S.sheet) sh = sh.replace('<div class="overlay"', '<div class="overlay noanim"');
+    S.sheetShown = S.sheet;
+    html += sh;
+  }
+  layer.innerHTML = html;
+}
+
+function renderVote(){
+  var st = S.st, me = st.me, v = st.vote;
+  var votedMap = {}; v.voted.forEach(function(id){ votedMap[id] = 1; });
+  var act = st.players.filter(function(p){ return p.active; });
+  var progress = act.map(function(p){
+    return '<span class="vp' + (votedMap[p.id] ? ' on' : '') + '" title="' + esc(p.name) + '">' + p.icon + '</span>';
+  }).join('');
+  var body;
+  if (me.active){
+    body = '<div class="vlist">' + act.filter(function(p){ return p.id !== me.id; }).map(function(p){
+      var on = v.myVote === p.id;
+      return '<button class="vopt" data-act="vote" data-arg="' + p.id + '" aria-pressed="' + on + '"' + (S.busy ? ' disabled' : '') + '>' +
+        '<span class="em">' + p.icon + '</span><span>' + esc(p.name) + '</span>' +
+        '<span class="mark">' + (on ? '<span class="stamp">Мой голос</span>' : '') + '</span></button>';
+    }).join('') + '</div>' +
+    '<p class="small muted center" style="margin-top:12px">' + (v.myVote ? 'Голос можно поменять, пока не проголосовали все' : 'Выбери, кого считаешь шпионом') + '</p>';
+  } else {
+    body = '<p class="muted center">Ты наблюдаешь за этим раундом</p>';
+  }
+  var ctrl = '';
+  if (me.isAdmin){
+    ctrl = '<div class="adminbar"><button class="linkbtn" data-act="vote-close">Подвести итог сейчас</button>' +
+      '<button class="linkbtn" data-act="vote-cancel">Отменить голосование</button></div>';
+  } else if (v.starterId === me.id){
+    ctrl = '<div class="adminbar"><button class="linkbtn" data-act="vote-cancel">Отменить голосование</button></div>';
+  }
+  return '<div class="overlay"><div class="sheet" role="dialog" aria-label="Голосование"><div class="grab"></div>' +
+    '<h2>Кто шпион?</h2>' +
+    '<p class="muted small">' + (v.starterId ? 'Голосование начал(а) ' + who(v.starterId) + '. ' : '') +
+      'Проголосовали ' + v.voted.length + ' из ' + v.total + '</p>' +
+    '<div class="vote-progress">' + progress + '</div>' + body + ctrl + '</div></div>';
+}
+
+function renderSpyGuess(){
+  var st = S.st, me = st.me, spy = player(st.spyId);
+  var iAmSpy = st.spyId === me.id;
+  var body = '<div class="reveal"><span class="stamp big">Шпион раскрыт</span>' +
+    '<div class="who"><span class="em">' + spy.icon + '</span><br>' + esc(spy.name) + '</div>' +
+    '<p class="muted">' + (iAmSpy ? (me.isAdmin ? 'Скажи вслух, какая это локация.' : 'Скажи вслух, какая это локация. Ведущий решит, угадал ли ты.') : 'Шпион называет локацию вслух') + '</p></div>';
+  if (st.card && !st.card.spy){
+    body += '<div class="locline"><div class="typed-lbl">Загаданная локация</div><div class="loc">' + esc(st.card.loc) + '</div></div>';
+  }
+  if (me.isAdmin){
+    body += '<h3 class="center" style="margin-top:6px">Шпион угадал локацию?</h3>' +
+      (iAmSpy ? '<p class="small muted center">Ты шпион и не видишь локацию: спроси игроков и отметь честно</p>' : '') +
+      '<div class="decide"><button class="btn btn-stamp" data-act="decide" data-arg="spy"' + (S.busy ? ' disabled' : '') + '>Угадал<small>победил шпион</small></button>' +
+      '<button class="btn btn-paper" data-act="decide" data-arg="civ"' + (S.busy ? ' disabled' : '') + '>Не угадал<small>победили мирные</small></button></div>';
+  } else {
+    body += '<p class="center muted small">Ведущий ' + who(st.adminId) + ' отметит, кто победил</p>';
+  }
+  return '<div class="overlay"><div class="sheet" role="dialog" aria-label="Шпион называет локацию"><div class="grab"></div>' + body + '</div></div>';
+}
+
+function renderSheet(){
+  var s = S.sheet;
+  var btns = (s.buttons || []).map(function(b, i){
+    return '<button class="btn ' + (b.cls || '') + '" data-act="sheet-btn" data-arg="' + i + '">' + b.text + '</button>';
+  }).join('');
+  return '<div class="overlay" data-act="sheet-close" style="z-index:25"><div class="sheet" role="dialog" data-stop="1"><div class="grab"></div>' +
+    (s.title ? '<h2>' + s.title + '</h2>' : '') + (s.text ? '<p class="muted">' + s.text + '</p>' : '') +
+    '<div style="margin-top:14px">' + btns + '<button class="btn btn-ghost" data-act="sheet-close">Отмена</button></div></div></div>';
+}
+
+function openSheet(s){ S.sheet = s; renderLayer(); }
+
+/* ---------------- действия ---------------- */
+function readHomeInputs(){
+  var n = $('#name'), c = $('#code');
+  if (n) S.prof.name = n.value.trim();
+  if (c) S.codeInput = c.value.replace(/\D/g, '').slice(0, 4);
+  LS.set('spy.prof', S.prof);
+}
+
+function doJoin(takeover){
+  readHomeInputs();
+  if (!S.prof.name){ S.joinErr = { text: 'Введи своё имя' }; render(); return; }
+  if (S.codeInput.length !== 4){ S.joinErr = { text: 'Введи код комнаты из 4 цифр' }; render(); return; }
+  S.busy = true; S.joinErr = null; render();
+  var saved = LS.get('spy.sess');
+  var pid = saved && saved.code === S.codeInput ? saved.pid : null;
+  call('joinRoom', S.codeInput, S.prof.name, S.prof.icon, pid, !!takeover).then(function(r){
+    S.busy = false; setNet(true);
+    if (r.error){ S.joinErr = { text: r.error, nameTaken: r.nameTaken }; render(); return; }
+    enter(r);
+  }, function(){ S.busy = false; S.joinErr = { text: 'Нет связи с сервером. Попробуй ещё раз.' }; render(); });
+}
+
+var H = {
+  icon: function(ic){ readHomeInputs(); S.prof.icon = ic; LS.set('spy.prof', S.prof); render(); },
+  create: function(){
+    readHomeInputs();
+    if (!S.prof.name){ S.joinErr = { text: 'Введи своё имя' }; render(); return; }
+    S.busy = true; S.joinErr = null; render();
+    call('createRoom', S.prof.name, S.prof.icon).then(function(r){
+      S.busy = false; setNet(true);
+      if (r.error){ S.joinErr = { text: r.error }; render(); return; }
+      enter(r);
+    }, function(){ S.busy = false; S.joinErr = { text: 'Нет связи с сервером. Попробуй ещё раз.' }; render(); });
+  },
+  join: function(){ doJoin(false); },
+  takeover: function(){ doJoin(true); },
+  card: function(){ S.open = !S.open; var d = $('.dossier'); if (d){ d.classList.toggle('open', S.open); d.setAttribute('aria-expanded', S.open); } },
+  pass: function(){ act('passTurn'); },
+  'vote-start': function(){
+    openSheet({ title: 'Начать голосование?', text: 'У всех игроков откроется голосование: кого выгнать как шпиона.',
+      buttons: [{ text: 'Начать голосование', cls: 'btn-lamp', run: function(){ act('startVote'); } }] });
+  },
+  vote: function(id){ act('castVote', id); },
+  'vote-cancel': function(){ act('cancelVote'); },
+  'vote-close': function(){
+    openSheet({ title: 'Подвести итог сейчас?', text: 'Проголосовали ещё не все. Итог посчитаем по уже отданным голосам.',
+      buttons: [{ text: 'Подвести итог', cls: 'btn-lamp', run: function(){ act('closeVote'); } }] });
+  },
+  guess: function(){
+    openSheet({ title: 'Назвать локацию?', text: 'Все узнают, что ты шпион. После нажатия скажи свою версию вслух — ведущий решит, угадал ли ты.',
+      buttons: [{ text: '🎯 Назвать локацию', cls: 'btn-stamp', run: function(){ act('spyGuess'); } }] });
+  },
+  decide: function(w){ act('decideWinner', w); },
+  start: function(){ act('startRound'); },
+  'new-round': function(){ act('newRound'); },
+  'to-lobby': function(){ act('backToLobby'); },
+  abort: function(){
+    openSheet({ title: 'Прервать раунд?', text: 'Раунд закончится без победителя, все вернутся в лобби.',
+      buttons: [{ text: 'Прервать раунд', cls: 'btn-stamp', run: function(){ act('backToLobby'); } }] });
+  },
+  cat: function(id){
+    var st = S.st; var cats = (st.settings.cats || []).slice();
+    var i = cats.indexOf(id); if (i >= 0) cats.splice(i, 1); else cats.push(id);
+    st.settings = { cats: cats, spyHint: st.settings.spyHint }; render();
+    act('updateSettings', st.settings);
+  },
+  hint: function(){
+    var st = S.st; st.settings = { cats: st.settings.cats, spyHint: !st.settings.spyHint }; render();
+    act('updateSettings', st.settings);
+  },
+  share: function(){
+    var link = (S.meta && S.meta.url ? S.meta.url + '?room=' + S.st.code : '');
+    var text = 'Заходи играть в «Шпиона»! Код комнаты: ' + S.st.code + (link ? '\n' + link : '');
+    copyText(text).then(function(ok){
+      if (ok) toast('Приглашение скопировано — отправь его друзьям');
+      else openSheet({ title: 'Приглашение', text: 'Скопируй и отправь:<br><br><b>Код: ' + esc(S.st.code) + '</b>' + (link ? '<br><span style="word-break:break-all">' + esc(link) + '</span>' : ''), buttons: [] });
+    });
+  },
+  pmenu: function(id){
+    var p = player(id);
+    openSheet({ title: p.icon + ' ' + esc(p.name), text: '',
+      buttons: [
+        { text: 'Сделать ведущим', cls: '', run: function(){ act('makeAdmin', id); } },
+        { text: 'Удалить из комнаты', cls: 'btn-stamp', run: function(){ act('kickPlayer', id); } }
+      ] });
+  },
+  menu: function(){
+    var b = [];
+    if (S.st.me.isAdmin && (S.st.phase === 'playing' || S.st.phase === 'voting' || S.st.phase === 'spyguess'))
+      b.push({ text: 'Прервать раунд', cls: '', run: function(){ act('backToLobby'); } });
+    b.push({ text: 'Выйти из комнаты', cls: 'btn-stamp', run: function(){ act('leaveRoom'); } });
+    openSheet({ title: 'Комната ' + esc(S.st.code), text: S.st.me.isAdmin ? 'Если ты выйдешь, роль ведущего перейдёт другому игроку.' : '', buttons: b });
+  },
+  'sheet-btn': function(i){ var s = S.sheet; S.sheet = null; renderLayer(); if (s && s.buttons[i] && s.buttons[i].run) s.buttons[i].run(); },
+  'sheet-close': function(){ S.sheet = null; renderLayer(); }
+};
+
+function copyText(text){
+  return new Promise(function(resolve){
+    var fallback = function(){
+      try {
+        var ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select();
+        var ok = document.execCommand('copy'); document.body.removeChild(ta); resolve(ok);
+      } catch(e){ resolve(false); }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(function(){ resolve(true); }, fallback);
+    } else fallback();
+  });
+}
+
+document.addEventListener('click', function(e){
+  var el = e.target.closest('[data-act]');
+  if (!el || el.disabled) return;
+  var actName = el.getAttribute('data-act');
+  // клик внутри шторки не закрывает её
+  if (actName === 'sheet-close' && el.classList.contains('overlay') && e.target.closest('[data-stop]')) return;
+  var fn = H[actName];
+  if (fn){ e.preventDefault(); fn(el.getAttribute('data-arg'), el, e); }
+});
+document.addEventListener('keydown', function(e){
+  if (e.key === 'Escape' && S.sheet){ S.sheet = null; renderLayer(); return; }
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role="button"][data-act],[role="switch"][data-act]')){
+    e.preventDefault(); e.target.click(); return;
+  }
+  if (e.key === 'Enter' && e.target.id === 'code') doJoin(false);
+});
+document.addEventListener('input', function(e){
+  if (e.target.id === 'code') e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4);
+});
+
+/* ---------------- запуск ---------------- */
+function urlRoom(){
+  return Promise.resolve((new URLSearchParams(location.search).get('room')||'').replace(/\D/g,'').slice(0,4));
+}
+
+function boot(){
+  var metaP = call('getMeta').then(function(m){ m.url = location.origin + location.pathname; S.meta = m; if (S.st) render(); }, function(){});
+  urlRoom().then(function(room){
+    S.codeInput = room || '';
+    if (S.sess && (!room || room === S.sess.code)){
+      return call('getState', S.sess.code, S.sess.pid, 0).then(function(r){
+        if (r && r.state){ S.booted = true; enter({ code: S.sess.code, pid: S.sess.pid, state: r.state }); return true; }
+        LS.del('spy.sess'); S.sess = null; return false;
+      }, function(){ return false; });
+    }
+    return false;
+  }).then(function(entered){
+    S.booted = true;
+    if (!entered) render();
+    return metaP;
+  });
+}
+
+window.__spyRoom=function(){return (S.sess&&S.sess.code)||'';};
+boot();
+})();
+</script>
+<script src="../voice.js"></script>
+<script>YMVoice.init({prefix:"spy",getRoom:function(){try{return (window.__spyRoom&&window.__spyRoom())||""}catch(e){return ""}}});</script>
+</body>
+</html>
