@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Игровой хаб</title>
+<style>
+:root{--bg:#0f1220;--card:#1a1f36;--card2:#232a4a;--acc:#ff5d73;--acc2:#7c5cff;--ok:#3ddc97;--tx:#eef0ff;--mut:#8b92b8}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+body{display:flex;flex-direction:column}
+header{padding:14px 16px;display:flex;align-items:center;gap:10px;background:linear-gradient(90deg,#1a1f36,#2a1f4a);border-bottom:1px solid #2d3560}
+header h1{font-size:19px;margin:0;flex:1}
+button{font:inherit;color:var(--tx);border:0;border-radius:12px;padding:10px 14px;background:var(--card2);cursor:pointer}
+button:active{transform:scale(.97)}
+button.pri{background:linear-gradient(90deg,var(--acc),var(--acc2));font-weight:600}
+button.ok{background:var(--ok);color:#06231a;font-weight:600}
+button.danger{background:#5a2433}
+input{font:inherit;color:var(--tx);background:#12162b;border:1px solid #2d3560;border-radius:10px;padding:10px 12px;width:100%}
+main{flex:1;overflow:auto;padding:14px 14px 90px;max-width:980px;width:100%;margin:0 auto}
+.panel{background:var(--card);border-radius:18px;padding:14px;margin-bottom:14px;border:1px solid #2d3560}
+.panel h2{margin:0 0 10px;font-size:16px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row>input{flex:1;min-width:120px}
+.members{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.mem{display:flex;align-items:center;gap:8px;background:var(--card2);padding:8px 12px;border-radius:999px;font-size:14px;border:2px solid transparent;transition:.15s}
+.mem.talk{border-color:var(--ok);box-shadow:0 0 10px #3ddc9755}
+.mem .dot{width:9px;height:9px;border-radius:50%;background:var(--mut)}
+.mem.talk .dot{background:var(--ok)}
+.status{font-size:13px;color:var(--mut);margin-top:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.game{background:var(--card);border:1px solid #2d3560;border-radius:18px;padding:16px 12px;text-align:center;cursor:pointer;transition:.15s}
+.game:hover{transform:translateY(-3px);border-color:var(--acc2)}
+.game .ico{font-size:44px;line-height:1.1}
+.game .nm{font-weight:700;margin-top:8px}
+.game .ds{font-size:12px;color:var(--mut);margin-top:4px}
+.game.off{opacity:.45}
+#stage{position:fixed;inset:0;background:#000;display:none;z-index:50}
+#stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+#bar{position:absolute;top:calc(8px + env(safe-area-inset-top));left:8px;z-index:60;display:flex;gap:6px;opacity:.88}
+#bar button{background:#000a;backdrop-filter:blur(6px);padding:8px 12px;font-size:14px}
+.edit .it{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.edit .it span{min-width:150px;font-size:14px}
+@media(max-width:560px){.edit .it{flex-direction:column;align-items:stretch}.edit .it span{min-width:0}}
+</style>
+</head>
+<body>
+<header>
+  <h1>🎮 Игровой хаб</h1>
+  <button id="btnEdit" title="Ссылки на игры">⚙</button>
+</header>
+
+<main>
+  <div class="panel">
+    <h2>👤 Ты</h2>
+    <div class="row">
+      <input id="name" placeholder="Твоё имя" maxlength="20">
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>🎙 Голосовая комната</h2>
+    <div class="row">
+      <input id="room" placeholder="Код комнаты" maxlength="24" value="main">
+      <button id="btnJoin" class="pri">Войти с микрофоном</button>
+      <button id="btnMute" style="display:none">🎤 Вкл</button>
+      <button id="btnLeave" class="danger" style="display:none">Выйти</button>
+    </div>
+    <div class="status" id="vstatus">Зайди в комнату — и все, кто тоже зашёл с тем же кодом, будут тебя слышать. Потом выбирайте игру вместе.</div>
+    <div class="members" id="members"></div>
+  </div>
+
+  <div class="panel">
+    <h2>🕹 Игры</h2>
+    <div class="grid" id="grid"></div>
+  </div>
+
+  <div class="panel edit" id="editPanel" style="display:none">
+    <h2>⚙ Ссылки на игры</h2>
+    <div class="status" style="margin:0 0 10px">Вставь адрес опубликованной игры (https://…). Сохраняется в этом браузере.</div>
+    <div id="editList"></div>
+    <button id="btnSave" class="ok">Сохранить</button>
+  </div>
+</main>
+
+<div id="stage">
+  <div id="bar">
+    <button id="btnBack">← В лобби</button>
+    <button id="btnFs">⛶</button>
+  </div>
+  <iframe id="frame" allow="microphone; camera; autoplay; fullscreen; clipboard-write; screen-wake-lock" allowfullscreen></iframe>
+</div>
+
+<div id="audios" style="display:none"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+/* ========== СПИСОК ИГР ==========
+   url можно задать здесь или через кнопку ⚙ прямо в приложении. */
+const GAMES = [
+  {id:'mafia',  ico:'🔫', name:'Мафия',               desc:'до 16 игроков',   url:'https://ahrortop1gg-prog.github.io/mafia/'},
+  {id:'bunker', ico:'☢️', name:'Бункер',              desc:'до 12 игроков',   url:''},
+  {id:'spy3d',  ico:'🕵️', name:'Шпион 3D',            desc:'3D, голосовой чат',url:''},
+  {id:'spy',    ico:'🔎', name:'Шпион',               desc:'3–15 игроков',    url:''},
+  {id:'ludo',   ico:'🎲', name:'Лудо: Битва героев',  desc:'2–12 игроков',    url:''},
+  {id:'catan',  ico:'🏝', name:'Колонизаторы',        desc:'Catan онлайн',    url:''},
+  {id:'monopoly',ico:'💰',name:'Шёлковый капитал',    desc:'Монополия, 2–8',  url:''},
+  {id:'rest',   ico:'🍣', name:'Конкуренция ресторанов',desc:'команды и ведущий',url:''},
+];
+
+const $ = id => document.getElementById(id);
+const LS = {
+  get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},
+  set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+};
+
+/* ---------- ссылки на игры ---------- */
+let urls = LS.get('hub_urls', {});
+const gameUrl = g => (urls[g.id] ?? g.url ?? '').trim();
+
+function renderGrid(){
+  const grid = $('grid'); grid.innerHTML='';
+  GAMES.forEach(g=>{
+    const has = !!gameUrl(g);
+    const d = document.createElement('div');
+    d.className = 'game' + (has?'':' off');
+    d.innerHTML = `<div class="ico">${g.ico}</div><div class="nm">${g.name}</div><div class="ds">${has?g.desc:'ссылка не задана'}</div>`;
+    d.onclick = ()=> has ? openGame(g) : (toggleEdit(true), alert('Для этой игры не задана ссылка. Вставь её ниже.'));
+    grid.appendChild(d);
+  });
+}
+function renderEdit(){
+  const el=$('editList'); el.innerHTML='';
+  GAMES.forEach(g=>{
+    const r=document.createElement('div'); r.className='it';
+    r.innerHTML=`<span>${g.ico} ${g.name}</span><input data-id="${g.id}" placeholder="https://..." value="${gameUrl(g)}">`;
+    el.appendChild(r);
+  });
+}
+function toggleEdit(force){
+  const p=$('editPanel'); const show = force===true ? true : p.style.display==='none';
+  p.style.display = show?'block':'none';
+  if(show){renderEdit(); p.scrollIntoView({behavior:'smooth'});}
+}
+$('btnEdit').onclick=()=>toggleEdit();
+$('btnSave').onclick=()=>{
+  document.querySelectorAll('#editList input').forEach(i=>{urls[i.dataset.id]=i.value.trim()});
+  LS.set('hub_urls',urls); renderGrid(); toggleEdit(false);
+};
+
+/* ---------- имя ---------- */
+$('name').value = LS.get('hub_name','');
+$('name').oninput = e => LS.set('hub_name', e.target.value.trim());
+const myName = () => ($('name').value.trim() || 'Игрок'+Math.floor(Math.random()*900+100));
+
+/* ---------- открытие игры внутри хаба ---------- */
+function openGame(g){
+  let u = gameUrl(g);
+  try{
+    const url = new URL(u, location.href);
+    url.searchParams.set('name', myName());           // имя передаём игре
+    url.searchParams.set('room', $('room').value.trim()||'main');
+    u = url.toString();
+  }catch(e){}
+  voicePause(true);                                  // голос лобби на паузу — дальше говорит сама игра
+  $('frame').src = u;
+  $('stage').style.display='block';
+  history.pushState({game:g.id},'');
+}
+function closeGame(){
+  $('stage').style.display='none';
+  $('frame').src='about:blank';
+  voicePause(false);
+}
+$('btnBack').onclick=()=>{ if(history.state&&history.state.game) history.back(); else closeGame(); };
+window.addEventListener('popstate',()=>{ if($('stage').style.display==='block') closeGame(); });
+$('btnFs').onclick=()=>{
+  const e=document.documentElement;
+  if(document.fullscreenElement) document.exitFullscreen(); else (e.requestFullscreen||e.webkitRequestFullscreen||(()=>{})).call(e);
+};
+
+/* ---------- голосовая комната (WebRTC через PeerJS) ---------- */
+let peer=null, localStream=null, isHost=false, roomId='', paused=false, micOn=true;
+const calls = {};        // peerId -> MediaConnection
+const conns = {};        // peerId -> DataConnection
+const members = {};      // peerId -> {name, analyser, el}
+let audioCtx=null;
+
+const hostIdFor = r => 'ymhub-v1-' + r.toLowerCase().replace(/[^a-z0-9а-я]/gi,'_') + '-host';
+const vstat = t => $('vstatus').textContent=t;
+
+function renderMembers(){
+  const box=$('members'); box.innerHTML='';
+  const all=[{id:'me',name:myName()+' (ты)'}].concat(Object.entries(members).map(([id,m])=>({id,name:m.name})));
+  all.forEach(m=>{
+    const d=document.createElement('div'); d.className='mem'; d.dataset.id=m.id;
+    d.innerHTML=`<span class="dot"></span>${m.name}`; box.appendChild(d);
+  });
+}
+function watchLevel(id, stream){
+  try{
+    audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)();
+    const src = audioCtx.createMediaStreamSource(stream);
+    const an = audioCtx.createAnalyser(); an.fftSize=512; src.connect(an);
+    const buf = new Uint8Array(an.frequencyBinCount);
+    const tick=()=>{
+      const alive = id==='me' ? !!localStream : !!members[id];
+      if(!alive) return;
+      an.getByteTimeDomainData(buf);
+      let s=0; for(let i=0;i<buf.length;i++){const v=(buf[i]-128)/128; s+=v*v;}
+      const talk = Math.sqrt(s/buf.length) > 0.05 && !(id==='me' && !micOn);
+      const el = document.querySelector(`.mem[data-id="${id}"]`);
+      if(el) el.classList.toggle('talk', talk);
+      setTimeout(tick,120);
+    };
+    tick();
+  }catch(e){}
+}
+function attachCall(call){
+  const id=call.peer;
+  calls[id]=call;
+  call.on('stream',remote=>{
+    if(members[id]&&members[id].audio) return;
+    const name=(call.metadata&&call.metadata.name)||'Игрок';
+    const a=document.createElement('audio'); a.autoplay=true; a.playsInline=true; a.srcObject=remote; a.muted=paused;
+    $('audios').appendChild(a);
+    members[id]={name,audio:a};
+    renderMembers(); watchLevel(id,remote);
+    a.play().catch(()=>{});
+  });
+  const drop=()=>{
+    const m=members[id]; if(m&&m.audio) m.audio.remove();
+    delete members[id]; delete calls[id]; renderMembers();
+  };
+  call.on('close',drop); call.on('error',drop);
+}
+function callPeer(id){
+  if(calls[id]||id===peer.id) return;
+  const c=peer.call(id,localStream,{metadata:{name:myName()}});
+  if(c) attachCall(c);
+}
+function setupData(c){
+  conns[c.peer]=c;
+  c.on('open',()=>{
+    if(isHost){
+      c.send({t:'peers',list:Object.keys(conns).filter(x=>x!==c.peer)});
+    }
+  });
+  c.on('data',d=>{
+    if(d&&d.t==='peers') d.list.forEach(callPeer);
+  });
+  c.on('close',()=>{
+    delete conns[c.peer];
+    if(!isHost && c.peer===hostIdFor(roomId)) setTimeout(()=>{ if(peer&&!peer.destroyed) tryBecomeHost(); },500+Math.random()*1500);
+  });
+}
+function onIncomingCall(call){
+  call.answer(localStream);
+  attachCall(call);
+}
+const ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:global.stun.twilio.com:3478'}]};
+
+function startPeer(id){
+  return new Promise((res,rej)=>{
+    const p=new Peer(id||undefined,{config:ICE});
+    p.on('open',()=>res(p));
+    p.on('error',e=>{ if(!p.open) rej(e); else console.warn(e); });
+  });
+}
+function wirePeer(p){
+  p.on('call',onIncomingCall);
+  p.on('connection',c=>{ setupData(c); });
+  p.on('disconnected',()=>{ try{p.reconnect()}catch(e){} });
+}
+async function becomeHostOrJoin(){
+  const hostId=hostIdFor(roomId);
+  try{
+    peer=await startPeer(hostId); isHost=true; wirePeer(peer);
+    vstat(`Комната «${roomId}» создана. Ждём остальных…`);
+  }catch(e){
+    if(e&&e.type==='unavailable-id'){
+      peer=await startPeer(); isHost=false; wirePeer(peer);
+      const c=peer.connect(hostId,{reliable:true});
+      setupData(c);
+      callPeer(hostId);
+      vstat(`Ты в комнате «${roomId}».`);
+    }else{ throw e; }
+  }
+}
+async function tryBecomeHost(){
+  if(!peer||peer.destroyed) return;
+  const old=peer, saved=Object.keys(calls);
+  try{
+    const np=await startPeer(hostIdFor(roomId));
+    // занять место хоста; остальные переподключатся сами
+    old.destroy(); peer=np; isHost=true; wirePeer(peer);
+    saved.forEach(id=>{ /* звонки порваны вместе со старым peer */ });
+    vstat('Ты теперь хозяин комнаты. Остальные подключатся заново.');
+  }catch(e){
+    // кто-то уже стал хозяином — подключаемся к нему
+    try{
+      const c=peer.connect(hostIdFor(roomId),{reliable:true}); setupData(c); callPeer(hostIdFor(roomId));
+    }catch(_){}
+  }
+}
+
+async function voiceJoin(){
+  if(peer) return;
+  roomId=($('room').value.trim()||'main');
+  try{
+    vstat('Запрашиваю микрофон…');
+    localStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
+  }catch(e){ vstat('Нет доступа к микрофону. Разреши его в настройках браузера и попробуй снова.'); return; }
+  try{
+    audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==='suspended') audioCtx.resume();
+    $('btnJoin').style.display='none'; $('btnMute').style.display=''; $('btnLeave').style.display='';
+    $('room').disabled=true;
+    renderMembers(); watchLevel('me',localStream);
+    await becomeHostOrJoin();
+  }catch(e){
+    vstat('Не удалось подключиться: '+(e&&e.type||e)); voiceLeave();
+  }
+}
+function voiceLeave(){
+  try{ Object.values(calls).forEach(c=>c.close()); }catch(e){}
+  try{ peer&&peer.destroy(); }catch(e){}
+  try{ localStream&&localStream.getTracks().forEach(t=>t.stop()); }catch(e){}
+  peer=null; localStream=null; isHost=false;
+  Object.keys(members).forEach(id=>{members[id].audio&&members[id].audio.remove(); delete members[id];});
+  Object.keys(calls).forEach(k=>delete calls[k]); Object.keys(conns).forEach(k=>delete conns[k]);
+  $('btnJoin').style.display=''; $('btnMute').style.display='none'; $('btnLeave').style.display='none';
+  $('room').disabled=false; micOn=true; $('btnMute').textContent='🎤 Вкл';
+  $('members').innerHTML=''; vstat('Ты вышел из голосовой комнаты.');
+}
+function setMic(on){
+  micOn=on;
+  if(localStream) localStream.getAudioTracks().forEach(t=>t.enabled=on&&!paused);
+  $('btnMute').textContent = on ? '🎤 Вкл' : '🔇 Выкл';
+}
+// пока открыта игра — голос лобби молчит (у игры свой чат: например, ночью в «Мафии» никто никого не слышит)
+function voicePause(p){
+  paused=p;
+  Object.values(members).forEach(m=>{ if(m.audio) m.audio.muted=p; });
+  if(localStream) localStream.getAudioTracks().forEach(t=>t.enabled=!p&&micOn);
+  if(p&&localStream) vstat('Голос лобби на паузе, пока ты в игре.');
+  else if(peer) vstat(`Ты в комнате «${roomId}».`);
+}
+$('btnJoin').onclick=voiceJoin;
+$('btnLeave').onclick=voiceLeave;
+$('btnMute').onclick=()=>setMic(!micOn);
+window.addEventListener('beforeunload',()=>{ try{peer&&peer.destroy()}catch(e){} });
+
+renderGrid();
+</script>
+</body>
+</html>
