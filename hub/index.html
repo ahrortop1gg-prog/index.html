@@ -308,7 +308,7 @@ function onIncomingCall(call){
   call.answer(localStream);
   attachCall(call);
 }
-const ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:global.stun.twilio.com:3478'},{urls:'turn:openrelay.metered.ca:80',username:'openrelayproject',credential:'openrelayproject'},{urls:'turn:openrelay.metered.ca:443',username:'openrelayproject',credential:'openrelayproject'},{urls:'turn:openrelay.metered.ca:443?transport=tcp',username:'openrelayproject',credential:'openrelayproject'}]};
+const ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:global.stun.twilio.com:3478'},{urls:'stun:stun.relay.metered.ca:80'},{urls:'turn:global.relay.metered.ca:80',username:'6997cbd6f865526b8a15ef28',credential:'WypZZRfimoUSqpyL'},{urls:'turn:global.relay.metered.ca:80?transport=tcp',username:'6997cbd6f865526b8a15ef28',credential:'WypZZRfimoUSqpyL'},{urls:'turn:global.relay.metered.ca:443',username:'6997cbd6f865526b8a15ef28',credential:'WypZZRfimoUSqpyL'},{urls:'turns:global.relay.metered.ca:443?transport=tcp',username:'6997cbd6f865526b8a15ef28',credential:'WypZZRfimoUSqpyL'}]};
 
 function startPeer(id){
   return new Promise((res,rej)=>{

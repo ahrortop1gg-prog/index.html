@@ -3,7 +3,7 @@
    <script>YMVoice.init({prefix:'ludo', getRoom:()=>window.NET&&NET.code||''});</script>
    Код голосовой комнаты берётся из getRoom(), из ?vroom=… или вводится вручную. */
 (function(){
-  const ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:global.stun.twilio.com:3478'},{urls:'turn:openrelay.metered.ca:80',username:'openrelayproject',credential:'openrelayproject'},{urls:'turn:openrelay.metered.ca:443',username:'openrelayproject',credential:'openrelayproject'},{urls:'turn:openrelay.metered.ca:443?transport=tcp',username:'openrelayproject',credential:'openrelayproject'}]};
+  const ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:global.stun.twilio.com:3478'},{urls:'stun:stun.relay.metered.ca:80'},{urls:'turn:global.relay.metered.ca:80',username:'6997cbd6f865526b8a15ef28',credential:'WypZZRfimoUSqpyL'},{urls:'turn:global.relay.metered.ca:80?transport=tcp',username:'6997cbd6f865526b8a15ef28',credential:'WypZZRfimoUSqpyL'},{urls:'turn:global.relay.metered.ca:443',username:'6997cbd6f865526b8a15ef28',credential:'WypZZRfimoUSqpyL'},{urls:'turns:global.relay.metered.ca:443?transport=tcp',username:'6997cbd6f865526b8a15ef28',credential:'WypZZRfimoUSqpyL'}]};
   let cfg={}, peer=null, stream=null, isHost=false, roomId='', micOn=true, ui={};
   const calls={}, conns={}, members={};
   let actx=null;
