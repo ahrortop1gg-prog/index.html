@@ -124,12 +124,20 @@
     L.push('Ретранслятор (TURN): '+(turn.includes('relay')?'работает':'НЕ ОТВЕЧАЕТ — голос через мобильную сеть работать не будет'));
     out(L.join('<br>'));
   }
+  function micErr(e){
+    if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)) return 'Этот браузер не даёт доступ к микрофону (так бывает внутри Telegram и других приложений). Открой ссылку в Safari или Chrome.';
+    const n=e&&e.name;
+    if(n==='NotAllowedError'||n==='SecurityError') return 'Доступ к микрофону запрещён. На iPhone: значок «аА» в адресной строке → Настройки веб-сайта → Микрофон → Разрешить, затем обнови страницу. На Android: значок замка рядом с адресом → Разрешения → Микрофон.';
+    if(n==='NotFoundError') return 'Микрофон не найден на устройстве.';
+    if(n==='NotReadableError'||n==='AbortError') return 'Микрофон занят другим приложением или звонком. Закрой его и попробуй снова.';
+    return 'Не удалось включить микрофон ('+(n||e)+').';
+  }
   async function join(){
     if(peer) return;
     roomId=(ui.room.value||'').trim();
     if(!roomId){ say('Введи код комнаты.'); return; }
     try{ say('Запрашиваю микрофон…'); stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false}); }
-    catch(e){ say('Нет доступа к микрофону. Разреши его в настройках браузера.'); return; }
+    catch(e){ say(micErr(e)); return; }
     try{
       await loadPeer();
       actx=actx||new (window.AudioContext||window.webkitAudioContext)(); if(actx.state==='suspended') actx.resume();
