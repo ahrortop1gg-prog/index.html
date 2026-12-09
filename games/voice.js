@@ -49,14 +49,15 @@
       <input id="ymv-room" placeholder="Код голосовой комнаты" maxlength="24">
       <div><button class="pri" id="ymv-join">Войти</button><button id="ymv-mute" style="display:none">🎤 Вкл</button><button id="ymv-leave" style="display:none">Выйти</button></div>
       <div class="st" id="ymv-st">Все, кто введёт тот же код, будут слышать друг друга.</div>
-      <div id="ymv-mem"></div>`;
+      <div id="ymv-mem"></div>
+      <div style="margin-top:8px"><button id="ymv-diag" style="font-size:12px;padding:6px 10px">Проверить связь</button></div><div class="st" id="ymv-dres"></div>`;
     document.body.appendChild(b); document.body.appendChild(p);
     ui={btn:b,pan:p,room:p.querySelector('#ymv-room'),join:p.querySelector('#ymv-join'),mute:p.querySelector('#ymv-mute'),leave:p.querySelector('#ymv-leave'),st:p.querySelector('#ymv-st'),mem:p.querySelector('#ymv-mem')};
     b.onclick=()=>{
       const show=ui.pan.style.display!=='block'; ui.pan.style.display=show?'block':'none';
       if(show&&!peer){ let h=''; try{h=(cfg.getRoom&&cfg.getRoom())||''}catch(e){} h=h||new URLSearchParams(location.search).get('vroom')||''; if(h&&!ui.room.value) ui.room.value=h; }
     };
-    ui.join.onclick=join; ui.leave.onclick=leave;
+    ui.join.onclick=join; ui.leave.onclick=leave; p.querySelector('#ymv-diag').onclick=diag;
     ui.mute.onclick=()=>{ micOn=!micOn; if(stream) stream.getAudioTracks().forEach(t=>t.enabled=micOn); ui.mute.textContent=micOn?'🎤 Вкл':'🔇 Выкл'; };
   }
   function render(){
@@ -103,6 +104,26 @@
   }
   function mk(id){ return new Promise((res,rej)=>{ const p=new Peer(id||undefined,{config:ICE}); p.on('open',()=>res(p)); p.on('error',e=>{ if(!p.open) rej(e); }); }); }
 
+  async function diag(){
+    const out=p=>{ const e=document.getElementById('ymv-dres'); if(e) e.innerHTML=p; };
+    const L=[];
+    L.push('Микрофон в браузере: '+((navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)?'доступен':'НЕТ (открой ссылку в Safari/Chrome, не в Telegram)'));
+    out(L.join('<br>')+'<br>Проверяю серверы…');
+    const test=async(servers,policy)=>{
+      try{
+        const pc=new RTCPeerConnection({iceServers:servers,iceTransportPolicy:policy});
+        pc.createDataChannel('x'); const t=new Set();
+        pc.onicecandidate=e=>{ if(e.candidate){ const m=/ typ (\w+)/.exec(e.candidate.candidate); if(m) t.add(m[1]); } };
+        await pc.setLocalDescription(await pc.createOffer());
+        await new Promise(r=>setTimeout(r,5000)); pc.close(); return [...t];
+      }catch(e){ return []; }
+    };
+    const stun=await test(ICE.iceServers.filter(s=>String(s.urls).startsWith('stun')),'all');
+    L.push('Поиск пути (STUN): '+(stun.includes('srflx')?'работает':'не отвечает'));
+    const turn=await test(ICE.iceServers.filter(s=>s.username),'relay');
+    L.push('Ретранслятор (TURN): '+(turn.includes('relay')?'работает':'НЕ ОТВЕЧАЕТ — голос через мобильную сеть работать не будет'));
+    out(L.join('<br>'));
+  }
   async function join(){
     if(peer) return;
     roomId=(ui.room.value||'').trim();
