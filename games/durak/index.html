@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>Дурак — Суши-карты</title>
 <style>
-:root{--cw:clamp(54px,15.5vw,80px);--bg:#0b0d1f;--tx:#f4f1ff;--mut:#a7aed6;--line:rgba(255,255,255,.14);--acc:#ff4d6d;--ok:#36e0a0}
+:root{--cw:clamp(58px,17vw,104px);--bg:#0b0d1f;--tx:#f4f1ff;--mut:#a7aed6;--line:rgba(255,255,255,.14);--acc:#ff4d6d;--ok:#36e0a0}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
 body{background:
@@ -55,8 +55,8 @@ h1 span{background:linear-gradient(90deg,#fff,#ffb3cc);-webkit-background-clip:t
 .mini{width:15px;height:21px;display:inline-block}
 .felt{flex:1;min-height:0;position:relative;border-radius:26px;background:radial-gradient(ellipse at 50% 40%,rgba(255,255,255,.1),rgba(255,255,255,.02));border:1px solid var(--line);display:flex;align-items:center;justify-content:center;padding:8px;overflow:auto}
 .deckbox{position:absolute;left:10px;top:10px;display:flex;align-items:center;z-index:2}
-.deckbox .back{width:calc(var(--cw)*.62);position:relative;z-index:2}
-.deckbox .trump{width:calc(var(--cw)*.62);transform:rotate(90deg) translate(0,10%);margin-left:calc(var(--cw)*-.38);position:relative;z-index:1}
+.deckbox .back{width:calc(var(--cw)*.7);position:relative;z-index:2}
+.deckbox .trump{width:calc(var(--cw)*.7);transform:rotate(90deg) translate(0,10%);margin-left:calc(var(--cw)*-.38);position:relative;z-index:1}
 .deckbox .cnt{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;z-index:3;font-weight:800;font-size:14px;text-shadow:0 1px 4px #000}
 .tsuit{position:absolute;left:12px;top:calc(var(--cw)*.87 + 18px);width:32px;height:32px;z-index:2}
 .table{display:flex;flex-wrap:wrap;gap:calc(var(--cw)*.22) calc(var(--cw)*.28);justify-content:center;align-content:center;padding-left:calc(var(--cw)*.9);max-width:100%}
@@ -71,7 +71,7 @@ h1 span{background:linear-gradient(90deg,#fff,#ffb3cc);-webkit-background-clip:t
 .msg{min-height:22px;text-align:center;font-weight:700;font-size:14px}
 .acts{display:flex;gap:10px;justify-content:center;min-height:46px}
 .hand{display:flex;justify-content:safe center;overflow-x:auto;overflow-y:visible;padding:16px 10px 4px;margin:0 -10px;-webkit-overflow-scrolling:touch}
-.hand .c{flex:none;width:var(--cw);margin-left:calc(var(--cw)*-.28);transition:transform .15s;cursor:pointer;position:relative}
+.hand .c{flex:none;width:var(--cw);margin-left:calc(var(--cw)*-.3);transition:transform .15s;cursor:pointer;position:relative}
 .hand .c:first-child{margin-left:0}
 .hand .c.ok{transform:translateY(-12px)}
 .hand .c.ok svg{filter:drop-shadow(0 0 7px #36e0a0aa)}
@@ -399,7 +399,7 @@ function render(){
   $('opps').innerHTML=P.filter(p=>p.id!==V.me).map(p=>`<div class="opp ${p.id===V.att?'att':''} ${p.id===V.def?'def':''} ${p.out?'out':''}">${avatar(p.name,34)}<div><div class="nm">${esc(p.name)}</div><div class="ct"><span class="mini">${backSVG()}</span>${p.out?'вышел':p.n}${p.id===V.att?' · атака':''}${p.id===V.def?' · защита':''}</div></div></div>`).join('');
   // колода
   const tc=V.trumpCard;
-  $('deckbox').innerHTML=(V.deckN?`<div class="back">${backSVG()}</div>`:'')+(tc?`<div class="trump">${cardSVG(tc)}</div>`:'')+(V.deckN?`<div class="cnt" style="left:0;width:calc(var(--cw)*.62)">${V.deckN}</div>`:'')+`<svg class="tsuit" viewBox="0 0 32 32" style="position:absolute;left:calc(var(--cw)*.2);top:calc(var(--cw)*.95);width:28px;height:28px"><use href="#s${V.trump}"/></svg>`;
+  $('deckbox').innerHTML=(V.deckN?`<div class="back">${backSVG()}</div>`:'')+(tc?`<div class="trump">${cardSVG(tc)}</div>`:'')+(V.deckN?`<div class="cnt" style="left:0;width:calc(var(--cw)*.7)">${V.deckN}</div>`:'')+`<svg class="tsuit" viewBox="0 0 32 32" style="position:absolute;left:calc(var(--cw)*.2);top:calc(var(--cw)*.95);width:28px;height:28px"><use href="#s${V.trump}"/></svg>`;
   // стол
   const imDef=V.me===V.def, imAtt=V.me===V.att;
   const targets=sel&&imDef&&!V.taking?V.table.map((t,i)=>(!t.d&&canBeat(t.a,sel,V.trump))?i:-1).filter(x=>x>=0):[];
