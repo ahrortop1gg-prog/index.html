@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Дурак — Суши-карты</title>
+<style>
+:root{--cw:clamp(54px,15.5vw,80px);--bg:#0b0d1f;--tx:#f4f1ff;--mut:#a7aed6;--line:rgba(255,255,255,.14);--acc:#ff4d6d;--ok:#36e0a0}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+body{background:
+ radial-gradient(1200px 600px at 50% -10%,#3a1a5e55,transparent),
+ radial-gradient(800px 500px at 100% 100%,#0e5a7a44,transparent),
+ var(--bg)}
+.wave{position:fixed;inset:0;opacity:.09;pointer-events:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='30'%3E%3Cg fill='none' stroke='%23fff' stroke-width='1.2'%3E%3Cpath d='M0 30a30 30 0 0 1 60 0M10 30a20 20 0 0 1 40 0M20 30a10 10 0 0 1 20 0'/%3E%3C/g%3E%3C/svg%3E")}
+#app{position:relative;height:100%;display:flex;flex-direction:column;padding:calc(8px + env(safe-area-inset-top)) 10px calc(68px + env(safe-area-inset-bottom));max-width:900px;margin:0 auto}
+button{font:inherit;color:var(--tx);border:1px solid var(--line);border-radius:14px;padding:11px 16px;background:rgba(255,255,255,.1);cursor:pointer;font-weight:700;backdrop-filter:blur(8px);transition:transform .12s,background .2s}
+button:active{transform:scale(.96)}
+button.pri{border:0;background:linear-gradient(135deg,#ff4d6d,#8b5cf6);box-shadow:0 8px 22px -8px #8b5cf6}
+button.ok{border:0;background:linear-gradient(135deg,#36e0a0,#17b3c8);color:#04241b}
+button.warn{border:0;background:linear-gradient(135deg,#ffb020,#ff6a3d);color:#2a1200}
+button.dis{opacity:.45;pointer-events:none}
+input{font:inherit;color:var(--tx);background:rgba(8,10,28,.6);border:1px solid var(--line);border-radius:14px;padding:12px 14px;width:100%;outline:none;user-select:text}
+input:focus{border-color:#8b5cf6}
+.glass{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:22px;backdrop-filter:blur(14px);padding:16px}
+h1{margin:0;font-size:28px;letter-spacing:-.02em}
+h1 span{background:linear-gradient(90deg,#fff,#ffb3cc);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--mut);font-size:14px;margin-top:4px}
+/* лобби */
+#lobby{margin:auto;width:100%;max-width:460px;display:flex;flex-direction:column;gap:14px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.row>*{flex:1}
+.lbl{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);font-weight:700;margin:0 0 6px 3px}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mode{padding:12px;border-radius:16px;border:2px solid var(--line);background:rgba(255,255,255,.05);cursor:pointer;text-align:left}
+.mode b{display:block;font-size:15px}
+.mode small{color:var(--mut);font-size:12px;line-height:1.3;display:block;margin-top:3px}
+.mode.on{border-color:#8b5cf6;background:rgba(139,92,246,.18)}
+.plist{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.pl{display:flex;align-items:center;gap:8px;padding:6px 14px 6px 6px;border-radius:99px;background:rgba(255,255,255,.09);border:1px solid var(--line);font-weight:600;font-size:14px}
+.av{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:13px;color:#fff;flex:none}
+.code{font-size:34px;font-weight:800;letter-spacing:.2em;text-align:center;margin:4px 0}
+/* игра */
+#game{display:none;flex:1;min-height:0;flex-direction:column;gap:6px}
+.top{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut)}
+.top .sp{flex:1}
+.badge{padding:5px 11px;border-radius:99px;background:rgba(255,255,255,.09);border:1px solid var(--line);font-weight:700;color:var(--tx);font-size:12px}
+.opps{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.opp{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;border-radius:16px;background:rgba(255,255,255,.07);border:2px solid transparent;transition:.2s;min-width:0}
+.opp.att{border-color:#ff9d3d;box-shadow:0 0 20px -6px #ff9d3d}
+.opp.def{border-color:#4cc2ff;box-shadow:0 0 20px -6px #4cc2ff}
+.opp.out{opacity:.45}
+.opp .nm{font-weight:700;font-size:13px;max-width:92px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.opp .ct{font-size:11px;color:var(--mut);display:flex;align-items:center;gap:5px}
+.mini{width:15px;height:21px;display:inline-block}
+.felt{flex:1;min-height:0;position:relative;border-radius:26px;background:radial-gradient(ellipse at 50% 40%,rgba(255,255,255,.1),rgba(255,255,255,.02));border:1px solid var(--line);display:flex;align-items:center;justify-content:center;padding:8px;overflow:auto}
+.deckbox{position:absolute;left:10px;top:10px;display:flex;align-items:center;z-index:2}
+.deckbox .back{width:calc(var(--cw)*.62);position:relative;z-index:2}
+.deckbox .trump{width:calc(var(--cw)*.62);transform:rotate(90deg) translate(0,10%);margin-left:calc(var(--cw)*-.38);position:relative;z-index:1}
+.deckbox .cnt{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;z-index:3;font-weight:800;font-size:14px;text-shadow:0 1px 4px #000}
+.tsuit{position:absolute;left:12px;top:calc(var(--cw)*.87 + 18px);width:32px;height:32px;z-index:2}
+.table{display:flex;flex-wrap:wrap;gap:calc(var(--cw)*.22) calc(var(--cw)*.28);justify-content:center;align-content:center;padding-left:calc(var(--cw)*.9);max-width:100%}
+.pair{position:relative;width:var(--cw);height:calc(var(--cw)*1.4);cursor:default;animation:drop .35s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes drop{from{transform:translateY(-30px) scale(1.15);opacity:0}to{transform:none;opacity:1}}
+.pair .a,.pair .d{position:absolute;left:0;top:0;width:var(--cw)}
+.pair .d{left:calc(var(--cw)*.28);top:calc(var(--cw)*.22);transform:rotate(9deg);animation:drop .35s}
+.pair.target{cursor:pointer}
+.pair.target .a{filter:drop-shadow(0 0 8px #4cc2ff);animation:pulse 1s infinite}
+@keyframes pulse{50%{transform:translateY(-5px)}}
+.empty{color:var(--mut);text-align:center;font-size:14px;padding:20px}
+.msg{min-height:22px;text-align:center;font-weight:700;font-size:14px}
+.acts{display:flex;gap:10px;justify-content:center;min-height:46px}
+.hand{display:flex;justify-content:safe center;overflow-x:auto;overflow-y:visible;padding:16px 10px 4px;margin:0 -10px;-webkit-overflow-scrolling:touch}
+.hand .c{flex:none;width:var(--cw);margin-left:calc(var(--cw)*-.28);transition:transform .15s;cursor:pointer;position:relative}
+.hand .c:first-child{margin-left:0}
+.hand .c.ok{transform:translateY(-12px)}
+.hand .c.ok svg{filter:drop-shadow(0 0 7px #36e0a0aa)}
+.hand .c.no{filter:brightness(.62) saturate(.7)}
+.hand .c.sel{transform:translateY(-24px);z-index:5}
+.hand .c.sel svg{filter:drop-shadow(0 0 10px #4cc2ff)}
+.hand .c:last-child{margin-right:6px}
+.hand .c.new{animation:drop .4s}
+svg.card{display:block;width:100%;height:auto;filter:drop-shadow(0 3px 4px #0006)}
+#toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%);background:#000c;border:1px solid var(--line);padding:10px 16px;border-radius:14px;font-weight:600;z-index:90;display:none;max-width:90vw;text-align:center}
+#over{position:fixed;inset:0;background:#000b;backdrop-filter:blur(6px);display:none;place-items:center;z-index:80;padding:20px}
+#over .box{max-width:380px;width:100%;text-align:center}
+#over h2{margin:6px 0 4px;font-size:26px}
+.place{display:flex;gap:10px;align-items:center;justify-content:center;margin:6px 0;font-weight:600}
+</style>
+</head>
+<body>
+<div class="wave"></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<symbol id="s0" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#1f2937"/><circle cx="16" cy="16" r="10.5" fill="#fff8ec"/><circle cx="16" cy="16" r="6" fill="#ff7a59"/><circle cx="16" cy="16" r="2.4" fill="#8ccf4d"/><circle cx="12" cy="11.5" r="1.2" fill="#fff" opacity=".7"/></symbol>
+<symbol id="s1" viewBox="0 0 32 32"><rect x="3" y="16" width="26" height="10" rx="5" fill="#fff8ec" stroke="#e7d9c0"/><path d="M3.5 17c0-7 7-11 12.5-11s12.500 4 12.500 11c-8 3-17 3-25 0z" fill="#ff7a59"/><path d="M10 11l3 5M16 9l2 8M22 11l-1 6" stroke="#fff" stroke-opacity=".55" stroke-width="1.5" stroke-linecap="round"/><rect x="14" y="15" width="4" height="12" rx="1" fill="#1f2937"/></symbol>
+<symbol id="s2" viewBox="0 0 32 32"><path d="M3 15c0 7.500 5.500 13 13 13s13-5.500 13-13z" fill="#3b3fa8"/><path d="M3 15h26" stroke="#fff" stroke-width="2.5"/><path d="M6 13c2-6 5-7 6-3s3 4 4-1 4-4 5 1 3 3 4-1" fill="none" stroke="#f6c453" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="21.5" cy="10" r="4" fill="#fff"/><circle cx="21.5" cy="10" r="2" fill="#ffb020"/><circle cx="10" cy="9" r="3" fill="#ff8fb3"/></symbol>
+<symbol id="s3" viewBox="0 0 32 32"><path d="M2 20c0-8 6-14 14-14s14 6 14 14c0 3-2 5-5 5H7c-3 0-5-2-5-5z" fill="#fff4dc" stroke="#d9a441" stroke-width="1.5"/><path d="M5 24c3 3 19 3 22 0v-3c-4 2-18 2-22 0z" fill="#e0a030"/><path d="M8 9l1 6M12 7l1 7M16 6.5v7.500M20 7l-1 7M24 9l-1 6" stroke="#d9a441" stroke-width="1.6" stroke-linecap="round"/></symbol>
+<pattern id="seig" width="20" height="10" patternUnits="userSpaceOnUse"><rect width="20" height="10" fill="#2b2f86"/><g fill="none" stroke="#7d83ff" stroke-width="1"><path d="M0 10a10 10 0 0 1 20 0M4 10a6 6 0 0 1 12 0M-10 5a10 10 0 0 1 20 0M10 5a10 10 0 0 1 20 0"/></g></pattern>
+</defs></svg>
+
+<div id="app">
+  <div id="lobby">
+    <div style="text-align:center"><h1><span>Дурак</span></h1><div class="sub">Карты в стиле азиатской кухни · роллы, суши, рамен, гёдза</div></div>
+    <div class="glass" id="lobbyHome">
+      <div class="lbl">Твоё имя</div><input id="nm" maxlength="16" placeholder="Как тебя зовут?">
+      <div class="row" style="margin-top:14px"><button class="pri" id="bCreate">Создать стол</button></div>
+      <div class="sub" style="text-align:center;margin:12px 0 8px">или войти по коду</div>
+      <div class="row"><input id="cin" maxlength="4" placeholder="КОД" style="text-transform:uppercase;text-align:center;letter-spacing:.2em;font-weight:800"><button id="bJoin">Войти</button></div>
+      <div class="sub" id="lerr" style="color:#ff9bb0;margin-top:10px;text-align:center"></div>
+    </div>
+    <div class="glass" id="lobbyRoom" style="display:none">
+      <div class="lbl" style="text-align:center">Код стола</div>
+      <div class="code" id="lcode">----</div>
+      <div class="row" style="margin-bottom:14px"><button id="bShare">Скопировать ссылку</button></div>
+      <div class="lbl">Режим</div>
+      <div class="modes" id="modes">
+        <div class="mode" data-m="classic"><b>Классический</b><small>Отбиваешься сам, переводить нельзя</small></div>
+        <div class="mode" data-m="transfer"><b>Переводной</b><small>Кинули 6 — подкинь свою 6 и отбивается следующий</small></div>
+      </div>
+      <div class="lbl" style="margin-top:14px">Игроки (<span id="pc">1</span>/6)</div>
+      <div class="plist" id="plist"></div>
+      <div class="row" style="margin-top:16px"><button class="ok" id="bStart">Начать игру</button><button id="bLeave">Выйти</button></div>
+      <div class="sub" id="lwait" style="text-align:center;margin-top:10px"></div>
+    </div>
+  </div>
+
+  <div id="game">
+    <div class="top"><span class="badge" id="gmode"></span><span class="badge" id="gcode"></span><span class="sp"></span><span id="gdisc"></span></div>
+    <div class="opps" id="opps"></div>
+    <div class="felt">
+      <div class="deckbox" id="deckbox"></div>
+      <div class="table" id="table"></div>
+    </div>
+    <div class="msg" id="msg"></div>
+    <div class="acts" id="acts"></div>
+    <div class="hand" id="hand"></div>
+  </div>
+</div>
+<div id="toast"></div>
+<div id="over"><div class="glass box" id="overBox"></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+/* ================= КАРТЫ ================= */
+const SUITS=[{n:'Роллы',c:'#d6284a'},{n:'Суши',c:'#ea580c'},{n:'Рамен',c:'#3b3fa8'},{n:'Гёдза',c:'#15803d'}];
+const RN={6:'6',7:'7',8:'8',9:'9',10:'10',11:'В',12:'Д',13:'К',14:'Т'};
+const RNAME={11:'Повар',12:'Гейша',13:'Сёгун',14:'Туз'};
+const PIPS={
+ 6:[[33,34],[67,34],[33,70],[67,70],[33,106],[67,106]],
+ 7:[[33,34],[67,34],[33,70],[67,70],[33,106],[67,106],[50,52]],
+ 8:[[33,34],[67,34],[33,70],[67,70],[33,106],[67,106],[50,52],[50,88]],
+ 9:[[33,31],[67,31],[33,57],[67,57],[33,83],[67,83],[33,109],[67,109],[50,70]],
+ 10:[[33,31],[67,31],[33,57],[67,57],[33,83],[67,83],[33,109],[67,109],[50,44],[50,96]]
+};
+function orn(r,col){
+  if(r===11) return `<g transform="translate(50 40)"><circle cx="-9" cy="-4" r="8" fill="#fff" stroke="${col}" stroke-width="1.5"/><circle cx="9" cy="-4" r="8" fill="#fff" stroke="${col}" stroke-width="1.5"/><circle cx="0" cy="-9" r="9" fill="#fff" stroke="${col}" stroke-width="1.5"/><rect x="-14" y="2" width="28" height="9" rx="2" fill="#fff" stroke="${col}" stroke-width="1.5"/><rect x="-14" y="6" width="28" height="3" fill="${col}"/></g>`;
+  if(r===12) return `<g transform="translate(50 42)"><path d="M-17 8A17 17 0 0 1 17 8z" fill="#ffe3ea" stroke="${col}" stroke-width="1.5"/><path d="M0 8L-12-2M0 8V-9M0 8L12-2" stroke="${col}" stroke-width="1.2"/><circle cx="0" cy="-12" r="2.4" fill="${col}"/></g>`;
+  return `<g transform="translate(50 40)"><path d="M-16 10L-18-6-9 1 0-10 9 1 18-6 16 10z" fill="#ffd54a" stroke="${col}" stroke-width="1.5" stroke-linejoin="round"/><circle cx="0" cy="-10" r="2.2" fill="${col}"/><circle cx="-18" cy="-6" r="2" fill="${col}"/><circle cx="18" cy="-6" r="2" fill="${col}"/></g>`;
+}
+function cardSVG(c){
+  const s=c.s,r=c.r,col=SUITS[s].c,t=RN[r];
+  let mid='';
+  if(r>=6&&r<=10) mid=PIPS[r].map(([x,y])=>`<use href="#s${s}" x="${x-10}" y="${y-10}" width="20" height="20"/>`).join('');
+  else if(r===14) mid=`<circle cx="50" cy="70" r="32" fill="none" stroke="${col}" stroke-opacity=".25" stroke-width="2"/><use href="#s${s}" x="22" y="42" width="56" height="56"/>`;
+  else mid=`<circle cx="50" cy="75" r="30" fill="${col}" fill-opacity=".08"/>`+orn(r,col)+`<use href="#s${s}" x="30" y="62" width="40" height="40"/>`;
+  const corner=`<text x="11" y="22" font-size="${t.length>1?15:18}" font-weight="800" fill="${col}" font-family="Georgia,serif">${t}</text><use href="#s${s}" x="4" y="26" width="15" height="15"/>`;
+  return `<svg class="card" viewBox="0 0 100 140"><rect x="1.5" y="1.5" width="97" height="137" rx="10" fill="#fffaf0" stroke="${col}" stroke-width="3"/><rect x="6" y="6" width="88" height="128" rx="7" fill="none" stroke="${col}" stroke-opacity=".18"/>${corner}<g transform="rotate(180 50 70)">${corner}</g>${mid}</svg>`;
+}
+function backSVG(){return `<svg class="card" viewBox="0 0 100 140"><rect x="1.5" y="1.5" width="97" height="137" rx="10" fill="url(#seig)" stroke="#fff" stroke-width="3"/><rect x="7" y="7" width="86" height="126" rx="6" fill="none" stroke="#ffd1dc" stroke-opacity=".6" stroke-width="1.5"/><circle cx="50" cy="70" r="15" fill="#ff4d6d" stroke="#fff" stroke-width="2.5"/></svg>`;}
+const cid=c=>c.r+'-'+c.s;
+const same=(a,b)=>a.r===b.r&&a.s===b.s;
+
+/* ================= ПРАВИЛА (используются хостом и клиентом) ================= */
+const canBeat=(a,d,trump)=> d.s===a.s ? d.r>a.r : (d.s===trump && a.s!==trump);
+const unbeatenN=t=>t.filter(x=>!x.d).length;
+const ranksOn=t=>{const s=new Set();t.forEach(x=>{s.add(x.a.r);if(x.d)s.add(x.d.r)});return s};
+function nextActive(P,i){const n=P.length;let j=(i+1)%n,k=0;while(P[j].out&&k<n){j=(j+1)%n;k++}return j}
+
+/* ================= СЕТЬ ================= */
+const ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:global.stun.twilio.com:3478'}]};
+const $=id=>document.getElementById(id);
+let peer=null,isHost=false,code='',myId='',hostConn=null,V=null,G=null,mode='classic',sel=null,lastHandIds='';
+const conns={};
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const qp=new URLSearchParams(location.search);
+$('nm').value=(qp.get('name')||LS.get('hub_name','')||'').slice(0,16);
+const myName=()=>($('nm').value.trim()||'Игрок'+Math.floor(Math.random()*900+100)).slice(0,16);
+const hostIdFor=c=>'ymdurak1-'+c;
+function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2600)}
+const hue=s=>[...String(s)].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7)%360;
+const avatar=(n,sz)=>`<span class="av" style="background:linear-gradient(135deg,hsl(${hue(n)} 80% 62%),hsl(${(hue(n)+50)%360} 75% 45%));${sz?`width:${sz}px;height:${sz}px`:''}">${(String(n).trim()[0]||'?').toUpperCase()}</span>`;
+
+function newPeer(id){return new Promise((res,rej)=>{const p=new Peer(id||undefined,{config:ICE});p.on('open',()=>res(p));p.on('error',e=>{if(!p.open)rej(e);else console.warn(e)})})}
+function genCode(){const a='ABCDEFGHJKLMNPQRSTUVWXYZ';let s='';for(let i=0;i<4;i++)s+=a[Math.floor(Math.random()*a.length)];return s}
+
+async function createRoom(){
+  $('lerr').textContent='';
+  for(let i=0;i<6;i++){
+    const c=genCode();
+    try{ peer=await newPeer(hostIdFor(c)); code=c; break; }
+    catch(e){ if(!(e&&e.type==='unavailable-id')){ $('lerr').textContent='Нет связи с сервером. Попробуй ещё раз.'; return; } }
+  }
+  if(!peer){ $('lerr').textContent='Не удалось создать стол.'; return; }
+  isHost=true; myId=peer.id; LS.set('hub_name',myName());
+  G={phase:'lobby',mode:'classic',players:[{id:myId,name:myName(),hand:[],out:false}],deck:[],table:[],tok:0,placeN:0,discardN:0,msg:''};
+  peer.on('connection',c=>{
+    c.on('data',m=>hostMsg(c.peer,m,c));
+    c.on('close',()=>hostLeft(c.peer));
+    c.on('error',()=>hostLeft(c.peer));
+    conns[c.peer]=c;
+  });
+  peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}});
+  broadcast();
+}
+async function joinRoom(c){
+  c=(c||'').toUpperCase().replace(/[^A-Z]/g,'');
+  if(c.length!==4){ $('lerr').textContent='Код — 4 буквы.'; return; }
+  $('lerr').textContent='Подключаюсь…';
+  try{ peer=await newPeer(); }catch(e){ $('lerr').textContent='Нет связи с сервером.'; return; }
+  myId=peer.id; code=c; LS.set('hub_name',myName());
+  let opened=false;
+  const conn=peer.connect(hostIdFor(c),{reliable:true});
+  const to=setTimeout(()=>{ if(!opened){ $('lerr').textContent='Стол не найден.'; try{peer.destroy()}catch(e){} peer=null; } },8000);
+  peer.on('error',e=>{ if(e&&e.type==='peer-unavailable'){ clearTimeout(to); $('lerr').textContent='Стол с таким кодом не найден.'; try{peer.destroy()}catch(_){} peer=null; } });
+  conn.on('open',()=>{ opened=true; clearTimeout(to); hostConn=conn; conn.send({t:'join',name:myName()}); $('lerr').textContent=''; });
+  conn.on('data',m=>{
+    if(m.t==='view'){ V=m.v; render(); }
+    else if(m.t==='err'){ toast(m.m); if(!V){ $('lerr').textContent=m.m; try{peer.destroy()}catch(e){} peer=null; } }
+  });
+  conn.on('close',()=>{ if(V){ toast('Хозяин стола вышел'); } V=null; hostConn=null; try{peer&&peer.destroy()}catch(e){} peer=null; render(); });
+}
+function send(m){ if(isHost) hostMsg(myId,m,null); else if(hostConn&&hostConn.open) hostConn.send(m); }
+
+/* ================= ХОСТ ================= */
+function idx(id){return G.players.findIndex(p=>p.id===id)}
+function reply(id,m){ if(id===myId){ if(m.t==='err') toast(m.m); } else conns[id]&&conns[id].open&&conns[id].send(m); }
+function viewFor(pid){
+  const P=G.players, me=P.find(p=>p.id===pid);
+  const play=G.phase!=='lobby';
+  return {phase:G.phase,mode:G.mode,code,me:pid,hostId:myId,
+    players:P.map(p=>({id:p.id,name:p.name,n:p.hand.length,out:p.out,place:p.place||0})),
+    hand:me?me.hand:[],deckN:G.deck.length,trump:G.trump,trumpCard:G.deck.length?G.deck[0]:null,
+    table:G.table,att:play?P[G.att].id:null,def:play?P[G.def].id:null,taking:G.taking,discardN:G.discardN,msg:G.msg,durak:G.durak||null};
+}
+function broadcast(){
+  G.tok++;
+  for(const p of G.players){
+    if(p.id===myId){ V=viewFor(myId); }
+    else if(conns[p.id]&&conns[p.id].open) conns[p.id].send({t:'view',v:viewFor(p.id)});
+  }
+  render(); schedule();
+}
+function hostLeft(pid){
+  const i=idx(pid); if(i<0) return; delete conns[pid];
+  const nm=G.players[i].name;
+  if(G.phase==='lobby'){ G.players.splice(i,1); }
+  else { G.players.splice(i,1); resetLobby('Игрок «'+nm+'» вышел — игра остановлена.'); return; }
+  broadcast();
+}
+function resetLobby(msg){
+  G.phase='lobby'; G.table=[]; G.deck=[]; G.taking=false; G.durak=null; G.msg=msg||''; G.discardN=0;
+  G.players.forEach(p=>{p.hand=[];p.out=false;p.place=0});
+  broadcast();
+  if(msg) toast(msg);
+}
+function hostMsg(from,m,conn){
+  if(m.t==='join'){
+    if(G.phase!=='lobby') return conn&&conn.send({t:'err',m:'Игра уже идёт.'});
+    if(G.players.length>=6) return conn&&conn.send({t:'err',m:'Стол заполнен (6 игроков).'});
+    if(idx(from)<0) G.players.push({id:from,name:String(m.name||'Игрок').slice(0,16),hand:[],out:false});
+    return broadcast();
+  }
+  if(m.t==='mode'&&from===myId&&G.phase==='lobby'){ G.mode=m.mode==='transfer'?'transfer':'classic'; return broadcast(); }
+  if(m.t==='start'&&from===myId){ if(G.phase!=='lobby'&&G.phase!=='over') return; if(G.players.length<2) return reply(from,{t:'err',m:'Нужно минимум 2 игрока.'}); return startGame(); }
+  if(m.t==='lobby'&&from===myId){ return resetLobby(''); }
+  if(m.t==='act'&&G.phase==='play') return act(from,m);
+}
+function startGame(){
+  const deck=[];for(let s=0;s<4;s++)for(let r=6;r<=14;r++)deck.push({r,s});
+  for(let i=deck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]]}
+  G.deck=deck; G.trump=deck[0].s; G.table=[]; G.taking=false; G.discardN=0; G.placeN=0; G.durak=null;
+  G.players.forEach(p=>{p.out=false;p.place=0;p.hand=[]});
+  for(let k=0;k<6;k++)G.players.forEach(p=>p.hand.push(G.deck.pop()));
+  let best=-1,bi=0;
+  G.players.forEach((p,i)=>p.hand.forEach(c=>{if(c.s===G.trump&&(best<0||c.r<best)){best=c.r;bi=i}}));
+  G.att=bi; G.def=nextActive(G.players,bi); G.phase='play';
+  G.msg=G.players[bi].name+' ходит первым (младший козырь)';
+  broadcast();
+}
+function canThrow(P){
+  const def=P[G.def],rs=ranksOn(G.table);
+  if(G.table.length>=6||unbeatenN(G.table)+1>def.hand.length) return false;
+  return P.some((p,i)=>i!==G.def&&!p.out&&p.hand.some(c=>rs.has(c.r)));
+}
+let timer=null;
+function schedule(){
+  clearTimeout(timer);
+  if(!G||G.phase!=='play'||!G.table.length) return;
+  const P=G.players,tok=G.tok;
+  const allBeat=unbeatenN(G.table)===0;
+  let auto=null;
+  if(G.taking){ if(!canThrow(P)) auto=false; }
+  else if(allBeat && (P[G.def].hand.length===0||G.table.length>=6||!canThrow(P))) auto=true;
+  if(auto===null) return;
+  timer=setTimeout(()=>{ if(G&&G.tok===tok&&G.phase==='play') endRound(auto); },1100);
+}
+function act(from,m){
+  const P=G.players,i=idx(from); if(i<0) return;
+  const me=P[i],tr=G.trump,T=G.table,err=t=>reply(from,{t:'err',m:t});
+  const has=c=>c&&me.hand.some(h=>same(h,c));
+  const take=c=>{me.hand.splice(me.hand.findIndex(h=>same(h,c)),1)};
+  if(me.out) return;
+  if(m.a==='attack'){
+    const c=m.card; if(!has(c)) return;
+    if(i===G.def) return err('Ты защищаешься.');
+    if(T.length===0){ if(i!==G.att) return err('Сейчас ходит '+P[G.att].name+'.'); }
+    else if(!ranksOn(T).has(c.r)) return err('Можно подкинуть только карту того же достоинства, что на столе.');
+    if(T.length>=6) return err('На столе уже 6 карт.');
+    if(unbeatenN(T)+1>P[G.def].hand.length) return err('У защитника не хватит карт.');
+    take(c); T.push({a:c,d:null}); G.msg='';
+    return broadcast();
+  }
+  if(m.a==='defend'){
+    if(i!==G.def||G.taking) return;
+    const c=m.card,t=T[m.idx]; if(!has(c)||!t||t.d) return;
+    if(!canBeat(t.a,c,tr)) return err('Этой картой не побить.');
+    take(c); t.d=c; G.msg='';
+    return broadcast();
+  }
+  if(m.a==='transfer'){
+    if(G.mode!=='transfer'||i!==G.def||G.taking) return;
+    const c=m.card; if(!has(c)||!T.length||T.some(x=>x.d)||c.r!==T[0].a.r) return err('Перевести можно только картой того же достоинства, пока ничего не отбито.');
+    const nd=nextActive(P,i);
+    if(T.length+1>6||T.length+1>P[nd].hand.length) return err('Перевести нельзя: у следующего игрока не хватит карт.');
+    take(c); T.push({a:c,d:null});
+    G.att=i; G.def=nd; G.msg=me.name+' переводит на '+P[nd].name;
+    return broadcast();
+  }
+  if(m.a==='take'){
+    if(i!==G.def||G.taking||unbeatenN(T)===0) return;
+    G.taking=true; G.msg=me.name+' берёт — можно подкинуть';
+    return broadcast();
+  }
+  if(m.a==='pass'){
+    if(i!==G.att||!T.length) return;
+    if(G.taking) return endRound(false);
+    if(unbeatenN(T)>0) return err('Не всё отбито.');
+    return endRound(true);
+  }
+}
+function endRound(defended){
+  clearTimeout(timer);
+  const P=G.players,att=G.att,def=G.def,n=P.length;
+  const cards=G.table.flatMap(t=>t.d?[t.a,t.d]:[t.a]);
+  if(defended) G.discardN+=cards.length; else P[def].hand.push(...cards);
+  G.table=[]; G.taking=false;
+  const order=[];let k=att;do{ if(!P[k].out&&k!==def) order.push(k); k=(k+1)%n; }while(k!==att);
+  if(!P[def].out) order.push(def);
+  order.forEach(j=>{ while(P[j].hand.length<6&&G.deck.length) P[j].hand.push(G.deck.pop()); });
+  P.forEach(p=>{ if(!p.out&&p.hand.length===0&&G.deck.length===0){ p.out=true; p.place=++G.placeN; } });
+  const act=P.filter(p=>!p.out);
+  if(act.length<=1){
+    G.phase='over'; G.durak=act.length?act[0].id:null;
+    if(act.length) act[0].place=++G.placeN;
+    G.msg=act.length?'Дурак — '+act[0].name:'Ничья!';
+    return broadcast();
+  }
+  let na=defended?def:nextActive(P,def);
+  if(P[na].out) na=nextActive(P,na);
+  G.att=na; G.def=nextActive(P,na);
+  G.msg=defended?P[def].name+' отбился — бито':P[def].name+' забрал карты';
+  broadcast();
+}
+
+/* ================= ИНТЕРФЕЙС ================= */
+function myIdx(){return V?V.players.findIndex(p=>p.id===V.me):-1}
+function render(){
+  const inLobby=!V||V.phase==='lobby';
+  $('lobby').style.display=(V&&V.phase!=='lobby')?'none':'flex';
+  $('game').style.display=(V&&V.phase!=='lobby')?'flex':'none';
+  if(!V){ $('lobbyHome').style.display='block'; $('lobbyRoom').style.display='none'; $('over').style.display='none'; return; }
+  if(V.phase==='lobby'){
+    $('over').style.display='none';
+    $('lobbyHome').style.display='none'; $('lobbyRoom').style.display='block';
+    $('lcode').textContent=V.code; $('pc').textContent=V.players.length;
+    $('plist').innerHTML=V.players.map(p=>`<div class="pl">${avatar(p.name)}${esc(p.name)}${p.id===V.hostId?' ★':''}</div>`).join('');
+    document.querySelectorAll('.mode').forEach(e=>e.classList.toggle('on',e.dataset.m===V.mode));
+    const host=V.me===V.hostId;
+    $('bStart').style.display=host?'':'none'; $('lwait').textContent=host?(V.players.length<2?'Ждём ещё хотя бы одного игрока — пусть введёт код стола.':''):'Ждём, пока хозяин стола начнёт игру…';
+    $('modes').style.pointerEvents=host?'':'none'; $('modes').style.opacity=host?1:.75;
+    return;
+  }
+  const meI=myIdx(), P=V.players, me=P[meI];
+  $('gmode').textContent=V.mode==='transfer'?'Переводной':'Классический';
+  $('gcode').textContent='Стол '+V.code;
+  $('gdisc').textContent=V.discardN?'бито: '+V.discardN:'';
+  // оппоненты
+  $('opps').innerHTML=P.filter(p=>p.id!==V.me).map(p=>`<div class="opp ${p.id===V.att?'att':''} ${p.id===V.def?'def':''} ${p.out?'out':''}">${avatar(p.name,34)}<div><div class="nm">${esc(p.name)}</div><div class="ct"><span class="mini">${backSVG()}</span>${p.out?'вышел':p.n}${p.id===V.att?' · атака':''}${p.id===V.def?' · защита':''}</div></div></div>`).join('');
+  // колода
+  const tc=V.trumpCard;
+  $('deckbox').innerHTML=(V.deckN?`<div class="back">${backSVG()}</div>`:'')+(tc?`<div class="trump">${cardSVG(tc)}</div>`:'')+(V.deckN?`<div class="cnt" style="left:0;width:calc(var(--cw)*.62)">${V.deckN}</div>`:'')+`<svg class="tsuit" viewBox="0 0 32 32" style="position:absolute;left:calc(var(--cw)*.2);top:calc(var(--cw)*.95);width:28px;height:28px"><use href="#s${V.trump}"/></svg>`;
+  // стол
+  const imDef=V.me===V.def, imAtt=V.me===V.att;
+  const targets=sel&&imDef&&!V.taking?V.table.map((t,i)=>(!t.d&&canBeat(t.a,sel,V.trump))?i:-1).filter(x=>x>=0):[];
+  $('table').innerHTML=V.table.length?V.table.map((t,i)=>`<div class="pair ${targets.includes(i)?'target':''}" data-i="${i}"><div class="a">${cardSVG(t.a)}</div>${t.d?`<div class="d">${cardSVG(t.d)}</div>`:''}</div>`).join(''):`<div class="empty">${imAtt?'Твой ход — выбери карту и положи на стол':'Ждём первую карту…'}</div>`;
+  $('table').querySelectorAll('.pair.target').forEach(e=>e.onclick=()=>{ if(sel){ send({t:'act',a:'defend',card:sel,idx:+e.dataset.i}); sel=null; } });
+  // подсказка
+  const nm=id=>(P.find(p=>p.id===id)||{}).name;
+  let hint=V.msg||'';
+  if(V.taking) hint=imDef?'Ты берёшь карты…':nm(V.def)+' берёт — подкидывайте';
+  else if(imDef&&V.table.some(t=>!t.d)) hint='Отбивайся'+(V.mode==='transfer'&&!V.table.some(t=>t.d)?' или переведи':'');
+  else if(imAtt&&!V.table.length) hint='Твой ход';
+  else if(!V.table.length&&!hint) hint='Ходит '+nm(V.att);
+  else if(V.table.length&&!V.taking&&!V.table.some(t=>!t.d)) hint=imAtt?'Подкинь ещё или нажми «Бито»':'Всё отбито';
+  if(me.out) hint='Ты вышел из игры — молодец!';
+  $('msg').textContent=hint;
+  // кнопки
+  const acts=[];
+  const unb=V.table.some(t=>!t.d);
+  if(!me.out){
+    if(imDef&&!V.taking&&unb) acts.push(`<button class="warn" id="aTake">Беру</button>`);
+    if(sel&&imDef&&!V.taking&&V.mode==='transfer'&&canTransferC(sel)) acts.push(`<button class="pri" id="aTrans">Перевести</button>`);
+    if(imAtt&&V.table.length&&!V.taking&&!unb) acts.push(`<button class="ok" id="aPass">Бито</button>`);
+    if(imAtt&&V.taking) acts.push(`<button class="ok" id="aPass">Готово</button>`);
+  }
+  $('acts').innerHTML=acts.join('');
+  if($('aTake')) $('aTake').onclick=()=>{sel=null;send({t:'act',a:'take'})};
+  if($('aPass')) $('aPass').onclick=()=>send({t:'act',a:'pass'});
+  if($('aTrans')) $('aTrans').onclick=()=>{send({t:'act',a:'transfer',card:sel});sel=null};
+  // рука
+  const hand=[...V.hand].sort((a,b)=>((a.s===V.trump)-(b.s===V.trump))||a.s-b.s||a.r-b.r);
+  if(sel&&!hand.some(h=>same(h,sel))) sel=null;
+  const prev=new Set(lastHandIds.split(','));
+  $('hand').innerHTML=hand.map(c=>{
+    const st=sel&&same(sel,c)?'sel':(playable(c)?'ok':'no');
+    return `<div class="c ${st} ${prev.has(cid(c))?'':'new'}" data-id="${cid(c)}">${cardSVG(c)}</div>`;
+  }).join('');
+  lastHandIds=hand.map(cid).join(',');
+  $('hand').querySelectorAll('.c').forEach((e,i)=>e.onclick=()=>clickCard(hand[i]));
+  // конец
+  if(V.phase==='over'){
+    const rank=[...P].sort((a,b)=>(a.place||99)-(b.place||99));
+    const host=V.me===V.hostId;
+    $('overBox').innerHTML=`<div style="font-size:13px;color:var(--mut);font-weight:700;letter-spacing:.06em">ИГРА ОКОНЧЕНА</div><h2>${V.durak?(V.durak===V.me?'Ты — дурак!':esc(nm(V.durak))+' — дурак!'):'Ничья'}</h2>`+rank.map((p,i)=>`<div class="place">${avatar(p.name)}<span>${i+1}. ${esc(p.name)}${p.id===V.durak?' — дурак':''}</span></div>`).join('')+`<div class="row" style="margin-top:14px">${host?'<button class="ok" id="oAgain">Ещё раз</button><button id="oLobby">В лобби</button>':'<div class="sub">Ждём, что решит хозяин стола…</div>'}</div>`;
+    $('over').style.display='grid';
+    if($('oAgain')) $('oAgain').onclick=()=>send({t:'start'});
+    if($('oLobby')) $('oLobby').onclick=()=>send({t:'lobby'});
+  } else $('over').style.display='none';
+}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function limitOK(){ const d=V.players.find(p=>p.id===V.def); return V.table.length<6&&V.table.filter(t=>!t.d).length+1<=d.n; }
+function canTransferC(c){
+  if(V.mode!=='transfer'||V.me!==V.def||V.taking||!V.table.length||V.table.some(t=>t.d)||c.r!==V.table[0].a.r) return false;
+  const P=V.players,i=P.findIndex(p=>p.id===V.def);const j=nextActive(P,i);
+  return V.table.length+1<=6&&V.table.length+1<=P[j].n;
+}
+function playable(c){
+  if(V.phase!=='play'&&V.phase!=='over') return false;
+  const me=V.players.find(p=>p.id===V.me); if(me.out) return false;
+  if(V.me===V.def){
+    if(V.taking) return false;
+    return V.table.some(t=>!t.d&&canBeat(t.a,c,V.trump))||canTransferC(c);
+  }
+  if(!V.table.length) return V.me===V.att;
+  return ranksOn(V.table).has(c.r)&&limitOK();
+}
+function clickCard(c){
+  if(V.phase!=='play') return;
+  if(!playable(c)){ sel=null; render(); return; }
+  if(V.me===V.def){
+    const tg=V.table.map((t,i)=>(!t.d&&canBeat(t.a,c,V.trump))?i:-1).filter(x=>x>=0);
+    const tr=canTransferC(c);
+    if(tg.length===1&&!tr){ send({t:'act',a:'defend',card:c,idx:tg[0]}); sel=null; return; }
+    if(tr&&!tg.length){ send({t:'act',a:'transfer',card:c}); sel=null; return; }
+    sel=(sel&&same(sel,c))?null:c; render(); return;
+  }
+  send({t:'act',a:'attack',card:c}); sel=null;
+}
+
+/* ================= лобби: кнопки ================= */
+$('bCreate').onclick=createRoom;
+$('bJoin').onclick=()=>joinRoom($('cin').value);
+$('cin').oninput=e=>e.target.value=e.target.value.toUpperCase().replace(/[^A-ZА-Я]/g,'').slice(0,4);
+$('cin').onkeydown=e=>{if(e.key==='Enter')joinRoom($('cin').value)};
+document.querySelectorAll('.mode').forEach(e=>e.onclick=()=>send({t:'mode',mode:e.dataset.m}));
+$('bStart').onclick=()=>send({t:'start'});
+$('bLeave').onclick=()=>{ try{peer&&peer.destroy()}catch(e){} peer=null; V=null; G=null; isHost=false; hostConn=null; render(); };
+$('bShare').onclick=()=>{
+  const u=location.origin+location.pathname+'?room='+code;
+  (navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>toast('Ссылка скопирована'),()=>{prompt('Скопируй ссылку',u)});
+};
+window.addEventListener('beforeunload',()=>{try{peer&&peer.destroy()}catch(e){}});
+$('nm').oninput=()=>LS.set('hub_name',$('nm').value.trim());
+const urlRoom=(qp.get('room')||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,4);
+if(urlRoom){ $('cin').value=urlRoom; }
+render();
+</script>
+<script src="../voice.js"></script>
+<script>YMVoice.init({prefix:'durak',getRoom:function(){return (typeof V!=='undefined'&&V&&V.code)||''}});</script>
+</body>
+</html>
