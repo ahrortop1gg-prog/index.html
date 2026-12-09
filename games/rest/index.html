@@ -1,0 +1,1101 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Конкуренция ресторанов</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Golos+Text:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Идея макета: ночная улица ресторанов — каждый ресторан как трёхэтажная пагода на тёмном лаке;
+     решение команды оформлено как бумажный бланк заказа, принятый бланк получает красную печать. */
+  --ink: #121016;
+  --lac: #1c1921;
+  --lac-2: #26222d;
+  --line: #3a3443;
+  --paper: #f1e8d8;
+  --paper-ink: #1f1b22;
+  --paper-line: #d9cdb8;
+  --muted: #a89f93;
+  --seal: #d8432b;
+  --gold: #e6b24c;
+  --shield: #5ec6e0;
+  --bad: #e0614f;
+  --good: #64c27d;
+  --r-botkina: #3987e5;
+  --r-taras: #d95926;
+  --r-seoul: #199e70;
+  --r-mega: #c98500;
+  --r-novza: #d55181;
+  --r-sayram: #008300;
+  --r-sagban: #9085e9;
+  --r-badamzar: #e66767;
+  --display: 'Dela Gothic One', 'Arial Black', 'Helvetica Neue', sans-serif;
+  --body: 'Golos Text', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  background: var(--ink);
+  background-image: radial-gradient(1200px 500px at 50% -200px, #2a2131 0%, transparent 70%);
+  color: var(--paper);
+  font: 15px/1.5 var(--body);
+  -webkit-font-smoothing: antialiased;
+}
+button, input { font: inherit; color: inherit; }
+h1, h2, h3 { margin: 0; text-wrap: balance; font-weight: 400; }
+h1, h2 { font-family: var(--display); letter-spacing: .01em; }
+h2 { font-size: 22px; line-height: 1.2; }
+h3 { font-size: 15px; font-weight: 700; letter-spacing: .02em; }
+small, .muted { color: var(--muted); }
+.num, .score b, table { font-variant-numeric: tabular-nums; }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+.wrap { max-width: 1180px; margin: 0 auto; padding: 0 16px 56px; display: grid; gap: 20px; }
+.wrap > *, .grid2 > *, .stack > * { min-width: 0; }
+
+/* ---------- Верхняя панель ---------- */
+.top {
+  position: sticky; top: 0; z-index: 20;
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 10px 16px; background: rgba(18, 16, 22, .92); backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line);
+}
+.brand { font-family: var(--display); font-size: 15px; letter-spacing: .02em; }
+.brand i { font-style: normal; color: var(--seal); }
+.top .who { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+.top .spacer { flex: 1; }
+.top .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.demo {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding: 8px 16px; background: #2b2412; color: #f3dfae; font-size: 13px; border-bottom: 1px solid #4b3d16;
+}
+.demo b { font-weight: 700; }
+.demo .btn { padding: 4px 10px; font-size: 12px; }
+
+/* ---------- Кнопки ---------- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 9px 16px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--lac-2); cursor: pointer; font-weight: 600; font-size: 14px; line-height: 1.2;
+  transition: background .15s, border-color .15s, transform .1s;
+}
+.btn:hover { border-color: #5a5163; }
+.btn:active { transform: translateY(1px); }
+.btn[disabled] { opacity: .45; cursor: not-allowed; transform: none; }
+.btn.primary { background: var(--paper); color: var(--paper-ink); border-color: var(--paper); }
+.btn.primary:hover { background: #fff7e8; }
+.btn.danger { border-color: #6b2c27; color: #ffb3a8; }
+.btn.ghost { background: transparent; }
+.btn.small { padding: 5px 10px; font-size: 13px; }
+.btn.big { padding: 13px 22px; font-size: 16px; }
+.ic { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- Карточки и подписи ---------- */
+.card { background: var(--lac); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+.card > h2, .card > h3 { margin-bottom: 12px; }
+.eyebrow { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.pill {
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px;
+  font-size: 12px; font-weight: 600; border: 1px solid var(--line); background: var(--lac-2); white-space: nowrap;
+}
+.pill.ok { color: var(--good); border-color: #2e5a3a; }
+.pill.wait { color: var(--muted); }
+.pill.bad { color: var(--bad); border-color: #6b2c27; }
+.pill.gold { color: var(--gold); border-color: #5e4a1c; }
+.pill.shield { color: var(--shield); border-color: #24566a; }
+.dot { width: 10px; height: 10px; border-radius: 3px; background: var(--c); display: inline-block; flex: none; }
+.grid2 { display: grid; gap: 20px; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); align-items: start; }
+.stack { display: grid; gap: 16px; }
+@media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
+
+/* ---------- Вход ---------- */
+.login { max-width: 1100px; margin: 0 auto; padding: 32px 16px 64px; display: grid; gap: 28px; }
+.hero { display: grid; gap: 14px; padding-top: 8px; }
+.hero h1 { font-size: clamp(28px, 8.2vw, 84px); line-height: .95; overflow-wrap: break-word; }
+.login > *, .hero > *, .doors > * { min-width: 0; }
+.hero h1 span { color: var(--seal); }
+.hero .lead { max-width: 60ch; color: var(--muted); font-size: 16px; margin: 0; }
+.street { display: flex; align-items: flex-end; gap: clamp(8px, 2vw, 22px); height: 150px; padding: 0 4px; border-bottom: 2px solid var(--line); }
+.street .bld { flex: 1 1 0; min-width: 0; max-width: 110px; }
+.doors { display: grid; gap: 16px; grid-template-columns: 1.4fr 1fr 1fr; }
+@media (max-width: 860px) { .doors { grid-template-columns: 1fr; } }
+.door { display: grid; gap: 12px; align-content: start; grid-template-columns: minmax(0, 1fr); }
+.door p { margin: 0; color: var(--muted); font-size: 14px; }
+.picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+.pick {
+  display: flex; align-items: center; gap: 8px; padding: 11px 12px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--lac-2); cursor: pointer; font-weight: 600; text-align: left;
+}
+.pick[aria-pressed="true"] { border-color: var(--c); box-shadow: inset 0 0 0 1px var(--c); }
+.pick[disabled] { opacity: .4; cursor: not-allowed; }
+.pinrow { display: flex; gap: 8px; }
+.pin {
+  flex: 1; min-width: 0; width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--ink); font-size: 20px; letter-spacing: .3em; font-variant-numeric: tabular-nums;
+}
+.err { color: var(--bad); font-size: 13px; margin: 0; }
+
+/* ---------- Здание ---------- */
+.bld { display: flex; flex-direction: column; gap: 3px; width: 100%; }
+.roof { height: 14px; position: relative; }
+.roof::before {
+  content: ""; position: absolute; inset: 0;
+  background: var(--c);
+  clip-path: polygon(0 100%, 9% 55%, 22% 38%, 78% 38%, 91% 55%, 100% 100%, 86% 82%, 14% 82%);
+}
+.roof::after { content: ""; position: absolute; left: 38%; right: 38%; top: 10%; height: 30%; background: var(--c); border-radius: 2px 2px 0 0; }
+.fl {
+  position: relative; height: 32px; border-radius: 4px; padding: 0 8px;
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  background: color-mix(in srgb, var(--c) 20%, var(--lac));
+  border: 1px solid color-mix(in srgb, var(--c) 55%, transparent);
+  font-size: 12px; font-weight: 600;
+}
+.fl .n { color: color-mix(in srgb, var(--paper) 70%, var(--c)); }
+.fl .tags { display: flex; gap: 4px; align-items: center; }
+.fl.dev { box-shadow: inset 0 0 0 1px var(--gold); }
+.fl .plus { color: var(--gold); font-weight: 700; }
+.fl.sh { outline: 2px solid var(--shield); outline-offset: 2px; }
+.fl.sh .shi { color: var(--shield); }
+.fl.dead {
+  background: repeating-linear-gradient(135deg, #2a2530 0 6px, #201c25 6px 12px);
+  border-color: var(--line); color: var(--muted);
+}
+.fl.dead .n { color: var(--muted); text-decoration: line-through; }
+.base { height: 4px; background: var(--line); border-radius: 2px; }
+.street .fl { height: 24px; font-size: 0; padding: 0; }
+.street .fl::after { content: ""; position: absolute; left: 18%; right: 18%; top: 30%; height: 40%; background: repeating-linear-gradient(90deg, rgba(241,232,216,.55) 0 18%, transparent 18% 27%); border-radius: 2px; }
+
+/* ---------- Табло ---------- */
+.board { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+.tcard {
+  background: var(--lac); border: 1px solid var(--line); border-top: 3px solid var(--c);
+  border-radius: 12px; padding: 14px; display: grid; gap: 10px; align-content: start;
+}
+.tcard .row1 { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.tcard .tn { font-family: var(--display); font-size: 18px; }
+.tcard .rank { color: var(--muted); font-size: 12px; font-weight: 600; }
+.tcard .pf { font-size: 30px; font-weight: 700; color: var(--gold); line-height: 1; }
+.tcard .pf small { font-size: 12px; font-weight: 500; color: var(--muted); margin-left: 4px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* ---------- Шапка ресторана ---------- */
+.thead {
+  display: grid; grid-template-columns: auto 1fr auto; gap: 16px; align-items: center;
+  padding: 18px; border-radius: 14px; background: linear-gradient(100deg, color-mix(in srgb, var(--c) 26%, var(--lac)), var(--lac) 70%);
+  border: 1px solid var(--line);
+}
+.thead h1 { font-size: clamp(28px, 6vw, 44px); line-height: 1; }
+.score { text-align: right; }
+.score span { display: block; font-size: 12px; color: var(--muted); letter-spacing: .1em; text-transform: uppercase; }
+.score b { font-size: 40px; line-height: 1; color: var(--gold); }
+.seal {
+  width: 62px; height: 62px; border-radius: 50%; border: 2.5px solid var(--seal); color: var(--seal);
+  display: grid; place-items: center; font-family: var(--display); font-size: 20px; transform: rotate(-8deg);
+  box-shadow: inset 0 0 0 3px var(--ink), inset 0 0 0 4.5px var(--seal);
+}
+.adminbar {
+  display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+  padding: 10px 14px; border-radius: 10px; background: #1d2a30; border: 1px solid #24566a; color: #bfe9f4; font-size: 14px;
+}
+
+/* ---------- Бланк решения ---------- */
+.ticket {
+  position: relative; background: var(--paper); color: var(--paper-ink);
+  border-radius: 6px 6px 0 0; padding: 22px 20px 0; box-shadow: 0 18px 40px rgba(0, 0, 0, .35);
+}
+.ticket::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -10px; height: 10px;
+  background: linear-gradient(-45deg, transparent 7px, var(--paper) 0) 0 0 / 14px 10px repeat-x,
+              linear-gradient(45deg, transparent 7px, var(--paper) 0) 0 0 / 14px 10px repeat-x;
+}
+.tk-head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; padding-bottom: 12px; border-bottom: 2px solid var(--paper-ink); }
+.tk-head h2 { font-size: 24px; }
+.tk-head .meta { font-size: 13px; color: #6a6058; text-align: right; }
+.tk-sec { padding: 14px 0; border-bottom: 1px dashed var(--paper-line); display: grid; gap: 12px; }
+.tk-sec > h3 { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: #6a6058; }
+.tk-row { display: grid; grid-template-columns: minmax(150px, 1fr) auto; gap: 8px 14px; align-items: center; }
+.tk-row .nm { font-weight: 700; display: flex; align-items: center; gap: 7px; }
+.tk-row .nm small { display: block; font-weight: 400; color: #6a6058; font-size: 12.5px; }
+.tk-row .nm > span { display: block; }
+.tk-opts { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; align-items: center; }
+@media (max-width: 560px) { .tk-row { grid-template-columns: 1fr; } .tk-opts { justify-content: flex-start; } }
+.opt {
+  min-width: 44px; padding: 7px 11px; border-radius: 7px; border: 1.5px solid #bcae96; background: #fbf5ea;
+  color: var(--paper-ink); font-weight: 600; font-size: 13.5px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+}
+.opt:hover { border-color: var(--paper-ink); }
+.opt[aria-pressed="true"] { background: var(--paper-ink); color: var(--paper); border-color: var(--paper-ink); }
+.opt[aria-pressed="true"].atk { background: #8f2418; border-color: #8f2418; }
+.opt[disabled] { opacity: .38; cursor: not-allowed; }
+.state { font-size: 13px; font-weight: 600; color: #4b6b52; display: inline-flex; align-items: center; gap: 5px; }
+.state.off { color: #8a7f74; font-weight: 500; }
+.state.shield { color: #1d6f86; }
+.rival { display: grid; gap: 8px; padding: 10px 12px; border-radius: 8px; background: #f8f0e2; border-left: 4px solid var(--c); }
+.rival .rv { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.rival .rv b { font-size: 15px; }
+.mini { display: inline-flex; gap: 3px; }
+.mini i { width: 14px; height: 10px; border-radius: 2px; background: color-mix(in srgb, var(--c) 70%, #fff); }
+.mini i.x { background: repeating-linear-gradient(135deg, #b8ab97 0 2px, transparent 2px 4px); outline: 1px solid #b8ab97; }
+.rv-acts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.rv-acts .lbl { font-size: 12px; color: #6a6058; margin-left: 6px; }
+.note { font-size: 13px; color: #6a6058; margin: 0; }
+.tk-total {
+  position: sticky; bottom: 0; z-index: 2; margin: 0 -20px; padding: 14px 20px;
+  background: var(--paper); border-top: 2px solid var(--paper-ink);
+  display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+}
+.ap { display: flex; gap: 5px; }
+.ap i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--paper-ink); }
+.ap i.on { background: var(--paper-ink); }
+.ap-txt { font-size: 13.5px; line-height: 1.3; }
+.ap-txt b { font-size: 16px; }
+.ticket .btn.primary { background: var(--paper-ink); color: var(--paper); border-color: var(--paper-ink); }
+.ticket .btn { background: transparent; border-color: #bcae96; color: var(--paper-ink); }
+.ticket .errs { margin: 0; padding: 10px 14px; background: #f6d9d2; color: #7d1d12; border-radius: 6px; font-size: 13.5px; list-style: none; display: grid; gap: 4px; }
+.stamp {
+  position: absolute; right: 16px; top: 12px; pointer-events: none;
+  border: 3px solid var(--seal); color: var(--seal); border-radius: 8px; padding: 6px 14px;
+  font-family: var(--display); font-size: 22px; letter-spacing: .08em; transform: rotate(-11deg);
+  opacity: .85; mix-blend-mode: multiply; animation: stampIn .35s cubic-bezier(.2, 1.6, .5, 1) both;
+}
+.stamp small { display: block; font-family: var(--body); font-size: 11px; letter-spacing: .04em; color: var(--seal); text-align: center; }
+@keyframes stampIn { from { transform: rotate(-11deg) scale(1.8); opacity: 0; } to { transform: rotate(-11deg) scale(1); opacity: .85; } }
+
+/* ---------- Списки, итоги ---------- */
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 14px; margin: 0; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; }
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.list li { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; }
+.list li .ic { margin-top: 3px; }
+.facts { display: grid; gap: 8px; margin-bottom: 14px; }
+.fact { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; }
+.fact .ic { margin-top: 3px; color: var(--gold); }
+.tbl-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; color: var(--muted); font-weight: 600; letter-spacing: .04em; }
+td.r, th.r { text-align: right; }
+.tname { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; white-space: nowrap; }
+.gain { color: var(--gold); font-weight: 700; }
+.report { border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: grid; gap: 6px; font-size: 14px; }
+.report .rh { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+
+/* ---------- Ведущий ---------- */
+.ctl { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.ctl .big { font-family: var(--display); font-size: clamp(24px, 4vw, 34px); line-height: 1.1; }
+.ctl .acts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+@media (max-width: 700px) { .ctl { grid-template-columns: 1fr; } .ctl .acts { justify-content: flex-start; } }
+.progress { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.acards { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.acard { background: var(--lac); border: 1px solid var(--line); border-left: 4px solid var(--c); border-radius: 12px; padding: 14px; display: grid; gap: 12px; align-content: start; }
+.acard .hd { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.acard .hd b { font-family: var(--display); font-weight: 400; font-size: 18px; }
+.acard .split { display: grid; grid-template-columns: 110px 1fr; gap: 14px; align-items: start; }
+.acard .acts { display: flex; gap: 6px; flex-wrap: wrap; }
+.pins { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+.pinc { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--lac-2); border: 1px solid var(--line); }
+.pinc code { font-size: 22px; letter-spacing: .18em; font-weight: 700; color: var(--paper); font-family: var(--body); font-variant-numeric: tabular-nums; }
+.setup { max-width: 760px; }
+.field { display: grid; gap: 10px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.seg { display: flex; gap: 8px; flex-wrap: wrap; }
+.seg .btn[aria-pressed="true"], .chipbtn[aria-pressed="true"] { background: var(--paper); color: var(--paper-ink); border-color: var(--paper); }
+.chipbtn { display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--lac-2); cursor: pointer; font-weight: 600; }
+.stepper { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: 8px; padding: 3px; }
+.stepper b { min-width: 34px; text-align: center; font-size: 18px; }
+.steps { display: flex; gap: 24px; flex-wrap: wrap; }
+.steps label { display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
+.check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; font-size: 14px; padding: 4px 0; background: transparent; border: 0; text-align: left; width: 100%; }
+.check .box { width: 20px; height: 20px; border-radius: 5px; border: 1.5px solid var(--muted); flex: none; display: grid; place-items: center; margin-top: 1px; }
+.check[aria-pressed="true"] .box { background: var(--paper); border-color: var(--paper); color: var(--paper-ink); }
+
+/* ---------- Общий экран, финал ---------- */
+.scrhead { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; justify-content: space-between; }
+.scrhead h1 { font-size: clamp(30px, 5vw, 56px); line-height: 1; }
+.podium { display: grid; gap: 10px; }
+.podium .pl { display: grid; grid-template-columns: 44px 1fr auto; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 10px; background: var(--lac-2); border-left: 4px solid var(--c); }
+.podium .pl .p { font-family: var(--display); font-size: 22px; color: var(--muted); }
+.podium .pl:first-child { background: color-mix(in srgb, var(--gold) 16%, var(--lac-2)); }
+.podium .pl:first-child .p { color: var(--gold); }
+.podium .pl .v { font-size: 24px; font-weight: 700; color: var(--gold); }
+.chart { position: relative; }
+.chart svg { width: 100%; height: auto; display: block; overflow: visible; }
+.chart .ax { fill: var(--muted); font-size: 12px; font-family: var(--body); }
+.chart .grid { stroke: var(--line); stroke-width: 1; }
+.chart .endlbl { fill: var(--paper); font-size: 13px; font-weight: 700; font-family: var(--body); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 8px; font-size: 13px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 14px; height: 3px; border-radius: 2px; background: var(--c); }
+.tip {
+  position: absolute; pointer-events: none; background: var(--ink); border: 1px solid var(--line); border-radius: 8px;
+  padding: 8px 10px; font-size: 12.5px; display: none; min-width: 140px; box-shadow: 0 8px 20px rgba(0, 0, 0, .4); z-index: 3;
+}
+.tip .tr { display: flex; justify-content: space-between; gap: 14px; align-items: center; }
+.tip .tr span { display: inline-flex; align-items: center; gap: 6px; }
+.tl td { min-width: 190px; }
+.tl td:first-child, .tl th:first-child { min-width: 64px; }
+.tl .it { display: flex; gap: 6px; align-items: flex-start; font-size: 13px; margin-bottom: 4px; }
+.tl .it .ic { width: 14px; height: 14px; margin-top: 2px; color: var(--muted); }
+.tl .it.atk .ic { color: var(--bad); }
+.tl .it.gst .ic { color: var(--seal); }
+.tl .sum { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line); font-size: 13px; }
+.empty { color: var(--muted); font-size: 14px; padding: 6px 0; }
+
+/* ---------- Окна и уведомления ---------- */
+.modal-back { position: fixed; inset: 0; background: rgba(8, 7, 10, .7); z-index: 50; display: grid; place-items: center; padding: 16px; }
+.modal { width: min(560px, 100%); max-height: 86vh; overflow: auto; background: var(--lac); border: 1px solid var(--line); border-radius: 14px; padding: 20px; display: grid; gap: 14px; }
+.modal .body { font-size: 14.5px; }
+.modal .acts { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.rules { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: 14px; }
+.rules b { color: var(--paper); }
+.toast {
+  position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 60;
+  background: var(--paper); color: var(--paper-ink); padding: 10px 16px; border-radius: 10px; font-weight: 600; font-size: 14px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .4); max-width: calc(100% - 32px);
+}
+.toast.bad { background: #f6d9d2; color: #7d1d12; }
+.loading { padding: 60px 16px; text-align: center; color: var(--muted); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+</style>
+</head>
+<body>
+<div id="app"><div class="loading">Загрузка…</div></div>
+<script>
+/* Связь с сервером Google Apps Script */
+window.RG_BACKEND = {
+  mode: 'gas', pollMs: 3000,
+  call: function (req) {
+    return new Promise(function (resolve, reject) {
+      fetch('https://script.google.com/macros/s/AKfycbwmcmc9ZRevswsb8E5EfufSmvPcXC2EO-gd53Vn1iiBLc4-lET0N-WoX3Pf4RVT8o7FcA/exec',{method:'POST',body:JSON.stringify(req)}).then(function(r){return r.text();}).then(function(t){resolve(JSON.parse(t));}).catch(reject);
+    });
+  }
+};
+
+</script>
+<script>
+/* ===== Конкуренция ресторанов: интерфейс ===== */
+(function () {
+  'use strict';
+  const B = window.RG_BACKEND;
+  const ALL = [
+    { id: 'botkina', name: 'Боткина' }, { id: 'taras', name: 'Тарас' }, { id: 'seoul', name: 'Сеул' },
+    { id: 'mega', name: 'Мега' }, { id: 'novza', name: 'Новза' }, { id: 'sayram', name: 'Сайрам' },
+    { id: 'sagban', name: 'Сагбан' }, { id: 'badamzar', name: 'Бадамзар' }
+  ];
+  const MODES = [3, 4, 5, 6, 7, 8];
+  function teamsTxt(n) { return n + ' ' + plural(n, 'команда', 'команды', 'команд'); }
+  function roundsTxt(n) { return n + ' ' + plural(n, 'раунд', 'раунда', 'раундов'); }
+  const NAMES = {};
+  ALL.forEach(function (r) { NAMES[r.id] = r.name; });
+  const LS = 'rg_session_v1';
+  const STATUS = { none: 'Игра не создана', planning: 'Приём решений', review: 'Раунд рассчитан', finished: 'Игра завершена' };
+
+  const App = {
+    session: loadSession(), view: null, version: 0, peek: null, peekTried: false,
+    draft: null, draftKey: '', dirty: false, planErrors: [],
+    setup: { n: 8, sel: ALL.map(function (r) { return r.id; }), rounds: 4, ap: 5, guestNeedsTech: false, ovnNeedsTech: false },
+    setupOpen: false, asTeam: null, adminScreen: false, showPins: false,
+    pick: null, loginErr: '', modal: null, toast: null, busy: false, inflight: false, offline: false
+  };
+
+  /* ---------- утилиты ---------- */
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function cvar(id) { return 'style="--c:var(--r-' + id + ')"'; }
+  function emptyPlan() { return { develop: [], help: false, spy: false, survey: false, shield: [], ovn: [], guest: [], attacks: [] }; }
+  function planCost(p) { return p.develop.length + (p.help ? 1 : 0) + (p.spy ? 1 : 0) + (p.survey ? 1 : 0) + p.shield.length + p.ovn.length + p.guest.length + p.attacks.length; }
+  function plural(n, a, b, c) { const m10 = n % 10, m100 = n % 100; if (m10 === 1 && m100 !== 11) return a; if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return b; return c; }
+  function pts(n) { return n + ' ' + plural(n, 'очко', 'очка', 'очков'); }
+  function balls(n) { return n + ' ' + plural(n, 'балл', 'балла', 'баллов'); }
+  function floorsTxt(arr) { return arr.length ? arr.map(function (f) { return f + 1; }).join(', ') : '—'; }
+  function hhmm(ts) { if (!ts) return ''; const d = new Date(ts); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+  function loadSession() { try { const s = localStorage.getItem(LS); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
+  function saveSession(s) { try { if (s) localStorage.setItem(LS, JSON.stringify(s)); else localStorage.removeItem(LS); } catch (e) { /* нет хранилища */ } }
+  function toggleIn(arr, v) { const i = arr.indexOf(v); if (i >= 0) arr.splice(i, 1); else arr.push(v); }
+
+  const ICONS = {
+    up: '<path d="M8 13V3M3.5 7.5 8 3l4.5 4.5"/>',
+    help: '<circle cx="8" cy="8" r="6"/><path d="M8 5v6M5 8h6"/>',
+    flask: '<path d="M6 1.8h4M6.6 1.8v4L2.9 12.2a1.2 1.2 0 0 0 1 1.8h8.2a1.2 1.2 0 0 0 1-1.8L9.4 5.8v-4M4.6 9.5h6.8"/>',
+    shield: '<path d="M8 1.6 2.8 3.6v4c0 3.1 2.2 5.4 5.2 6.8 3-1.4 5.2-3.7 5.2-6.8v-4z"/>',
+    eye: '<path d="M1.5 8S4 3.6 8 3.6 14.5 8 14.5 8 12 12.4 8 12.4 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>',
+    guest: '<path d="M4 6.2h8M5.2 6.2 6 2.8h4l.8 3.4"/><circle cx="8" cy="9" r="2"/><path d="M3.5 14.5c.6-2 2.4-3.2 4.5-3.2s3.9 1.2 4.5 3.2"/>',
+    bolt: '<path d="M9.2 1.5 3.6 9h4.2l-1 5.5L12.4 7H8.2z"/>',
+    check: '<path d="M3 8.5 6.5 12 13 4.5"/>',
+    x: '<path d="M4 4l8 8M12 4l-8 8"/>',
+    info: '<circle cx="8" cy="8" r="6"/><path d="M8 7.2v4M8 4.8v.2"/>',
+    crack: '<path d="M2 3h12v10H2zM7 3l1.5 3-2 2.5 2 4.5"/>'
+  };
+  function ic(n) { return '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true">' + ICONS[n] + '</svg>'; }
+
+  /* ---------- связь с сервером ---------- */
+  function who() {
+    const s = App.session;
+    if (!s) return { role: 'screen' };
+    if (s.role === 'admin' && App.asTeam) return { role: 'team', rid: App.asTeam, pin: s.pin };
+    return { role: s.role, rid: s.rid, pin: s.pin };
+  }
+  function call(action, payload) {
+    const req = Object.assign({ action: action, payload: payload || {} }, who());
+    App.busy = true; render();
+    return B.call(req).then(function (res) {
+      App.busy = false;
+      if (res && res.ok && res.view) setView(res.view);
+      if (res && !res.ok && !res.errors) showToast(res.error || 'Не получилось.', 'bad');
+      render();
+      return res || { ok: false };
+    }, function () {
+      App.busy = false;
+      showToast('Нет связи с сервером. Попробуйте ещё раз.', 'bad');
+      render();
+      return { ok: false };
+    });
+  }
+  function poll(force) {
+    if (App.inflight || !App.session) return;
+    const w = who(), key = JSON.stringify(w);
+    App.inflight = true;
+    B.call(Object.assign({ action: 'view', since: force ? 0 : App.version }, w)).then(function (res) {
+      App.inflight = false;
+      if (JSON.stringify(who()) !== key) return;
+      if (App.offline) { App.offline = false; render(); }
+      if (res.unchanged) return;
+      if (!res.ok) {
+        if (App.session && App.session.role === 'admin' && App.asTeam) { App.asTeam = null; App.view = null; App.version = 0; poll(true); return; }
+        logout(res.error);
+        return;
+      }
+      setView(res.view);
+      render();
+    }, function () { App.inflight = false; if (!App.offline) { App.offline = true; render(); } });
+  }
+  function peekGame() {
+    App.peekTried = true;
+    B.call({ action: 'view', role: 'screen' }).then(function (res) { if (res && res.ok) { App.peek = res.view; if (!App.session) render(); } }, function () {});
+  }
+  function setView(v) { App.view = v; App.version = v.version || 0; syncDraft(); }
+  function syncDraft() {
+    const v = App.view;
+    if (!v || !v.me || v.status !== 'planning') { App.draft = null; App.draftKey = ''; App.dirty = false; return; }
+    const key = v.gameId + '/' + v.round + '/' + v.me.rid;
+    if (App.draftKey !== key) {
+      App.draftKey = key; App.draft = v.me.plan ? clone(v.me.plan) : emptyPlan(); App.dirty = false; App.planErrors = [];
+      return;
+    }
+    if (!App.dirty && v.me.plan) App.draft = clone(v.me.plan);
+  }
+  function login(req) {
+    App.busy = true; App.loginErr = ''; render();
+    B.call(Object.assign({ action: 'login' }, req)).then(function (res) {
+      App.busy = false;
+      if (!res.ok) { App.loginErr = res.error; render(); return; }
+      App.session = { role: req.role, rid: req.rid || null, pin: req.pin || '' };
+      saveSession(App.session);
+      App.asTeam = null; App.adminScreen = false; App.setupOpen = false;
+      setView(res.view); render(); window.scrollTo(0, 0);
+    }, function () { App.busy = false; App.loginErr = 'Нет связи с сервером.'; render(); });
+  }
+  function logout(msg) {
+    App.session = null; saveSession(null); App.view = null; App.version = 0; App.asTeam = null; App.adminScreen = false;
+    App.draft = null; App.draftKey = ''; App.pick = null; App.loginErr = msg || ''; App.peek = null; peekGame(); render();
+  }
+  function showToast(text, kind) {
+    App.toast = { text: text, kind: kind || '' };
+    clearTimeout(showToast.t);
+    showToast.t = setTimeout(function () { App.toast = null; render(); }, 3200);
+  }
+  function confirmBox(title, body, okText, onOk, danger) { App.modal = { title: title, body: body, okText: okText, onOk: onOk, danger: danger }; render(); }
+
+  /* ---------- общие блоки ---------- */
+  function building(id, floors, o) {
+    o = o || {};
+    let h = '<div class="bld" ' + cvar(id) + '><div class="roof"></div>';
+    for (let f = floors.length - 1; f >= 0; f--) {
+      const fl = floors[f];
+      const dev = o.dev && o.dev.indexOf(f) >= 0;
+      const sh = o.shields && fl.shield && !fl.destroyed;
+      let cls = 'fl' + (fl.destroyed ? ' dead' : '') + (dev && !fl.destroyed ? ' dev' : '') + (sh ? ' sh' : '');
+      let tags = '';
+      if (fl.destroyed) tags += '<span>разрушен' + (fl.destroyedRound ? ' · Р' + fl.destroyedRound : '') + '</span>';
+      if (dev && !fl.destroyed) tags += '<span class="plus">+' + (o.devBonus || 4) + '</span>';
+      if (sh) tags += '<span class="shi" title="Щит">' + ic('shield') + '</span>';
+      h += '<div class="' + cls + '"><span class="n">' + (f + 1) + ' эт.</span><span class="tags">' + tags + '</span></div>';
+    }
+    return h + '<div class="base"></div></div>';
+  }
+  function ranks(v) {
+    const sorted = v.order.slice().sort(function (a, b) { return v.teams[b].portfolio - v.teams[a].portfolio; });
+    const r = {};
+    sorted.forEach(function (id, i) { r[id] = (i > 0 && v.teams[sorted[i - 1]].portfolio === v.teams[id].portfolio) ? r[sorted[i - 1]] : i + 1; });
+    return { order: sorted, rank: r };
+  }
+  function board(v, o) {
+    o = o || {};
+    const last = v.rounds[v.rounds.length - 1];
+    const rk = ranks(v);
+    const showDev = v.status !== 'planning' && last;
+    return '<div class="board">' + v.order.map(function (id) {
+      const t = v.teams[id], lr = last ? last.teams[id] : null;
+      const floors = o.fullTeams ? o.fullTeams[id].floors : t.floors;
+      let chips = '';
+      if (v.status === 'planning') chips += t.submitted ? '<span class="pill ok">' + ic('check') + 'Решение принято</span>' : '<span class="pill wait">Ждём решение</span>';
+      if (lr) {
+        chips += '<span class="pill gold">Р' + last.round + ': +' + lr.gain + '</span>';
+        if (lr.guestCount) chips += '<span class="pill bad">' + ic('guest') + 'Тайный гость ×' + lr.guestCount + (lr.guestCount >= 2 ? ' · 0%' : ' · −50%') + '</span>';
+      }
+      return '<div class="tcard" ' + cvar(id) + '><div class="row1"><span class="tn">' + NAMES[id] + '</span><span class="rank">' + rk.rank[id] + ' место</span></div>' +
+        '<div class="pf num">' + t.portfolio + '<small>портфель</small></div>' +
+        building(id, floors, { dev: showDev && lr ? lr.developed : null, shields: !!o.fullTeams, devBonus: v.config.devBonus }) +
+        '<div class="chips">' + chips + '</div></div>';
+    }).join('') + '</div>';
+  }
+  function roundSummary(rec, v, title) {
+    if (!rec) return '';
+    const helpers = rec.helpers.length ? rec.helpers.map(function (id) { return NAMES[id]; }).join(', ') : 'никто';
+    const guests = rec.guests.length ? rec.guests.map(function (g) { return NAMES[g.from] + ' → ' + NAMES[g.to]; }).join(', ') : 'не было';
+    const destroyed = [];
+    v.order.forEach(function (id) { (rec.teams[id].destroyedNow || []).forEach(function (f) { destroyed.push(NAMES[id] + ' — этаж ' + (f + 1)); }); });
+    let h = '<div class="card"><h2>' + (title || 'Итоги раунда ' + rec.round) + '</h2><div class="facts">' +
+      '<div class="fact">' + ic('help') + '<div><b>Помощь от компании: +' + rec.helpPerFloor + '</b> каждому действующему этажу всех ресторанов' + (rec.helpers.length ? ', минимум ' + balls(v.config.helpMin) + ' каждому ресторану' : '') + '. Вложились: ' + esc(helpers) + '.</div></div>' +
+      '<div class="fact">' + ic('guest') + '<div><b>Тайные гости:</b> ' + esc(guests) + '.</div></div>' +
+      '<div class="fact">' + ic('crack') + '<div><b>Разрушены этажи:</b> ' + (destroyed.length ? esc(destroyed.join('; ')) : 'нет') + '.</div></div></div>';
+    h += '<div class="tbl-wrap"><table><thead><tr><th>Ресторан</th><th>Развитие</th><th class="r">Прирост до ТГ</th><th>Тайные гости</th><th class="r">Получено</th><th class="r">Портфель</th></tr></thead><tbody>';
+    v.order.forEach(function (id) {
+      const t = rec.teams[id];
+      const g = t.guestCount ? t.guestCount + ' (' + t.guestsFrom.map(function (x) { return NAMES[x]; }).join(', ') + ') · ' + (t.guestCount >= 2 ? '0%' : '50%') : '—';
+      h += '<tr><td><span class="tname" ' + cvar(id) + '><i class="dot"></i>' + NAMES[id] + '</span></td><td>' + (t.developed.length ? 'эт. ' + floorsTxt(t.developed) : '—') + '</td>' +
+        '<td class="r">' + t.base + '</td><td>' + esc(g) + '</td><td class="r gain">+' + t.gain + (t.minApplied ? ' <small title="Минимум от помощи компании">мин.</small>' : '') + '</td><td class="r">' + t.portfolio + '</td></tr>';
+    });
+    return h + '</tbody></table></div></div>';
+  }
+
+  function planItems(plan, rec, rid) {
+    if (!plan) return [{ i: 'x', t: 'Решение не прислано, очки сгорели', c: '' }];
+    const out = [];
+    if (plan.develop.length) out.push({ i: 'up', t: 'Развитие: эт. ' + floorsTxt(plan.develop) });
+    if (plan.help) out.push({ i: 'help', t: 'Помощь от компании' });
+    if (plan.spy) out.push({ i: 'flask', t: 'Исследование: шпионские технологии' });
+    if (plan.survey) out.push({ i: 'flask', t: 'Исследование: анкета тайного гостя' });
+    if (plan.shield.length) out.push({ i: 'shield', t: 'Щит: эт. ' + floorsTxt(plan.shield) });
+    plan.ovn.forEach(function (t) { out.push({ i: 'eye', t: 'Проверка ОВН: ' + NAMES[t] }); });
+    plan.guest.forEach(function (t) { out.push({ i: 'guest', t: 'Тайный гость → ' + NAMES[t], c: 'gst' }); });
+    plan.attacks.forEach(function (a) {
+      let res = '';
+      if (rec) {
+        const ev = rec.attacks ? rec.attacks.filter(function (x) { return x.from === rid && x.to === a.target && x.floor === a.floor; })[0] : null;
+        if (ev) res = ev.destroyed ? ' · разрушен' : ' · устоял';
+      }
+      out.push({ i: 'bolt', t: 'Атака → ' + NAMES[a.target] + ', ' + (a.floor + 1) + ' эт.' + res, c: 'atk' });
+    });
+    const used = planCost(plan);
+    if (!out.length) out.push({ i: 'x', t: 'Пустое решение' });
+    out.push({ i: 'info', t: 'Потрачено ' + pts(used), c: 'muted' });
+    return out;
+  }
+  function itemsHtml(items) { return items.map(function (x) { return '<div class="it ' + (x.c || '') + '">' + ic(x.i) + '<span>' + esc(x.t) + '</span></div>'; }).join(''); }
+
+  function timeline(history, order) {
+    if (!history.length) return '<p class="empty">Раундов ещё не было.</p>';
+    let h = '<div class="tbl-wrap"><table class="tl"><thead><tr><th>Раунд</th>' + order.map(function (id) { return '<th><span class="tname" ' + cvar(id) + '><i class="dot"></i>' + NAMES[id] + '</span></th>'; }).join('') + '</tr></thead><tbody>';
+    history.forEach(function (rec) {
+      h += '<tr><td><b>Р' + rec.round + '</b></td>';
+      order.forEach(function (id) {
+        const t = rec.teams[id];
+        const hit = (rec.floorEvents || []).filter(function (e) { return e.rid === id; }).map(function (e) {
+          return { i: 'crack', t: (e.floor + 1) + ' эт.: ' + (e.destroyed ? 'разрушен' : 'щит снят') + ' (удары: ' + e.attackers.map(function (a) { return NAMES[a]; }).join(', ') + ')', c: 'atk' };
+        });
+        h += '<td>' + itemsHtml(planItems(rec.plans[id], rec, id)) + itemsHtml(hit) +
+          '<div class="sum">Получено <b class="gain">+' + t.gain + '</b> → ' + t.portfolio + '</div></td>';
+      });
+      h += '</tr>';
+    });
+    return h + '</tbody></table></div>';
+  }
+
+  function chart(v) {
+    const R = v.config.rounds, order = v.order;
+    const series = order.map(function (id) { return { id: id, vals: [0].concat(v.rounds.map(function (r) { return r.teams[id].portfolio; })) }; });
+    let max = 0;
+    series.forEach(function (s) { s.vals.forEach(function (x) { if (x > max) max = x; }); });
+    const steps = [1, 2, 5, 10, 20, 25, 50, 100];
+    let step = 5;
+    for (let i = 0; i < steps.length; i++) { if (Math.max(max, 8) / steps[i] <= 5) { step = steps[i]; break; } }
+    const top = Math.max(step * Math.ceil(max / step), step * 2);
+    const W = 600, H = 300, L = 36, Rm = 50, T = 14, Bm = 30;
+    const x = function (i) { return L + i * (W - L - Rm) / R; };
+    const y = function (val) { return T + (H - T - Bm) * (1 - val / top); };
+    let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Клиентский портфель по раундам">';
+    for (let g = 0; g <= top; g += step) s += '<line class="grid" x1="' + L + '" x2="' + (W - Rm + 6) + '" y1="' + y(g) + '" y2="' + y(g) + '"/><text class="ax" x="' + (L - 8) + '" y="' + (y(g) + 4) + '" text-anchor="end">' + g + '</text>';
+    for (let i = 0; i <= R; i++) s += '<text class="ax" x="' + x(i) + '" y="' + (H - 8) + '" text-anchor="middle">' + (i === 0 ? 'старт' : 'Р' + i) + '</text>';
+    s += '<line class="guide" x1="0" x2="0" y1="' + T + '" y2="' + (H - Bm) + '" stroke="var(--muted)" stroke-dasharray="3 3" visibility="hidden"/>';
+    series.forEach(function (sr) {
+      const pts = sr.vals.map(function (val, i) { return x(i) + ',' + y(val); }).join(' ');
+      s += '<polyline points="' + pts + '" fill="none" stroke="var(--r-' + sr.id + ')" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
+    });
+    // маркеры и подписи значений на конце, без наложений
+    const n = v.rounds.length;
+    const ends = series.map(function (sr) { return { id: sr.id, val: sr.vals[n], y: y(sr.vals[n]) }; }).sort(function (a, b) { return a.y - b.y; });
+    for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 14) ends[i].ly = (ends[i - 1].ly || ends[i - 1].y) + 14;
+    ends.forEach(function (e) {
+      s += '<circle cx="' + x(n) + '" cy="' + e.y + '" r="4.5" fill="var(--r-' + e.id + ')" stroke="var(--lac)" stroke-width="2"/>';
+      s += '<text class="endlbl" x="' + (x(n) + 10) + '" y="' + ((e.ly || e.y) + 4) + '">' + e.val + '</text>';
+    });
+    for (let i = 0; i <= n; i++) {
+      const rows = series.slice().sort(function (a, b) { return b.vals[i] - a.vals[i]; }).map(function (sr) {
+        return '<div class="tr"><span><i class="dot" style="--c:var(--r-' + sr.id + ')"></i>' + NAMES[sr.id] + '</span><b>' + sr.vals[i] + '</b></div>';
+      }).join('');
+      const tip = '<div class="eyebrow" style="margin-bottom:4px">' + (i === 0 ? 'Старт' : 'После раунда ' + i) + '</div>' + rows;
+      const w = (W - L - Rm) / R;
+      s += '<rect data-tip="' + esc(tip) + '" data-x="' + x(i) + '" x="' + (x(i) - w / 2) + '" y="' + T + '" width="' + w + '" height="' + (H - T - Bm) + '" fill="transparent"/>';
+    }
+    s += '</svg>';
+    const legend = '<div class="legend">' + order.map(function (id) { return '<span ' + cvar(id) + '><i></i>' + NAMES[id] + '</span>'; }).join('') + '</div>';
+    return '<div class="card"><h2>Клиентский портфель по раундам</h2>' + legend + '<div class="chart">' + s + '<div class="tip"></div></div></div>';
+  }
+
+  function finalBlock(v) {
+    const rk = ranks(v);
+    const pod = '<div class="podium">' + rk.order.map(function (id) {
+      return '<div class="pl" ' + cvar(id) + '><span class="p">' + rk.rank[id] + '</span><span><b>' + NAMES[id] + '</b><br><small>' +
+        (rk.rank[id] === 1 ? 'Победитель' : 'Этажей сохранено: ' + v.teams[id].floors.filter(function (f) { return !f.destroyed; }).length) + '</small></span><span class="v num">' + v.teams[id].portfolio + '</span></div>';
+    }).join('') + '</div>';
+    return '<div class="grid2">' + chart(v) + '<div class="card"><h2>Итог игры</h2>' + pod + '</div></div>' +
+      '<div class="card"><h2>Все действия игры</h2><p class="muted" style="margin:0 0 12px">После завершения открыты все решения, исследования, щиты и авторы атак.</p>' + timeline(v.final.history, v.order) + '</div>';
+  }
+
+  /* ---------- экран входа ---------- */
+  function renderLogin() {
+    if (!App.peekTried) peekGame();
+    const pv = App.peek;
+    const active = pv && pv.status !== 'none' ? pv.order : null;
+    const street = '<div class="street" aria-hidden="true">' + ALL.map(function (r) {
+      return building(r.id, [{ destroyed: false }, { destroyed: false }, { destroyed: false }]);
+    }).join('') + '</div>';
+    let gameLine = 'Игра ещё не создана. Ведущий выбирает режим от 3 до 8 команд.';
+    if (pv && pv.status !== 'none') gameLine = 'Идёт игра: ' + teamsTxt(pv.order.length) + ', раунд ' + pv.round + ' из ' + pv.config.rounds + ' — ' + STATUS[pv.status].toLowerCase() + '.';
+    const picks = ALL.map(function (r) {
+      const off = active && active.indexOf(r.id) < 0;
+      return '<button type="button" class="pick" ' + cvar(r.id) + ' data-act="pick" data-rid="' + r.id + '" aria-pressed="' + (App.pick === r.id) + '"' + (off ? ' disabled title="Не участвует в этой игре"' : '') + '><i class="dot"></i>' + r.name + '</button>';
+    }).join('');
+    const err = App.loginErr ? '<p class="err" role="alert">' + esc(App.loginErr) + '</p>' : '';
+    const teamForm = App.pick ? '<form id="f-team" class="pinrow"><label class="sr" for="pin-team">Код ресторана</label><input class="pin" id="pin-team" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="Код" required><button class="btn primary" ' + (App.busy ? 'disabled' : '') + '>Войти</button></form>' : '<p>Выберите свой ресторан и введите код от ведущего.</p>';
+    return '<main class="login"><section class="hero">' + street +
+      '<h1>Конкуренция <span>ресторанов</span></h1>' +
+      '<p class="lead">Наберите самый большой клиентский портфель за раунды игры. У каждого ресторана 3 этажа и 5 очков действий на раунд. ' + esc(gameLine) + '</p></section>' +
+      '<section class="doors">' +
+      '<div class="card door"><h2>Ресторан</h2><div class="picks">' + picks + '</div>' + teamForm + (App.pick ? err : '') + '</div>' +
+      '<div class="card door"><h2>Ведущий</h2><p>Создаёт игру, выдаёт коды, рассчитывает раунды и видит всё.</p><form id="f-admin" class="pinrow"><label class="sr" for="pin-admin">Код ведущего</label><input class="pin" id="pin-admin" type="password" inputmode="numeric" autocomplete="off" placeholder="Код" required><button class="btn primary" ' + (App.busy ? 'disabled' : '') + '>Войти</button></form>' + (!App.pick ? err : '') + '</div>' +
+      '<div class="card door"><h2>Общий экран</h2><p>Для проектора: этажи, портфель, развитие, тайные гости и помощь компании. Без кода.</p><button class="btn" data-act="login-screen">Открыть общий экран</button></div>' +
+      '</section></main>';
+  }
+
+  function topbar(sub) {
+    return '<header class="top"><div class="brand">Конкуренция <i>ресторанов</i></div><div class="who">' + sub + '</div><div class="spacer"></div><div class="acts">' +
+      (App.offline ? '<span class="pill bad">Нет связи, повторяю…</span>' : '') +
+      '<button class="btn small ghost" data-act="rules">Правила</button><button class="btn small" data-act="logout">Выйти</button></div></header>';
+  }
+
+  /* ---------- ведущий ---------- */
+  function renderSetup(v) {
+    const S = App.setup, inGame = v && v.status !== 'none' && v.status !== 'finished';
+    const seg = MODES.map(function (n) { return '<button class="btn big" data-act="mode" data-n="' + n + '" aria-pressed="' + (S.n === n) + '">' + teamsTxt(n) + '</button>'; }).join('');
+    const chips = ALL.map(function (r) { return '<button class="chipbtn" ' + cvar(r.id) + ' data-act="chip" data-rid="' + r.id + '" aria-pressed="' + (S.sel.indexOf(r.id) >= 0) + '"><i class="dot"></i>' + r.name + '</button>'; }).join('');
+    const stepper = function (k, label, min, max) { return '<label>' + label + '<span class="stepper"><button class="btn small ghost" data-act="step" data-k="' + k + '" data-d="-1" ' + (S[k] <= min ? 'disabled' : '') + ' aria-label="Меньше">−</button><b class="num">' + S[k] + '</b><button class="btn small ghost" data-act="step" data-k="' + k + '" data-d="1" ' + (S[k] >= max ? 'disabled' : '') + ' aria-label="Больше">+</button></span></label>'; };
+    const flag = function (k, text) { return '<button class="check" data-act="flag" data-k="' + k + '" aria-pressed="' + S[k] + '" type="button"><span class="box">' + (S[k] ? ic('check') : '') + '</span><span>' + text + '</span></button>'; };
+    const okCount = S.sel.length === S.n;
+    return '<div class="card setup"><div class="eyebrow">Ведущий</div><h2 style="margin:4px 0 6px">Новая игра</h2><p class="muted" style="margin:0">Выберите режим и участников. Коды доступа для ресторанов появятся сразу после создания.</p>' +
+      '<div class="field"><h3>Режим</h3><div class="seg">' + seg + '</div></div>' +
+      '<div class="field"><h3>Участники · выбрано ' + S.sel.length + ' из ' + S.n + '</h3><div class="chips">' + chips + '</div>' + (okCount ? '' : '<p class="err">Отметьте ровно ' + S.n + ' ' + plural(S.n, 'ресторан', 'ресторана', 'ресторанов') + '.</p>') + '</div>' +
+      '<div class="field"><h3>Параметры</h3><div class="steps">' + stepper('rounds', 'Раундов', 1, 10) + stepper('ap', 'Очков действий на раунд', 1, 15) + '</div></div>' +
+      '<div class="field"><h3>Уточнения правил</h3>' + flag('guestNeedsTech', 'Тайного гостя можно отправлять только после разработки анкеты') + flag('ovnNeedsTech', 'Проверка ОВН доступна только после шпионских технологий') +
+      '<p class="muted" style="margin:0;font-size:13px">По правилам оба действия доступны с первого раунда; без отметок игра идёт по тексту правил.</p></div>' +
+      '<div style="display:flex;gap:10px;flex-wrap:wrap;padding-top:16px"><button class="btn primary big" data-act="create" ' + (okCount && !App.busy ? '' : 'disabled') + '>Создать игру и выдать коды</button>' +
+      (v && v.status !== 'none' ? '<button class="btn big ghost" data-act="close-setup">Назад к игре</button>' : '') + '</div>' +
+      (inGame ? '<p class="err" style="margin-top:10px">Текущая игра будет остановлена и удалена.</p>' : '') + '</div>';
+  }
+  function adminTeamCard(v, id) {
+    const t = v.admin.teams[id], last = v.rounds[v.rounds.length - 1];
+    const tech = 'Шпионские: ' + (t.tech.spy ? 'Р' + t.tech.spy : '—') + ' · Анкета: ' + (t.tech.survey ? 'Р' + t.tech.survey : '—') + ' · Атаки: ' + (t.attacksFrom ? 'с Р' + t.attacksFrom : 'закрыты');
+    let plan = '';
+    if (v.status === 'planning') {
+      plan = t.plan ? '<div><span class="pill ok">' + ic('check') + 'Принято ' + hhmm(t.submittedAt) + '</span></div><div class="tl">' + itemsHtml(planItems(t.plan)) + '</div>'
+        : '<div><span class="pill wait">Решение не прислано</span></div>';
+    }
+    const acts = v.status === 'planning' ? '<div class="acts"><button class="btn small" data-act="as-team" data-rid="' + id + '">' + (t.plan ? 'Изменить за ресторан' : 'Заполнить за ресторан') + '</button>' +
+      (t.plan ? '<button class="btn small danger" data-act="clear-plan" data-rid="' + id + '">Сбросить</button>' : '') + '</div>' : '';
+    const shields = t.floors.map(function (f, i) { return f.shield ? i + 1 : null; }).filter(function (x) { return x; });
+    return '<div class="acard" ' + cvar(id) + '><div class="hd"><b>' + NAMES[id] + '</b><span class="pf num gain" style="font-size:22px">' + t.portfolio + '</span></div>' +
+      '<div class="split">' + building(id, t.floors, { shields: true, dev: v.status !== 'planning' && last ? last.teams[id].developed : null, devBonus: v.config.devBonus }) +
+      '<div class="stack" style="gap:8px;font-size:13px"><div>' + esc(tech) + '</div><div>Щиты: ' + (shields.length ? 'эт. ' + shields.join(', ') : 'нет') + '</div><div>Отчётов ОВН: ' + t.reports.length + '</div></div></div>' + plan + acts + '</div>';
+  }
+  function renderAdmin(v) {
+    const head = topbar('<span class="pill gold">Ведущий</span>');
+    if (!v) return head + '<div class="loading">Загрузка…</div>';
+    if (v.status === 'none' || App.setupOpen) return head + '<div class="wrap" style="padding-top:20px">' + renderSetup(v) + '</div>';
+    const R = v.round, total = v.config.rounds;
+    const sent = v.order.filter(function (id) { return v.teams[id].submitted; });
+    let big = '', sub = '', acts = '';
+    if (v.status === 'planning') {
+      big = 'Раунд ' + R + ' из ' + total + ': приём решений';
+      sub = 'Решения прислали ' + sent.length + ' из ' + v.order.length + '.';
+      acts = '<button class="btn primary big" data-act="resolve" ' + (App.busy ? 'disabled' : '') + '>Рассчитать раунд ' + R + '</button>';
+    } else if (v.status === 'review') {
+      big = 'Раунд ' + R + ' рассчитан';
+      sub = 'Обсудите итоги и откройте следующий раунд.';
+      acts = '<button class="btn primary big" data-act="next" ' + (App.busy ? 'disabled' : '') + '>Открыть раунд ' + (R + 1) + '</button><button class="btn" data-act="undo">Отменить расчёт</button>';
+    } else {
+      big = 'Игра завершена';
+      sub = 'Итоги и все действия открыты для всех участников.';
+      acts = '<button class="btn" data-act="undo">Отменить расчёт последнего раунда</button>';
+    }
+    acts += '<button class="btn" data-act="admin-screen">Общий экран</button><button class="btn ghost" data-act="open-setup">Новая игра</button>';
+    const progress = v.status === 'planning' ? '<div class="progress">' + v.order.map(function (id) { return '<span class="pill ' + (v.teams[id].submitted ? 'ok' : 'wait') + '" ' + cvar(id) + '><i class="dot"></i>' + NAMES[id] + (v.teams[id].submitted ? ' ✓' : '') + '</span>'; }).join('') + '</div>' : '';
+    const pins = '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px"><h2>Коды доступа</h2><button class="btn small" data-act="pins-toggle">' + (App.showPins ? 'Скрыть коды' : 'Показать коды') + '</button></div>' +
+      (App.showPins ? '<div class="pins">' + v.order.map(function (id) { return '<div class="pinc" ' + cvar(id) + '><span class="tname"><i class="dot"></i>' + NAMES[id] + '</span><code>' + esc(v.admin.pins[id]) + '</code><button class="btn small ghost" data-act="repin" data-rid="' + id + '" title="Выдать новый код">Новый</button></div>'; }).join('') + '</div><p class="muted" style="margin:10px 0 0;font-size:13px">Каждый ресторан входит со своим кодом. Скрывайте коды, если экран ведущего виден залу.</p>'
+        : '<p class="muted" style="margin:0">Коды скрыты, чтобы их не увидели на проекторе.</p>') + '</div>';
+    const last = v.admin.history[v.admin.history.length - 1];
+    return head + '<div class="wrap" style="padding-top:20px">' +
+      '<div class="card ctl"><div><div class="eyebrow">' + teamsTxt(v.order.length) + ' · ' + roundsTxt(total) + ' · ' + pts(v.config.ap) + ' на раунд</div><div class="big">' + big + '</div><div class="muted">' + sub + '</div>' + progress + '</div><div class="acts">' + acts + '</div></div>' +
+      (v.status === 'finished' ? finalBlock(v) : '') +
+      '<div class="acards">' + v.order.map(function (id) { return adminTeamCard(v, id); }).join('') + '</div>' +
+      pins +
+      (last && v.status !== 'finished' ? roundSummary(v.rounds[v.rounds.length - 1], v, 'Итоги раунда ' + last.round + ' (как на общем экране)') : '') +
+      (v.status !== 'finished' ? '<div class="card"><h2>Журнал ведущего</h2><p class="muted" style="margin:0 0 12px">Все решения прошедших раундов, включая скрытые от игроков исследования, щиты и авторов атак.</p>' + timeline(v.admin.history, v.order) + '</div>' : '') +
+      '</div>';
+  }
+
+  /* ---------- ресторан ---------- */
+  function avail(v) {
+    const me = v.me, d = App.draft || emptyPlan(), cfg = v.config;
+    const hasSpy = !!me.tech.spy || d.spy;
+    const hasSurvey = !!me.tech.survey || (d.survey && hasSpy);
+    const attacksOpen = me.attacksFrom !== null && v.round >= me.attacksFrom;
+    return { hasSpy: hasSpy, hasSurvey: hasSurvey, attacksOpen: attacksOpen, ovnOk: !cfg.ovnNeedsTech || hasSpy, guestOk: !cfg.guestNeedsTech || hasSurvey };
+  }
+  function prune(v) {
+    const d = App.draft, me = v.me;
+    if (d.survey && !me.tech.spy && !d.spy) d.survey = false;
+    const a = avail(v);
+    if (!a.ovnOk) d.ovn = [];
+    if (!a.guestOk) d.guest = [];
+  }
+  function renderTicket(v) {
+    const me = v.me, d = App.draft, cfg = v.config, ap = cfg.ap, cost = planCost(d), full = cost >= ap, a = avail(v);
+    const synced = !!me.plan && !App.dirty;
+    const opt = function (k, val, label, on, disabled, extraCls) {
+      const dis = disabled || (!on && full);
+      return '<button type="button" class="opt ' + (extraCls || '') + '" data-act="opt" data-k="' + k + '" data-v="' + esc(val) + '" aria-pressed="' + on + '"' + (dis ? ' disabled' : '') + '>' + label + '</button>';
+    };
+    const fl = me.floors;
+    let devOpts = '', shOpts = '';
+    for (let f = 0; f < fl.length; f++) {
+      devOpts += fl[f].destroyed ? '<span class="state off">' + (f + 1) + ' эт. разрушен</span>' : opt('develop', f, (f + 1) + ' эт.', d.develop.indexOf(f) >= 0, false);
+      if (fl[f].destroyed) shOpts += '<span class="state off">' + (f + 1) + ' эт. разрушен</span>';
+      else if (fl[f].shield) shOpts += '<span class="state shield">' + ic('shield') + (f + 1) + ' эт. под щитом</span>';
+      else shOpts += opt('shield', f, (f + 1) + ' эт.', d.shield.indexOf(f) >= 0, false);
+    }
+    const techRow = function (k, title, desc, doneRound, btn, disabled) {
+      return '<div class="tk-row"><div class="nm">' + ic('flask') + '<span>' + title + '<small>' + desc + '</small></span></div><div class="tk-opts">' +
+        (doneRound ? '<span class="state">' + ic('check') + 'Изучено в Р' + doneRound + '</span>' : opt(k, 1, btn, d[k], disabled)) + '</div></div>';
+    };
+    let atkNote;
+    if (a.attacksOpen) atkNote = 'Атаки доступны. Один ресторан бьёт по одному этажу не больше одного раза за раунд.';
+    else if (me.attacksFrom) atkNote = 'Атаки откроются с раунда ' + me.attacksFrom + '.';
+    else if (a.hasSpy && a.hasSurvey) atkNote = 'После этого раунда исследования завершатся, атаки откроются с раунда ' + (v.round + 1) + '.';
+    else atkNote = 'Для атак нужны обе технологии ОВН. Атаки открываются со следующего раунда после их завершения.';
+    const rivals = v.order.filter(function (id) { return id !== me.rid; }).map(function (id) {
+      const tf = v.teams[id].floors;
+      let atk = '<span class="lbl">Атака:</span>';
+      for (let f = 0; f < tf.length; f++) {
+        const on = d.attacks.some(function (x) { return x.target === id && x.floor === f; });
+        atk += opt('attack', id + ':' + f, ic('bolt') + (f + 1) + ' эт.', on, !a.attacksOpen || tf[f].destroyed, 'atk');
+      }
+      return '<div class="rival" ' + cvar(id) + '><div class="rv"><b>' + NAMES[id] + '</b><span class="mini" aria-label="Этажи">' + tf.map(function (f) { return '<i class="' + (f.destroyed ? 'x' : '') + '"></i>'; }).join('') + '</span></div>' +
+        '<div class="rv-acts">' + opt('ovn', id, ic('eye') + 'Проверка ОВН', d.ovn.indexOf(id) >= 0, !a.ovnOk) + opt('guest', id, ic('guest') + 'Тайный гость', d.guest.indexOf(id) >= 0, !a.guestOk) + atk + '</div></div>';
+    }).join('');
+    const dots = '<div class="ap" aria-hidden="true">' + Array.from({ length: ap }, function (_, i) { return '<i class="' + (i < cost ? 'on' : '') + '"></i>'; }).join('') + '</div>';
+    const left = ap - cost;
+    const total = '<div class="tk-total">' + dots + '<div class="ap-txt"><b>' + cost + ' из ' + ap + '</b> очков<br><small>' + (left ? 'Неистраченные ' + pts(left) + ' сгорят' : 'Бюджет раунда распределён') + '</small></div>' +
+      (synced ? '<div style="display:flex;gap:8px;flex-wrap:wrap"><span class="state">' + ic('check') + 'Отправлено в ' + hhmm(me.submittedAt) + '</span><button class="btn small" data-act="cancel-plan">Отозвать</button></div>'
+        : '<button class="btn primary" data-act="submit" ' + (App.busy ? 'disabled' : '') + '>' + (me.plan ? 'Отправить изменения' : 'Отправить решение') + '</button>') + '</div>';
+    const errs = App.planErrors.length ? '<ul class="errs" role="alert">' + App.planErrors.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul>' : '';
+    const stamp = synced ? '<div class="stamp">ПРИНЯТО<small>Раунд ' + v.round + '</small></div>' : '';
+    return '<div class="ticket" ' + cvar(me.rid) + '>' + stamp +
+      '<div class="tk-head"><h2>Бланк решения</h2>' + (synced ? '' : '<div class="meta">' + NAMES[me.rid] + '<br>Раунд ' + v.round + ' из ' + cfg.rounds + '</div>') + '</div>' +
+      '<div class="tk-sec"><h3>Свой ресторан</h3>' +
+      '<div class="tk-row"><div class="nm">' + ic('up') + '<span>Развитие этажа<small>+' + cfg.devBonus + ' к этажу в этом раунде, до тайного гостя</small></span></div><div class="tk-opts">' + devOpts + '</div></div>' +
+      '<div class="tk-row"><div class="nm">' + ic('shield') + '<span>Щит<small>Держится между раундами до первой атаки</small></span></div><div class="tk-opts">' + shOpts + '</div></div>' +
+      '<div class="tk-row"><div class="nm">' + ic('help') + '<span>Помощь от компании<small>+' + cfg.helpBonus + ' каждому действующему этажу всех ресторанов и минимум ' + balls(cfg.helpMin) + ' каждому ресторану; вкладчики видны всем</small></span></div><div class="tk-opts">' + opt('help', 1, 'Вложиться', d.help, false) + '</div></div></div>' +
+      '<div class="tk-sec"><h3>Исследования ОВН · один раз за игру</h3>' +
+      techRow('spy', 'Шпионские технологии', 'Нужны для анкеты и атак', me.tech.spy, 'Изучить', false) +
+      techRow('survey', 'Анкета тайного гостя', 'Требует шпионских технологий, можно в том же раунде', me.tech.survey, 'Разработать', !a.hasSpy) +
+      '<p class="note">' + atkNote + '</p></div>' +
+      '<div class="tk-sec"><h3>Конкуренты</h3>' + rivals +
+      '<p class="note">Тайный гость публичен и действует в этом раунде: один гость снижает весь прирост ресторана на 50%, два и больше обнуляют его. Автор атаки скрыт до конца игры.</p></div>' +
+      (errs ? '<div style="padding-top:12px">' + errs + '</div>' : '') + total + '</div>';
+  }
+  function myPanel(v) {
+    const me = v.me;
+    const shields = me.floors.map(function (f, i) { return f.shield && !f.destroyed ? i + 1 : null; }).filter(function (x) { return x; });
+    const atk = me.attacksFrom ? (v.round >= me.attacksFrom ? 'открыты' : 'с раунда ' + me.attacksFrom) : 'закрыты';
+    return '<div class="card"><h2>Мой ресторан</h2><div style="display:grid;grid-template-columns:120px 1fr;gap:16px;align-items:start">' +
+      building(me.rid, me.floors, { shields: true }) +
+      '<dl class="kv"><dt>Шпионские технологии</dt><dd>' + (me.tech.spy ? 'изучены, Р' + me.tech.spy : 'нет') + '</dd><dt>Анкета тайного гостя</dt><dd>' + (me.tech.survey ? 'готова, Р' + me.tech.survey : 'нет') + '</dd>' +
+      '<dt>Атаки</dt><dd>' + atk + '</dd><dt>Щиты</dt><dd>' + (shields.length ? 'эт. ' + shields.join(', ') : 'нет') + '</dd></dl></div>' +
+      '<p class="muted" style="margin:12px 0 0;font-size:13px">Исследования и щиты видите только вы и ведущий.</p></div>';
+  }
+  function noticesPanel(v) {
+    const n = v.me.notices.slice().reverse();
+    return '<div class="card"><h2>Удары по ресторану</h2>' + (n.length ? '<ul class="list">' + n.map(function (x) {
+      return '<li>' + ic(x.type === 'destroyed' ? 'crack' : 'shield') + '<span><b>Р' + x.round + '</b> · ' + (x.floor + 1) + ' эт.: ' + (x.type === 'destroyed' ? 'разрушен' : 'атака сняла щит, этаж устоял') + '</span></li>';
+    }).join('') + '</ul><p class="muted" style="margin:10px 0 0;font-size:13px">Кто атаковал, станет известно после игры.</p>' : '<p class="empty">Ударов не было.</p>') + '</div>';
+  }
+  function reportsPanel(v) {
+    const r = v.me.reports.slice().reverse();
+    return '<div class="card"><h2>Отчёты ОВН</h2>' + (r.length ? '<div class="stack" style="gap:10px">' + r.map(function (x) {
+      const sh = x.shields.map(function (s, i) { return (i + 1) + ' эт. — ' + (x.destroyed[i] ? 'разрушен' : (s ? 'щит' : 'без щита')); }).join(', ');
+      return '<div class="report" ' + cvar(x.target) + '><div class="rh"><span class="tname"><i class="dot"></i>' + NAMES[x.target] + '</span><span class="pill">на конец Р' + x.round + '</span></div>' +
+        '<div>Шпионские технологии: <b>' + (x.spy ? 'изучены (Р' + x.spy + ')' : 'нет') + '</b></div><div>Анкета тайного гостя: <b>' + (x.survey ? 'готова (Р' + x.survey + ')' : 'нет') + '</b></div><div>Щиты: ' + sh + '</div></div>';
+    }).join('') + '</div><p class="muted" style="margin:10px 0 0;font-size:13px">Отчёт — снимок на конец раунда и сам не обновляется.</p>' : '<p class="empty">Проверок ОВН ещё не было. Выберите «Проверка ОВН» у конкурента в бланке.</p>') + '</div>';
+  }
+  function pastPanel(v) {
+    const p = v.me.past.slice().reverse();
+    if (!p.length) return '';
+    return '<div class="card"><h2>Мои решения</h2><div class="stack tl" style="gap:12px">' + p.map(function (x) {
+      const rec = v.rounds.filter(function (r) { return r.round === x.round; })[0];
+      const fake = { attacks: x.attacks.map(function (a) { return { from: v.me.rid, to: a.to, floor: a.floor, destroyed: a.destroyed }; }) };
+      return '<div><div class="eyebrow" style="margin-bottom:6px">Раунд ' + x.round + (rec ? ' · получено +' + rec.teams[v.me.rid].gain : '') + '</div>' + itemsHtml(planItems(x.plan, fake, v.me.rid)) + '</div>';
+    }).join('') + '</div></div>';
+  }
+  function renderTeam(v, asAdmin) {
+    const sub = asAdmin ? '<span class="pill gold">Ведущий</span>' : '<span class="pill">Ресторан</span>';
+    const head = topbar(sub);
+    if (!v || !v.me) return head + '<div class="loading">Загрузка…</div>';
+    const me = v.me, last = v.rounds[v.rounds.length - 1];
+    let main = '';
+    if (v.status === 'planning') main = renderTicket(v);
+    else if (v.status === 'review') {
+      const my = last.teams[me.rid];
+      main = '<div class="card"><div class="eyebrow">Раунд ' + last.round + ' рассчитан</div><h2 style="margin:6px 0 10px">Получено +' + my.gain + '</h2><p style="margin:0">Прирост до тайных гостей: ' + my.base +
+        (my.guestCount ? '. Тайных гостей: ' + my.guestCount + ', поэтому ' + (my.guestCount >= 2 ? 'прирост обнулён' : 'прирост уменьшен на 50%') : '') +
+        (my.minApplied ? '. Благодаря помощи компании начислен минимум ' + balls(my.gain) : '') + '. Портфель: <b>' + my.portfolio + '</b>.</p>' +
+        '<p class="muted" style="margin:10px 0 0">Ведущий откроет раунд ' + (v.round + 1) + ', и бланк решения появится здесь.</p></div>';
+    }
+    const headCard = '<div class="thead" ' + cvar(me.rid) + '><div class="seal">Р' + v.round + '</div><div><div class="eyebrow">' + STATUS[v.status] + ' · раунд ' + v.round + ' из ' + v.config.rounds + '</div><h1>' + NAMES[me.rid] + '</h1></div><div class="score"><span>Портфель</span><b class="num">' + v.teams[me.rid].portfolio + '</b></div></div>';
+    const adminBar = asAdmin ? '<div class="adminbar"><span>Вы ведущий и заполняете решение за ресторан «' + NAMES[me.rid] + '».</span><button class="btn small" data-act="back-admin">Вернуться к панели ведущего</button></div>' : '';
+    if (v.status === 'finished') {
+      return head + '<div class="wrap" style="padding-top:20px">' + adminBar + headCard + finalBlock(v) + '<div class="grid2"><div class="stack">' + reportsPanel(v) + '</div><div class="stack">' + noticesPanel(v) + '</div></div></div>';
+    }
+    return head + '<div class="wrap" style="padding-top:20px">' + adminBar + headCard +
+      '<div class="grid2"><div class="stack">' + main + '</div><div class="stack">' + myPanel(v) + noticesPanel(v) + reportsPanel(v) + pastPanel(v) + '</div></div>' +
+      (last ? roundSummary(last, v) : '') +
+      '<div class="card"><h2>Табло</h2>' + board(v) + '</div></div>';
+  }
+
+  /* ---------- общий экран ---------- */
+  function renderScreen(v, o) {
+    o = o || {};
+    const head = o.fromAdmin
+      ? '<header class="top"><div class="brand">Конкуренция <i>ресторанов</i></div><div class="spacer"></div><button class="btn small" data-act="back-admin">Вернуться к панели ведущего</button></header>'
+      : topbar('<span class="pill">Общий экран</span>');
+    if (!v) return head + '<div class="loading">Загрузка…</div>';
+    if (v.status === 'none') return head + '<div class="wrap" style="padding-top:40px"><div class="card"><h2>Игра ещё не создана</h2><p class="muted" style="margin:8px 0 0">Как только ведущий выберет режим и участников, здесь появится табло.</p></div></div>';
+    const last = v.rounds[v.rounds.length - 1];
+    let status = STATUS[v.status];
+    if (v.status === 'planning') status += ' · прислали ' + v.order.filter(function (id) { return v.teams[id].submitted; }).length + ' из ' + v.order.length;
+    const top = '<div class="scrhead"><div style="display:flex;gap:18px;align-items:center"><div class="seal">Р' + v.round + '</div><div><div class="eyebrow">Раунд ' + v.round + ' из ' + v.config.rounds + '</div><h1>' + status + '</h1></div></div></div>';
+    if (v.status === 'finished') return head + '<div class="wrap" style="padding-top:20px">' + top + finalBlock(v) + '<div class="card"><h2>Табло</h2>' + board(v) + '</div></div>';
+    return head + '<div class="wrap" style="padding-top:20px">' + top + board(v) + (last ? roundSummary(last, v) : '') + (v.rounds.length ? chart(v) : '') + '</div>';
+  }
+
+  /* ---------- правила, окна ---------- */
+  const RULES = [
+    '<b>Цель:</b> набрать максимальный клиентский портфель за 4 раунда. У каждого ресторана 3 этажа; стартовый портфель — 0.',
+    '<b>Бюджет:</b> 5 очков действий на раунд. Каждая отмеченная опция, проверка через ОВН, тайный гость или отдельная атака стоит 1 очко. Остаток сгорает.',
+    '<b>Развитие:</b> +4 к выбранному действующему этажу в текущем раунде, до тайного гостя. Один этаж можно развивать один раз за раунд.',
+    '<b>Помощь от компании:</b> каждый вклад даёт +2 всем действующим этажам всех ресторанов в текущем раунде, до тайного гостя. Вклады суммируются; авторы не скрыты. Один ресторан вкладывается не больше одного раза за раунд. Если в раунде был хотя бы один вклад, каждый ресторан получает не меньше 1 балла — даже когда все его этажи разрушены и даже при тайных гостях.',
+    '<b>Технологии ОВН:</b> шпионские технологии и разработка анкеты тайного гостя изучаются по одному разу за игру. Анкета требует шпионских технологий. Оба исследования можно выбрать в одном раунде. Атаки открываются со следующего раунда после завершения обеих технологий.',
+    '<b>Щит:</b> доступен с первого раунда без исследований. Ставится на конкретный действующий этаж и держится между раундами до первой атаки. Второй щит поверх действующего не ставится. После снятия щит можно снова поставить в следующем решении.',
+    '<b>Атаки:</b> все удары раунда рассчитываются одновременно. Незащищённый этаж уничтожает 1 атака, защищённый — 2 и более атак разных ресторанов. Любая атака снимает щит. Один ресторан не бьёт дважды по одному этажу за раунд, но может выбрать разные этажи в пределах бюджета. Автор атаки скрыт до окончания игры.',
+    '<b>Разрушение:</b> навсегда останавливает прирост этажа, в том числе от помощи компании (кроме минимума в 1 балл из правила 4). Заработанный портфель сохраняется. Разрушенный этаж нельзя развивать, защищать или повторно атаковать.',
+    '<b>Тайный гость:</b> публичен и действует в текущем раунде. Один тайный гость уменьшает весь прирост ресторана на 50%, два и более обнуляют прирост. Накопленный портфель не уменьшается. Один ресторан отправляет в каждый другой ресторан не больше одного гостя за раунд.',
+    '<b>ОВН:</b> личный отчёт после расчёта показывает исследования и щиты выбранного ресторана на конец раунда. Отчёт не обновляется сам в следующих раундах.',
+    '<b>Секретность:</b> технологии, защита, разведданные и планы видны только владельцу и ведущему. Общий экран показывает этажи, портфель, развитие, тайных гостей и общий бонус от компании. После игры всем открывается история всех действий, включая авторов атак.',
+    '<b>Порядок расчёта:</b> исследования → установка защиты → атаки → начисление портфеля → отчёты ОВН. Все рестораны действуют одновременно.'
+  ];
+  function renderModal() {
+    const m = App.modal;
+    if (!m) return '';
+    if (m.rules) {
+      const v = App.view;
+      const cfgNote = v && v.config ? '<p class="muted" style="margin:0;font-size:13px">В этой игре: ' + (v.order ? teamsTxt(v.order.length) + ', ' : '') + roundsTxt(v.config.rounds) + ', ' + pts(v.config.ap) + ' на раунд' +
+        (v.config.guestNeedsTech ? '; тайный гость — после анкеты' : '') + (v.config.ovnNeedsTech ? '; проверка ОВН — после шпионских технологий' : '') + '.</p>' : '';
+      return '<div class="modal-back" data-act="modal-cancel"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="mt"><h2 id="mt">Правила игры</h2>' + cfgNote + '<ol class="rules">' + RULES.map(function (r) { return '<li>' + r + '</li>'; }).join('') + '</ol><div class="acts"><button class="btn primary" data-act="modal-cancel">Понятно</button></div></div></div>';
+    }
+    return '<div class="modal-back"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="mt"><h2 id="mt">' + esc(m.title) + '</h2><div class="body">' + m.body + '</div><div class="acts"><button class="btn" data-act="modal-cancel">Отмена</button><button class="btn ' + (m.danger ? 'danger' : 'primary') + '" data-act="modal-ok">' + esc(m.okText) + '</button></div></div></div>';
+  }
+  function renderToast() { return App.toast ? '<div class="toast ' + (App.toast.kind || '') + '" role="status">' + esc(App.toast.text) + '</div>' : ''; }
+  function demoBar() {
+    if (B.mode !== 'demo') return '';
+    const pins = B.peekPins ? B.peekPins() : null;
+    const btns = '<button class="btn" data-act="demo-as" data-role="admin">Ведущий</button>' + ALL.map(function (r) {
+      return '<button class="btn" data-act="demo-as" data-role="team" data-rid="' + r.id + '" ' + (pins && pins[r.id] ? '' : 'disabled') + '>' + r.name + '</button>';
+    }).join('') + '<button class="btn" data-act="demo-as" data-role="screen">Общий экран</button>';
+    return '<div class="demo"><span><b>Демо:</b> все роли в одном браузере, данные только на этом устройстве. Код ведущего — <b>' + esc(B.adminHint) + '</b>. Быстрый вход:</span>' + btns + '</div>';
+  }
+
+  /* ---------- отрисовка ---------- */
+  function render() {
+    const root = document.getElementById('app');
+    const active = document.activeElement && document.activeElement.id;
+    const vals = {};
+    root.querySelectorAll('input[id]').forEach(function (i) { vals[i.id] = i.value; });
+    const s = App.session;
+    let html = demoBar();
+    if (!s) html += renderLogin();
+    else if (s.role === 'screen') html += renderScreen(App.view);
+    else if (s.role === 'team') html += renderTeam(App.view, false);
+    else if (App.asTeam) html += renderTeam(App.view, true);
+    else if (App.adminScreen) html += renderScreen(App.view, { fromAdmin: true });
+    else html += renderAdmin(App.view);
+    html += renderModal() + renderToast();
+    root.innerHTML = html;
+    Object.keys(vals).forEach(function (id) { const el = document.getElementById(id); if (el) el.value = vals[id]; });
+    if (active) { const el = document.getElementById(active); if (el) el.focus(); }
+  }
+
+  /* ---------- действия ---------- */
+  function onAct(el) {
+    const act = el.getAttribute('data-act'), d = el.dataset;
+    const v = App.view;
+    switch (act) {
+      case 'pick': App.pick = d.rid; App.loginErr = ''; render(); setTimeout(function () { const i = document.getElementById('pin-team'); if (i) i.focus(); }, 0); break;
+      case 'login-screen': login({ role: 'screen' }); break;
+      case 'logout': logout(''); break;
+      case 'rules': App.modal = { rules: true }; render(); break;
+      case 'modal-cancel': App.modal = null; render(); break;
+      case 'modal-ok': { const f = App.modal && App.modal.onOk; App.modal = null; render(); if (f) f(); break; }
+      case 'mode': {
+        const n = Number(d.n), S = App.setup; S.n = n;
+        if (S.sel.length > n) S.sel = S.sel.slice(0, n);
+        ALL.forEach(function (r) { if (S.sel.length < n && S.sel.indexOf(r.id) < 0) S.sel.push(r.id); });
+        render(); break;
+      }
+      case 'chip': toggleIn(App.setup.sel, d.rid); render(); break;
+      case 'step': { const S = App.setup, k = d.k; S[k] = Math.max(1, Math.min(k === 'rounds' ? 10 : 15, S[k] + Number(d.d))); render(); break; }
+      case 'flag': App.setup[d.k] = !App.setup[d.k]; render(); break;
+      case 'open-setup': App.setupOpen = true; render(); window.scrollTo(0, 0); break;
+      case 'close-setup': App.setupOpen = false; render(); break;
+      case 'create': {
+        const S = App.setup;
+        const go = function () {
+          const teams = ALL.map(function (r) { return r.id; }).filter(function (id) { return S.sel.indexOf(id) >= 0; });
+          call('admin.newGame', { teams: teams, rounds: S.rounds, ap: S.ap, guestNeedsTech: S.guestNeedsTech, ovnNeedsTech: S.ovnNeedsTech }).then(function (r) {
+            if (r.ok) { App.setupOpen = false; App.showPins = true; showToast('Игра создана. Раздайте коды ресторанам.'); render(); }
+          });
+        };
+        if (v && (v.status === 'planning' || v.status === 'review')) confirmBox('Начать новую игру?', 'Текущая игра (раунд ' + v.round + ') будет удалена без возможности восстановления.', 'Удалить и создать', go, true);
+        else go();
+        break;
+      }
+      case 'resolve': {
+        const missing = v.order.filter(function (id) { return !v.teams[id].submitted; });
+        const go = function () { call('admin.resolve').then(function (r) { if (r.ok) showToast('Раунд ' + v.round + ' рассчитан.'); render(); }); };
+        if (missing.length) confirmBox('Не все прислали решения', 'Нет решения у: <b>' + missing.map(function (id) { return NAMES[id]; }).join(', ') + '</b>. Они пропустят раунд, их очки сгорят. Рассчитать раунд ' + v.round + '?', 'Рассчитать', go);
+        else confirmBox('Рассчитать раунд ' + v.round + '?', 'Все решения получены. После расчёта итоги появятся на общем экране, отчёты ОВН — у ресторанов.', 'Рассчитать', go);
+        break;
+      }
+      case 'next': call('admin.next').then(function (r) { if (r.ok) showToast('Раунд ' + (v.round + 1) + ' открыт.'); render(); }); break;
+      case 'undo': confirmBox('Отменить расчёт?', 'Игра вернётся к приёму решений раунда ' + v.round + '. Присланные решения сохранятся, итоги раунда исчезнут.', 'Отменить расчёт', function () { call('admin.undo'); }, true); break;
+      case 'repin': confirmBox('Новый код для «' + NAMES[d.rid] + '»?', 'Старый код перестанет работать, ресторану нужно будет войти заново.', 'Выдать новый код', function () { call('admin.repin', { rid: d.rid }); }); break;
+      case 'clear-plan': confirmBox('Сбросить решение «' + NAMES[d.rid] + '»?', 'Ресторану нужно будет отправить решение заново.', 'Сбросить', function () { call('admin.clearPlan', { rid: d.rid }); }, true); break;
+      case 'pins-toggle': App.showPins = !App.showPins; render(); break;
+      case 'as-team': App.asTeam = d.rid; App.view = null; App.version = 0; App.draftKey = ''; render(); poll(true); window.scrollTo(0, 0); break;
+      case 'admin-screen': App.adminScreen = true; render(); window.scrollTo(0, 0); break;
+      case 'back-admin': App.asTeam = null; App.adminScreen = false; App.view = null; App.version = 0; render(); poll(true); break;
+      case 'opt': {
+        if (!App.draft || !v || !v.me) return;
+        const D = App.draft, k = d.k, val = d.v;
+        if (k === 'develop' || k === 'shield') { toggleIn(D[k], Number(val)); D[k].sort(); }
+        else if (k === 'help' || k === 'spy' || k === 'survey') D[k] = !D[k];
+        else if (k === 'ovn' || k === 'guest') toggleIn(D[k], val);
+        else if (k === 'attack') {
+          const p = val.split(':'), t = p[0], f = Number(p[1]);
+          const i = D.attacks.findIndex(function (a) { return a.target === t && a.floor === f; });
+          if (i >= 0) D.attacks.splice(i, 1); else D.attacks.push({ target: t, floor: f });
+        }
+        prune(v); App.dirty = true; App.planErrors = []; render(); break;
+      }
+      case 'submit':
+        call('team.submit', { plan: App.draft }).then(function (r) {
+          if (r.ok) { App.dirty = false; App.planErrors = []; syncDraft(); showToast('Решение отправлено. Его можно изменить до расчёта раунда.'); }
+          else App.planErrors = r.errors || [r.error || 'Не получилось отправить.'];
+          render();
+        });
+        break;
+      case 'cancel-plan': call('team.cancel').then(function (r) { if (r.ok) { App.dirty = true; showToast('Решение отозвано. Отправьте его снова до расчёта.'); render(); } }); break;
+      case 'demo-as': {
+        const role = d.role;
+        App.pick = null; App.loginErr = '';
+        if (role === 'admin') login({ role: 'admin', pin: B.adminHint });
+        else if (role === 'screen') login({ role: 'screen' });
+        else { const pins = B.peekPins(); if (pins && pins[d.rid]) login({ role: 'team', rid: d.rid, pin: pins[d.rid] }); }
+        break;
+      }
+    }
+  }
+
+  document.addEventListener('click', function (e) {
+    const el = e.target.closest('[data-act]');
+    if (!el || el.disabled) return;
+    if (el.classList.contains('modal-back') && e.target !== el) return;
+    e.preventDefault();
+    onAct(el);
+  });
+  document.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (e.target.id === 'f-admin') login({ role: 'admin', pin: document.getElementById('pin-admin').value.trim() });
+    if (e.target.id === 'f-team' && App.pick) login({ role: 'team', rid: App.pick, pin: document.getElementById('pin-team').value.trim() });
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && App.modal) { App.modal = null; render(); } });
+  document.addEventListener('mouseover', function (e) {
+    const r = e.target.closest && e.target.closest('rect[data-tip]');
+    const chartEl = e.target.closest && e.target.closest('.chart');
+    document.querySelectorAll('.chart').forEach(function (c) {
+      if (c === chartEl && r) return;
+      const t = c.querySelector('.tip'); if (t) t.style.display = 'none';
+      const g = c.querySelector('.guide'); if (g) g.setAttribute('visibility', 'hidden');
+    });
+    if (!r || !chartEl) return;
+    const tip = chartEl.querySelector('.tip'), svg = chartEl.querySelector('svg'), guide = chartEl.querySelector('.guide');
+    const xv = Number(r.getAttribute('data-x'));
+    guide.setAttribute('x1', xv); guide.setAttribute('x2', xv); guide.setAttribute('visibility', 'visible');
+    tip.innerHTML = r.getAttribute('data-tip');
+    tip.style.display = 'block';
+    const scale = svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
+    let left = xv * scale + 12;
+    if (left + tip.offsetWidth > chartEl.clientWidth) left = xv * scale - tip.offsetWidth - 12;
+    tip.style.left = Math.max(0, left) + 'px';
+    tip.style.top = '8px';
+  });
+
+  if (B.onChange) B.onChange(function () { poll(); if (!App.session) { App.peek = null; peekGame(); } render(); });
+  setInterval(function () { poll(); }, B.pollMs || 3000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) poll(); });
+  render();
+  if (App.session) poll(true);
+})();
+
+</script>
+<script src="../voice.js"></script>
+<script>YMVoice.init({prefix:"rest"});</script>
+</body>
+</html>
