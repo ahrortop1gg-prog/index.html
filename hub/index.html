@@ -129,7 +129,7 @@ input::placeholder{color:#6f77a3}
   <iframe id="frame" allow="microphone; camera; autoplay; fullscreen; clipboard-write; screen-wake-lock" allowfullscreen></iframe>
 </div>
 
-<div id="audios" style="display:none"></div>
+<div id="audios"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
@@ -266,17 +266,26 @@ function watchLevel(id, stream){
     tick();
   }catch(e){}
 }
+function hubBanner(show){
+  let b=document.getElementById('sndBtn');
+  if(!b&&show){ b=document.createElement('button'); b.id='sndBtn'; b.className='pri'; b.textContent='Нажми, чтобы включить звук';
+    b.style.cssText='position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translateX(-50%);z-index:100'; b.onclick=hubPlayAll; document.body.appendChild(b); }
+  if(b) b.style.display=show?'':'none';
+}
+function hubPlay(a){ const r=a.play(); if(r&&r.catch) r.then(()=>{ if(audioCtx&&audioCtx.state==='suspended') audioCtx.resume(); hubBanner(false); }).catch(()=>hubBanner(true)); }
+function hubPlayAll(){ try{ if(audioCtx&&audioCtx.state==='suspended') audioCtx.resume(); }catch(e){} Object.values(members).forEach(m=>{ if(m.audio) hubPlay(m.audio); }); }
+document.addEventListener('pointerdown',()=>{ if(Object.keys(members).length) hubPlayAll(); },true);
 function attachCall(call){
   const id=call.peer;
   calls[id]=call;
   call.on('stream',remote=>{
     if(members[id]&&members[id].audio) return;
     const name=(call.metadata&&call.metadata.name)||'Игрок';
-    const a=document.createElement('audio'); a.autoplay=true; a.playsInline=true; a.srcObject=remote; a.muted=paused;
+    const a=document.createElement('audio'); a.autoplay=true; a.playsInline=true; a.srcObject=remote; a.muted=paused; a.style.cssText='position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none';
     $('audios').appendChild(a);
     members[id]={name,audio:a};
     renderMembers(); watchLevel(id,remote);
-    a.play().catch(()=>{});
+    hubPlay(a);
   });
   const drop=()=>{
     const m=members[id]; if(m&&m.audio) m.audio.remove();

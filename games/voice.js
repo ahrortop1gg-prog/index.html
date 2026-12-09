@@ -84,8 +84,8 @@
     const id=call.peer; calls[id]=call;
     call.on('stream',remote=>{
       if(members[id]) return;
-      const a=document.createElement('audio'); a.autoplay=true; a.playsInline=true; a.srcObject=remote; document.body.appendChild(a); a.style.display='none';
-      members[id]={name:(call.metadata&&call.metadata.name)||'Игрок',audio:a}; render(); watch(id,remote); a.play().catch(()=>{});
+      const a=document.createElement('audio'); a.autoplay=true; a.playsInline=true; a.srcObject=remote; document.body.appendChild(a); a.style.cssText='position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none';
+      members[id]={name:(call.metadata&&call.metadata.name)||'Игрок',audio:a}; render(); watch(id,remote); tryPlay(a);
     });
     const drop=()=>{ const m=members[id]; if(m&&m.audio) m.audio.remove(); delete members[id]; delete calls[id]; render(); };
     call.on('close',drop); call.on('error',drop);
@@ -104,6 +104,19 @@
   }
   function mk(id){ return new Promise((res,rej)=>{ const p=new Peer(id||undefined,{config:ICE}); p.on('open',()=>res(p)); p.on('error',e=>{ if(!p.open) rej(e); }); }); }
 
+  function banner(show){
+    let b=document.getElementById('ymv-snd');
+    if(!b&&show){
+      b=document.createElement('button'); b.id='ymv-snd'; b.textContent='🔊 Нажми, чтобы включить звук';
+      b.style.cssText='position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translateX(-50%);z-index:100000;background:#ff5d73;color:#fff;border:0;border-radius:14px;padding:12px 18px;font:600 15px system-ui,sans-serif;box-shadow:0 4px 20px #0009';
+      b.onclick=()=>{ playAll(); };
+      document.body.appendChild(b);
+    }
+    if(b) b.style.display=show?'':'none';
+  }
+  function tryPlay(a){ const r=a.play(); if(r&&r.catch) r.then(()=>{ if(actx&&actx.state==='suspended') actx.resume(); banner(false); }).catch(()=>banner(true)); }
+  function playAll(){ try{ if(actx&&actx.state==='suspended') actx.resume(); }catch(e){} Object.values(members).forEach(m=>{ if(m.audio) tryPlay(m.audio); }); }
+  document.addEventListener('pointerdown',()=>{ if(Object.keys(members).length) playAll(); },true);
   async function diag(){
     const out=p=>{ const e=document.getElementById('ymv-dres'); if(e) e.innerHTML=p; };
     const L=[];
