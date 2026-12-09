@@ -178,7 +178,7 @@ const ranksOn=t=>{const s=new Set();t.forEach(x=>{s.add(x.a.r);if(x.d)s.add(x.d.
 function nextActive(P,i){const n=P.length;let j=(i+1)%n,k=0;while(P[j].out&&k<n){j=(j+1)%n;k++}return j}
 
 /* ================= СЕТЬ ================= */
-const ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:global.stun.twilio.com:3478'}]};
+const ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:global.stun.twilio.com:3478'},{urls:'turn:openrelay.metered.ca:80',username:'openrelayproject',credential:'openrelayproject'},{urls:'turn:openrelay.metered.ca:443',username:'openrelayproject',credential:'openrelayproject'},{urls:'turn:openrelay.metered.ca:443?transport=tcp',username:'openrelayproject',credential:'openrelayproject'}]};
 const $=id=>document.getElementById(id);
 let peer=null,isHost=false,code='',myId='',hostConn=null,V=null,G=null,mode='classic',sel=null,lastHandIds='';
 const conns={};
@@ -221,8 +221,9 @@ async function joinRoom(c){
   myId=peer.id; code=c; LS.set('hub_name',myName());
   let opened=false;
   const conn=peer.connect(hostIdFor(c),{reliable:true});
-  const to=setTimeout(()=>{ if(!opened){ $('lerr').textContent='Стол не найден.'; try{peer.destroy()}catch(e){} peer=null; } },8000);
+  const to=setTimeout(()=>{ if(!opened){ $('lerr').textContent='Не удалось соединиться со столом. Проверь код и интернет у обоих и попробуй ещё раз.'; try{peer.destroy()}catch(e){} peer=null; } },20000);
   peer.on('error',e=>{ if(e&&e.type==='peer-unavailable'){ clearTimeout(to); $('lerr').textContent='Стол с таким кодом не найден.'; try{peer.destroy()}catch(_){} peer=null; } });
+  conn.on('error',()=>{ if(!opened){ $('lerr').textContent='Ошибка соединения. Попробуй ещё раз.'; } });
   conn.on('open',()=>{ opened=true; clearTimeout(to); hostConn=conn; conn.send({t:'join',name:myName()}); $('lerr').textContent=''; });
   conn.on('data',m=>{
     if(m.t==='view'){ V=m.v; render(); }
