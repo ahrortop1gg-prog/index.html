@@ -87,6 +87,7 @@ main{flex:1;overflow:auto;padding:14px 14px 90px;max-width:980px;width:100%;marg
   <div id="bar">
     <button id="btnBack">← В лобби</button>
     <button id="btnFs">⛶</button>
+    <button id="btnExt" title="Открыть в новой вкладке">↗</button>
   </div>
   <iframe id="frame" allow="microphone; camera; autoplay; fullscreen; clipboard-write; screen-wake-lock" allowfullscreen></iframe>
 </div>
@@ -102,10 +103,11 @@ const GAMES = [
   {id:'bunker', ico:'☢️', name:'Бункер',              desc:'до 12 игроков',   url:'../'},
   {id:'spy3d',  ico:'🕵️', name:'Шпион 3D',            desc:'3D, голосовой чат',url:'https://ahrortop1gg-prog.github.io/shpion/'},
   {id:'spy',    ico:'🔎', name:'Шпион',               desc:'3–15 игроков',    url:''},
-  {id:'ludo',   ico:'🎲', name:'Лудо: Битва героев',  desc:'2–12 игроков',    url:''},
-  {id:'catan',  ico:'🏝', name:'Колонизаторы',        desc:'Catan онлайн',    url:''},
+  {id:'ludo',   ico:'🎲', name:'Лудо: Битва героев',  desc:'2–12 игроков',    url:'https://script.google.com/macros/s/AKfycbyizloAuMybb4aBnQYujwCY3SyZcA0hHaXtY1GXDcFRF84NE6WqNmkAhiYv4H6hXwUU/exec'},
+  {id:'catan',  ico:'🏝', name:'Колонизаторы',        desc:'Catan онлайн',    url:'https://script.google.com/macros/s/AKfycbwchPIZVDvOZCkv8FDZ-ZULes4qzB_bMFsZ8fZx3ap61en_ZZSjF2LTt9oNAAxug9o/exec'},
   {id:'monopoly',ico:'💰',name:'Шёлковый капитал',    desc:'Монополия, 2–8',  url:''},
-  {id:'rest',   ico:'🍣', name:'Конкуренция ресторанов',desc:'команды и ведущий',url:''},
+  {id:'rest',   ico:'🍣', name:'Конкуренция ресторанов',desc:'команды и ведущий',url:'https://script.google.com/macros/s/AKfycbwmcmc9ZRevswsb8E5EfufSmvPcXC2EO-gd53Vn1iiBLc4-lET0N-WoX3Pf4RVT8o7FcA/exec'},
+  {id:'guess',  ico:'🧩', name:'Угадай предмет',      desc:'угадайка',        url:'https://script.google.com/macros/s/AKfycbzn1ln_khEMjTwfVxKvE24zcj7eMETu1Si30t1dnImMI9S5sZr2jBnSO_tMxpD3swjt/exec'},
 ];
 
 const $ = id => document.getElementById(id);
@@ -163,10 +165,13 @@ function openGame(g){
     u = url.toString();
   }catch(e){}
   voicePause(true);                                  // голос лобби на паузу — дальше говорит сама игра
+  curUrl = u;
   $('frame').src = u;
   $('stage').style.display='block';
   history.pushState({game:g.id},'');
 }
+let curUrl='';
+$('btnExt').onclick=()=>{ if(curUrl) window.open(curUrl,'_blank'); };
 function closeGame(){
   $('stage').style.display='none';
   $('frame').src='about:blank';
