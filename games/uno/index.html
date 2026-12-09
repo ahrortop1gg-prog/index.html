@@ -43,7 +43,7 @@ input:focus{border-color:#8b5cf6}
 .opp .fan{display:flex}.opp .fan i{width:11px;height:16px;border-radius:3px;background:linear-gradient(135deg,#222,#000);border:1px solid #fff9;margin-left:-6px;display:block}.opp .fan i:first-child{margin-left:0}
 .unob{position:absolute;right:-6px;top:-10px;background:linear-gradient(135deg,#ffd23f,#ff6a3d);color:#2a1200;font-weight:900;font-size:11px;padding:2px 7px;border-radius:99px;animation:pop .4s}
 @keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}
-.board{flex:1;min-height:calc(var(--cw)*1.9);margin:2px 0;border-radius:999px/46%;background:radial-gradient(ellipse at center,color-mix(in srgb,var(--cur) 26%,#0b0d22) 0%,rgba(8,10,28,.55) 75%);border:1px solid var(--line);box-shadow:inset 0 0 60px #0008,0 0 40px -10px var(--cur);transition:background .8s,box-shadow .8s;display:flex;align-items:center;justify-content:center;gap:calc(var(--cw)*.5);position:relative}
+.board{flex:1;min-height:calc(var(--cw)*1.9);margin:2px 0;border-radius:44px;background:radial-gradient(ellipse at center,color-mix(in srgb,var(--cur) 26%,#0b0d22) 0%,rgba(8,10,28,.55) 75%);border:1px solid var(--line);box-shadow:inset 0 0 60px #0008,0 0 40px -10px var(--cur);transition:background .8s,box-shadow .8s;display:flex;align-items:center;justify-content:center;gap:calc(var(--cw)*.5);position:relative}
 .ring{position:absolute;left:50%;top:50%;width:calc(var(--cw)*3.4);height:calc(var(--cw)*3.4);transform:translate(-50%,-50%);border-radius:50%;border:2px dashed color-mix(in srgb,var(--cur) 70%,#fff);opacity:.55;animation:spin 14s linear infinite}
 .ring.rev{animation-direction:reverse}
 @keyframes spin{to{transform:translate(-50%,-50%) rotate(360deg)}}
@@ -59,11 +59,11 @@ input:focus{border-color:#8b5cf6}
 .msg{flex:none;min-height:22px;text-align:center;font-weight:800;font-size:15px}
 .acts{flex:none;display:flex;gap:10px;justify-content:center;min-height:48px;flex-wrap:wrap}
 .hand{flex:none;display:flex;justify-content:safe center;overflow-x:auto;overflow-y:hidden;padding:26px 14px 10px;margin:0 -10px;min-height:calc(var(--cw)*1.5 + 42px);background:linear-gradient(to top,rgba(0,0,0,.35),transparent);-webkit-overflow-scrolling:touch}
-.hand .c{flex:none;width:var(--cw);margin-left:calc(var(--cw)*-.3);transition:transform .15s;cursor:pointer;position:relative}
+.hand{scrollbar-width:none}.hand::-webkit-scrollbar{display:none}.hand .c{flex:none;width:var(--hw,var(--cw));margin-left:calc(var(--hw,var(--cw))*-.3);transition:transform .15s;cursor:pointer;position:relative}
 .hand .c:first-child{margin-left:0}.hand .c:last-child{margin-right:8px}
 .hand .c.ok{transform:translateY(-16px)}.hand .c.ok:active{transform:translateY(-24px)}
 .hand .c.ok svg{filter:drop-shadow(0 0 9px #fff9)}
-.hand .c.no{filter:brightness(.55) saturate(.7)}
+.hand .c.no{filter:brightness(.68) saturate(.8)}
 .hand .c.new{animation:land .45s}
 svg.card{display:block;width:100%;height:auto;filter:drop-shadow(0 4px 5px #0007)}
 #toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%);background:#000d;border:1px solid var(--line);padding:10px 16px;border-radius:14px;font-weight:600;z-index:90;display:none;max-width:90vw;text-align:center}
@@ -390,6 +390,7 @@ function render(){
   if($('aDraw')) $('aDraw').onclick=()=>send({t:'act',a:'draw'});
   const hand=[...V.hand].sort((a,b)=>a.c-b.c||a.v-b.v);
   const prev=new Set(lastHandIds.split(','));
+  { const cw=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--cwpx'))||0; const avail=Math.min(innerWidth,920)-44; const base=Math.min(104,Math.max(62,innerWidth*.19)); const need=n=>base*(1+(n-1)*.7); const w=hand.length<2?base:Math.max(40,Math.min(base,avail/(1+(hand.length-1)*.7))); $('hand').style.setProperty('--hw',w+'px'); }
   $('hand').innerHTML=hand.map(c=>`<div class="c ${canPlay(c)?'ok':'no'} ${prev.has(cid(c))?'':'new'}">${cardSVG(c)}</div>`).join('');
   lastHandIds=hand.map(cid).join(',');
   $('hand').querySelectorAll('.c').forEach((e,i)=>e.onclick=()=>clickCard(hand[i]));
