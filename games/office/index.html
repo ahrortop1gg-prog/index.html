@@ -125,11 +125,13 @@ const FOODS=['🍕','🍩','🥐','🍣','🍔','🍱'];
 const ZONES=['Ресепшен','Переговорка','Кухня','Бухгалтерия','Серверная','Курилка'];
 
 /* ---------- геометрия логики ---------- */
-const armLen=n=>n<=4?10:n<=6?8:n<=9?6:5;
-const defNp=n=>n<=4?4:n<=8?3:2;
-const cellOf=(S,pi,p)=>(p>=0&&p<=S.N-2)?(pi*S.S+p)%S.N:-1;
-const pOfCell=(S,pi,c)=>{const p=(c-pi*S.S+S.N*2)%S.N;return p<=S.N-2?p:-1};
-const safeCell=(S,c)=>c%S.S===0||c%S.S===(S.S>>1);
+const armCfg=n=>n<=4?{NA:4,K:6}:n<=6?{NA:6,K:5}:n<=8?{NA:8,K:4}:{NA:12,K:3};
+const defNp=n=>n<=4?4:n<=6?3:2;
+const stOf=(S,pi)=>S.players[pi].st;
+const cellOf=(S,pi,p)=>(p>=0&&p<=S.N-3)?(S.players[pi].st+p)%S.N:-1;
+const pOfCell=(S,pi,c)=>{const p=(c-S.players[pi].st+S.N*2)%S.N;return p<=S.N-3?p:-1};
+const safeCell=(S,c)=>c%S.M===S.K+2||c%S.M===S.K;
+const EV=[{id:'meet',n:'Совещание',ic:'🗓️',d:'пропускаешь следующий ход'},{id:'party',n:'Корпоратив',ic:'🎉',d:'+2 монеты и ещё один бросок'},{id:'dead',n:'Дедлайн',ic:'⏰',d:'бежишь вперёд на 3 клетки'},{id:'prn',n:'Сломался принтер',ic:'🖨️',d:'откатываешься на 2 клетки'},{id:'cof',n:'Кофемашина',ic:'☕',d:'+1 монета и право перебросить кубик'},{id:'lun',n:'Обед',ic:'🍜',d:'+1 монета, коллега рядом тоже получает монету'},{id:'bon',n:'Премия',ic:'💰',d:'+3 монеты'},{id:'rep',n:'Выговор',ic:'📛',d:'теряешь 1 монету'}];
 const rdist=(S,a,b)=>{const d=Math.abs(a-b)%S.N;return Math.min(d,S.N-d)};
 const PL=(S,i)=>S.players[i];
 const alive=(S,i)=>!S.players[i].gone;
@@ -158,12 +160,12 @@ function sendHome(S,qi,qt){
 }
 function backBy(S,qi,qt,k){
   const Q=S.players[qi],p=Q.pw[qt];
-  if(p<0||p>S.N-2)return;
+  if(p<0||p>S.N-3)return;
   Q.pw[qt]=Math.max(0,p-k);
 }
 
 /* вызывается, когда фишка встала на новую клетку; возвращает {capt,goal} */
-function land(S,pi,t){
+function land(S,pi,t,noEvt){
   const P=S.players[pi],p=P.pw[t],res={capt:0,goal:false};
   if(p===S.L){
     P.fin=(P.fin||0)+1;coin(S,pi,P.hero==='nar'?2:1);res.goal=true;
@@ -194,9 +196,21 @@ function land(S,pi,t){
     if(Q.karma){Q.karma=false;backBy(S,pi,t,2);note(S,Q.name+' не понял, но ладно: '+P.name+' идёт на 2 клетки назад');}
   }
   if(res.capt){ coin(S,pi,1); if(P.hero==="tam")S.again=true; }
+  if(!noEvt&&S.ev[c]&&P.pw[t]===p)evt(S,pi,t,c);
   return res;
 }
 
+function evt(S,pi,t,c){
+  const P=S.players[pi],e=EV.find(x=>x.id===S.ev[c]);if(!e)return;
+  if(e.id==='meet'){P.skip++;note(S,P.name+': «Совещание» — пропускает ход')}
+  else if(e.id==='party'){coin(S,pi,2);S.again=true;note(S,P.name+': «Корпоратив» +2 монеты и ещё бросок')}
+  else if(e.id==='dead'){const p=P.pw[t];if(p+3<=S.N-3){P.pw[t]=p+3;note(S,P.name+': «Дедлайн» — вперёд на 3');land(S,pi,t,true)}}
+  else if(e.id==='prn'){backBy(S,pi,t,2);note(S,P.name+': «Сломался принтер» — назад на 2')}
+  else if(e.id==='cof'){coin(S,pi,1);P.re=Math.min(2,P.re+1);note(S,P.name+': «Кофемашина» +1 монета и переброс')}
+  else if(e.id==='lun'){coin(S,pi,1);let best=-1;ringPawns(S).forEach(x=>{if(x.pi!==pi&&rdist(S,x.c,c)<=1)best=x.pi});if(best>=0)coin(S,best,1);note(S,P.name+': «Обед» +1 монета')}
+  else if(e.id==='bon'){coin(S,pi,3);note(S,P.name+': «Премия» +3 монеты')}
+  else if(e.id==='rep'){coin(S,pi,-1);note(S,P.name+': «Выговор» −1 монета')}
+}
 /* ---------- способности ---------- */
 const ownRing=(S,pi)=>PL(S,pi).pw.map((p,t)=>({t,c:cellOf(S,pi,p)})).filter(x=>x.c>=0);
 const optsPawn=(S,pi,f)=>PL(S,pi).pw.map((p,t)=>t).filter(t=>f(PL(S,pi).pw[t],t)).map(t=>({k:'t'+t,v:t,l:'Фишка '+(t+1)+' · '+posTxt(S,pi,t)}));
@@ -304,10 +318,12 @@ function abReady(S,pi,id){
 
 /* ---------- ход игры ---------- */
 function newState(seats,np){
-  const n=seats.length,Sl=armLen(n),N=n*Sl;
-  const S={phase:'play',n,S:Sl,N,L:N+3,np,tok:0,turn:0,stage:'roll',die:0,twice:0,again:false,usedAb:false,sixes:0,cut:[],resume:-1,food:[],msg:'',log:[],winner:-1,round:1,
-    players:seats.map((s,i)=>({id:s.id,name:s.name,hero:s.hero,col:i,coins:2,pw:Array(np).fill(-1),sh:Array(np).fill(0),th:Array(np).fill(0),dbl:Array(np).fill(0),fire:Array(np).fill(0),
-      skip:0,low:false,tw:0,re:0,pik:false,docs:0,karma:false,al:-1,alT:0,share:false,traps:[],fin:0,gone:false}))};
+  const n=seats.length,{NA,K}=armCfg(n),M=2*K+1,N=M*NA;
+  const S={phase:'play',n,NA,K,M,N,L:N-3+K,np,tok:0,turn:0,stage:'roll',die:0,twice:0,again:false,usedAb:false,sixes:0,cut:[],resume:-1,food:[],ev:{},msg:'',log:[],winner:-1,round:1,
+    players:seats.map((s,i)=>{const arm=Math.floor(i*NA/n);return {id:s.id,name:s.name,hero:s.hero,col:i,arm,st:arm*M+K+2,coins:2,pw:Array(np).fill(-1),sh:Array(np).fill(0),th:Array(np).fill(0),dbl:Array(np).fill(0),fire:Array(np).fill(0),
+      skip:0,low:false,tw:0,re:0,pik:false,docs:0,karma:false,al:-1,alT:0,share:false,traps:[],fin:0,gone:false}})};
+  {const ids=EV.map(e=>e.id);let k=Math.floor(Math.random()*ids.length),cnt=0;
+   for(let c=0;c<N;c++){if(safeCell(S,c))continue;if(cnt++%3===1){S.ev[c]=ids[k++%ids.length]}}}
   S.turn=Math.floor(Math.random()*n);
   const mf=Math.max(4,Math.ceil(n*.8));for(let k=0;k<mf;k++)spawnFood(S);
   startTurn(S,true);
@@ -315,7 +331,7 @@ function newState(seats,np){
 }
 function spawnFood(S){
   const mf=Math.max(4,Math.ceil(S.n*.8));if(S.food.length>=mf)return;
-  for(let k=0;k<30;k++){const c=Math.floor(Math.random()*S.N);if(safeCell(S,c)||S.food.includes(c))continue;S.food.push(c);return}
+  for(let k=0;k<30;k++){const c=Math.floor(Math.random()*S.N);if(safeCell(S,c)||S.ev[c]||S.food.includes(c))continue;S.food.push(c);return}
 }
 const die6=()=>1+Math.floor(Math.random()*6);
 const clamp6=x=>Math.max(1,Math.min(6,x));
@@ -429,26 +445,60 @@ function fatalLeft(S,pi){
   if(S.turn===pi){S.again=false;S.stage='roll';S.twice=0;S.cut=S.cut.filter(x=>x!==pi);nextTurn(S)}
 }
 /* ================= ЛЮДИ ================= */
-const HAIR={tam:'#1b1210',nas:'#6b3f22',ahr:'#141414',mak:'#3b2a1d',dan:'#0f0f12',nar:'#241613',kad:'#2b1a10',sit:'#4a2a1a',sho:'#1a1a1a'};
-const SKIN={tam:'#f3c9a5',nas:'#f6d2b0',ahr:'#e8b98f',mak:'#e8b98f',dan:'#f6d9b8',nar:'#f1c7a0',kad:'#e3b184',sit:'#f3c9a5',sho:'#e8b98f'};
-function hairSVG(h){
-  const c=HAIR[h];
+const HAIR={tam:'#14100f',nas:'#8a4b24',ahr:'#15120f',mak:'#3b2a1d',dan:'#0d0d10',nar:'#1e130f',kad:'#2a170c',sit:'#3a2216',sho:'#1a1a1a'};
+const SKIN={tam:'#f6d3b3',nas:'#f8d9ba',ahr:'#e9bc92',mak:'#eec29a',dan:'#f7dcc0',nar:'#f3cba6',kad:'#e2b186',sit:'#f5d0ae',sho:'#ebbf96'};
+function hairBack(h,c){
   switch(h){
-    case'tam':return `<path d="M-9-30a9 9 0 0 1 18 0v14l-3-3v-9h-12v9l-3 3z" fill="${c}"/>`;
-    case'nas':return `<path d="M-8.500-31a8.500 8 0 0 1 17 0z" fill="${c}"/><circle cx="0" cy="-40" r="4" fill="${c}"/>`;
-    case'ahr':return `<path d="M-8.500-31a8.500 8.500 0 0 1 17 0l-2-3h-13z" fill="${c}"/>`;
-    case'mak':return `<path d="M-9-31a9 9 0 0 1 18 0z" fill="#d94b4b"/><rect x="-9.500" y="-32" width="19" height="3" rx="1.500" fill="#b73636"/>`;
-    case'dan':return `<path d="M-9-30a9 9 0 0 1 18 0v-3h-18z" fill="${c}"/><rect x="-9" y="-33" width="18" height="5" rx="2" fill="${c}"/>`;
-    case'nar':return `<path d="M-9-30a9 9 0 0 1 18 0v15h-3v-10h-12v10h-3z" fill="${c}"/><rect x="-9" y="-33" width="18" height="2.500" fill="#e0457b"/>`;
-    case'kad':return `<circle cx="-6" cy="-35" r="4.500" fill="${c}"/><circle cx="0" cy="-37" r="4.500" fill="${c}"/><circle cx="6" cy="-35" r="4.500" fill="${c}"/>`;
-    case'sit':return `<path d="M-8.500-31a8.500 8 0 0 1 17 0z" fill="${c}"/><path d="M7-33q9 2 4 14" stroke="${c}" stroke-width="4" fill="none" stroke-linecap="round"/>`;
-    case'sho':return `<path d="M-9-31a9 8 0 0 1 18 0z" fill="#2b7de1"/><rect x="-1" y="-32" width="14" height="3" rx="1.500" fill="#2b7de1"/>`;
+    case'tam':return `<path d="M-12-36Q-13-52 0-52Q13-52 12-36L14-10Q8-8 7-14L-7-14Q-8-8-14-10Z" fill="${c}"/>`;
+    case'nar':return `<path d="M-12-36Q-13-52 0-52Q13-52 12-36L13-14Q6-10 6-16L-6-16Q-6-10-13-14Z" fill="${c}"/>`;
+    case'sit':return `<path d="M-11-36Q-12-51 0-51Q12-51 11-36L12-24L-12-24Z" fill="${c}"/><path d="M9-46Q24-48 22-30Q21-20 25-10Q15-14 17-28Q17-40 9-42Z" fill="${c}"/>`;
+    case'nas':return `<circle cx="0" cy="-55" r="6" fill="${c}"/><path d="M-11-36Q-12-51 0-51Q12-51 11-36Z" fill="${c}"/>`;
+    case'kad':return `<circle cx="-9" cy="-45" r="6" fill="${c}"/><circle cx="-4" cy="-51" r="6" fill="${c}"/><circle cx="4" cy="-51" r="6" fill="${c}"/><circle cx="9" cy="-45" r="6" fill="${c}"/><circle cx="-12" cy="-38" r="4.500" fill="${c}"/><circle cx="12" cy="-38" r="4.500" fill="${c}"/>`;
   }return '';
 }
-function person(col,h,num){
-  return `<ellipse cx="0" cy="1" rx="11" ry="3.500" fill="#0004"/><path d="M-10 0Q-11-15-6-22h12Q11-15 10 0z" fill="${col}" stroke="#0007" stroke-width="1"/><circle cy="-30" r="8" fill="${SKIN[h]}" stroke="#0005" stroke-width=".8"/>${hairSVG(h)}<circle cx="-3" cy="-30" r="1" fill="#222"/><circle cx="3" cy="-30" r="1" fill="#222"/><text y="-7" text-anchor="middle" font-size="10" font-weight="900" fill="#fff" stroke="#0006" stroke-width=".6" paint-order="stroke">${num}</text>`;
+function hairFront(h,c){
+  switch(h){
+    case'tam':return `<path d="M-11-37Q-8-46 0-45Q9-46 11-37Q4-42-2-40Q-7-39-11-37Z" fill="${c}"/>`;
+    case'nas':return `<path d="M-11-36Q-11-48 0-47Q11-48 11-36Q5-42 0-41Q-6-42-11-36Z" fill="${c}"/>`;
+    case'ahr':return `<path d="M-11-36Q-12-49 -1-48Q4-52 9-47Q13-43 11-36Q8-42 2-42Q-6-43-11-36Z" fill="${c}"/>`;
+    case'mak':return `<path d="M-12-39Q-12-53 0-53Q12-53 12-39Z" fill="#d94b4b" stroke="#0008" stroke-width=".8"/><rect x="-12.500" y="-42" width="25" height="4.500" rx="2" fill="#f4f4f4" stroke="#0006" stroke-width=".6"/>`;
+    case'dan':return `<path d="M-11.500-35Q-12-49 0-49Q12-49 11.500-35L11-39H-11Z" fill="${c}"/><rect x="-11.500" y="-47" width="23" height="9" rx="3" fill="${c}"/>`;
+    case'nar':return `<path d="M-11-37Q-9-47 0-46Q9-47 11-37Q3-41-3-40Q-8-39-11-37Z" fill="${c}"/><path d="M-11.500-41Q0-47 11.500-41L11.500-38.500Q0-44-11.500-38.500Z" fill="#e0457b"/>`;
+    case'kad':return `<path d="M-10-38Q-6-45 0-44Q6-45 10-38Q4-41 0-40Q-5-41-10-38Z" fill="${c}"/>`;
+    case'sit':return `<path d="M-11-36Q-11-48 0-47Q11-48 11-36Q4-43-2-41Q-7-40-11-36Z" fill="${c}"/>`;
+    case'sho':return `<path d="M-12-39Q-12-53 0-53Q12-53 12-39Z" fill="#2b7de1" stroke="#0008" stroke-width=".8"/><path d="M-1-40H18Q17-37 8-37H-1Z" fill="#1f5bb0" stroke="#0008" stroke-width=".8"/><circle cx="0" cy="-47" r="1.800" fill="#fff"/>`;
+  }return '';
 }
-const miniHero=(h,col)=>`<svg viewBox="-16 -46 32 50">${person(col||'#4a6cf7',h,'')}</svg>`;
+function faceSVG(h){
+  const eyes=(h==='dan')?`<path d="M-6-35h4M2-35h4" stroke="#222" stroke-width="1.800" stroke-linecap="round"/>`:`<circle cx="-4" cy="-35" r="2.600" fill="#fff"/><circle cx="4" cy="-35" r="2.600" fill="#fff"/><circle cx="-3.800" cy="-34.800" r="1.400" fill="#2a1a10"/><circle cx="4.200" cy="-34.800" r="1.400" fill="#2a1a10"/>`;
+  let mouth=`<path d="M-3.500-29Q0-26.500 3.500-29" fill="none" stroke="#8a3b2a" stroke-width="1.300" stroke-linecap="round"/>`;
+  if(h==='dan')mouth=`<path d="M-3-28.500H3" stroke="#6a3a2a" stroke-width="1.400" stroke-linecap="round"/>`;
+  if(h==='kad')mouth=`<path d="M-4.500-30Q0-24 4.500-30Z" fill="#fff" stroke="#8a3b2a" stroke-width="1"/>`;
+  if(h==='tam'||h==='sit')mouth=`<path d="M-3.500-29Q0-26 3.500-29Q0-27.800-3.500-29Z" fill="#d6284a" stroke="#d6284a" stroke-width="1.100"/>`;
+  const brow=`<path d="M-6.500-39l4-1M2.500-40l4 1" stroke="${HAIR[h]}" stroke-width="1.300" stroke-linecap="round"/>`;
+  const cheeks=`<circle cx="-7" cy="-30" r="2" fill="#ff8f9f" opacity=".45"/><circle cx="7" cy="-30" r="2" fill="#ff8f9f" opacity=".45"/>`;
+  let extra='';
+  if(h==='ahr')extra=`<path d="M-6-27Q0-21 6-27Q4-24 0-23.500Q-4-24-6-27Z" fill="#15120f" opacity=".85"/>`;
+  if(h==='nar')extra=`<circle cx="-4" cy="-35" r="4" fill="none" stroke="#333" stroke-width="1"/><circle cx="4" cy="-35" r="4" fill="none" stroke="#333" stroke-width="1"/><path d="M-0.500-35h1" stroke="#333"/>`;
+  if(h==='nas'||h==='sit')extra+=`<circle cx="-11.500" cy="-31" r="1.600" fill="#ffd23f"/><circle cx="11.500" cy="-31" r="1.600" fill="#ffd23f"/>`;
+  return eyes+brow+cheeks+mouth+extra;
+}
+function person(col,h,num){
+  const w=h==='sho'?1.3:h==='mak'?1.18:1,sk=SKIN[h],hc=HAIR[h];
+  const tc=h==='mak'?'#8d9bb0':col;
+  return `<ellipse cy="1" rx="15" ry="5.500" fill="${col}" stroke="#fff" stroke-width="1.600"/>`+
+   hairBack(h,hc)+
+   `<rect x="-6" y="-8" width="5" height="8" rx="2" fill="#2d3550"/><rect x="1" y="-8" width="5" height="8" rx="2" fill="#2d3550"/><ellipse cx="-4" cy="0" rx="5" ry="2.200" fill="#121420"/><ellipse cx="4" cy="0" rx="5" ry="2.200" fill="#121420"/>`+
+   `<path d="M${-9*w} -9Q${-11*w}-20 ${-6*w}-25H${6*w}Q${11*w}-20 ${9*w}-9Z" fill="${tc}" stroke="#0008" stroke-width="1"/>`+
+   `<path d="M${-9*w}-14Q${-13*w}-18 ${-12*w}-9" fill="${tc}" stroke="#0008" stroke-width="1"/><path d="M${9*w}-14Q${13*w}-18 ${12*w}-9" fill="${tc}" stroke="#0008" stroke-width="1"/>`+
+   (h==='mak'?`<path d="M-5-25Q0-20 5-25" fill="none" stroke="#fff" stroke-width="1.400"/>`:`<path d="M-4-25L0-18L4-25Z" fill="#fff"/><path d="M0-22L-1.500-16L0-13L1.500-16Z" fill="#26304f"/>`)+
+   (h==='nar'?`<rect x="${9*w}" y="-17" width="6" height="8" rx="1" fill="#fff" stroke="#0008" stroke-width=".7"/>`:'')+
+   (h==='sho'?`<text x="${12*w}" y="-9" font-size="9">🍔</text>`:'')+
+   `<circle cx="-11" cy="-33" r="2.400" fill="${sk}" stroke="#0007" stroke-width=".6"/><circle cx="11" cy="-33" r="2.400" fill="${sk}" stroke="#0007" stroke-width=".6"/>`+
+   `<circle cy="-34" r="11" fill="${sk}" stroke="#0008" stroke-width="1"/>`+faceSVG(h)+hairFront(h,hc)+
+   `<circle cy="-14" r="5.200" fill="#fff" opacity=".92"/><text y="-11.200" text-anchor="middle" font-size="8.500" font-weight="900" fill="#222">${num}</text>`;
+}
+const miniHero=(h,col)=>`<svg viewBox="-20 -60 40 66">${person(col||'#4a6cf7',h,'')}</svg>`;
 
 /* ================= СЕТЬ ================= */
 const $=id=>document.getElementById(id);
@@ -601,48 +651,62 @@ function autoPlay(){
 }
 
 /* ================= ДОСКА ================= */
-const ZCOL=['#cfd8f0','#d9e7d0','#f3e3c3','#e7d2ea','#cfe7ea','#f1d1cf'];
 const BOARD_ID='bd';
 let g=null,bKey='',lastPos={},animRAF=0;
 function buildBoard(S){
-  const n=S.n,N=S.N,SS=S.S,R=360,cs=Math.min(58,2*Math.PI*R/N*.86);
-  const r3=R-70-3*62,cc=Math.min(cs,2*Math.PI*r3/n*.8,54);
-  g={n,N,SS,R,cs,cc,np:S.np,C:500};
-  const ang=c=>-Math.PI/2+c*2*Math.PI/N;
-  g.cell=c=>[500+R*Math.cos(ang(c)),500+R*Math.sin(ang(c)),ang(c)];
-  g.corr=(pi,k)=>{const a=ang((pi*SS-1+N)%N),r=R-70-k*62;return [500+r*Math.cos(a),500+r*Math.sin(a),a]};
-  g.home=pi=>{const a=ang(pi*SS);return [500+445*Math.cos(a),500+445*Math.sin(a)]};
-  g.sp=Math.min(46,cs*1.2+8);
-  let h='';
-  h+=`<defs><pattern id="tile" width="50" height="50" patternUnits="userSpaceOnUse"><rect width="50" height="50" fill="#1a2552"/><path d="M0 0H50V50" fill="none" stroke="#ffffff10"/></pattern><radialGradient id="dg"><stop offset="0" stop-color="#ffe9a3"/><stop offset="1" stop-color="#d8a516"/></radialGradient></defs>`;
-  h+=`<rect x="-30" y="-30" width="1060" height="1060" fill="url(#tile)"/>`;
-  h+=`<circle cx="500" cy="500" r="${R+cs*.8}" fill="#10183b" stroke="#ffffff22" stroke-width="2"/>`;
-  /* зоны */
-  for(let z=0;z<6;z++){
-    const a=-Math.PI/2+(z+.5)*2*Math.PI/6,r=R-40-(n>6?0:0);
-    const x=500+(R-150)*Math.cos(a),y=500+(R-150)*Math.sin(a);
-    h+=`<text x="${x}" y="${y}" text-anchor="middle" font-size="22" font-weight="800" fill="#ffffff22">${ZONES[z]}</text>`;
+  const n=S.n,NA=S.NA,K=S.K,M=S.M,N=S.N,np=S.np;
+  /* r0 — радиус центра в клетках: соседние лучи должны смыкаться */
+  let r0=1;for(;r0<12;r0+=.05){const a1=Math.atan2(-1,r0),d=Math.hypot(r0,1),dd=2*d*Math.sin(Math.PI/NA+a1);if(dd>=1.0&&Math.PI/NA+a1>0)break}
+  const axisYard=NA>=8,Yw=Math.max(2.6,np*1.0+.8);
+  let ext;
+  if(axisYard)ext=r0+K+1+.5+Yw+.4; else{const rho=(1.8+Yw/2)/Math.sin(Math.PI/NA);ext=Math.max(r0+K+1,rho+Yw*.75)}
+  const cs=Math.min(58,470/ext);
+  g={n,NA,K,M,N,np,cs,r0,Yw,axisYard,C:500};
+  const th=a=>-Math.PI/2+a*2*Math.PI/NA;
+  g.th=th;
+  const xy=(a,u,v)=>{const t=th(a),r=(r0+u+.5)*cs,dx=Math.cos(t),dy=Math.sin(t);return [500+r*dx-v*cs*dy,500+r*dy+v*cs*dx,t]};
+  g.cellXY=c=>{const a=Math.floor(c/M),k=c%M;let u,v;if(k<K){u=k;v=-1}else if(k===K){u=K-1;v=0}else{u=2*K-k;v=1;}return xy(a,u,v)};
+  g.corrXY=(pi,j)=>xy(S.players[pi].arm,K-2-j,0);
+  g.yard=pi=>{const a=S.players[pi].arm;let t,r;if(axisYard){t=th(a);r=(r0+K+1)*cs+Yw*cs/2+.5*cs;return [500+r*Math.cos(t)-1.2*cs*Math.sin(t),500+r*Math.sin(t)+1.2*cs*Math.cos(t)]}
+    t=th(a)+Math.PI/NA;r=(1.8+Yw/2)/Math.sin(Math.PI/NA)*cs;return [500+r*Math.cos(t),500+r*Math.sin(t)]};
+  g.sp=Math.min(cs*1.05,52);
+  const owner={};S.players.forEach((P,i)=>owner[P.arm]=i);
+  let h=`<defs><pattern id="tile" width="60" height="60" patternUnits="userSpaceOnUse"><rect width="60" height="60" fill="#1b2556"/><path d="M0 0H60V60" fill="none" stroke="#ffffff0d"/></pattern></defs><rect x="-30" y="-30" width="1060" height="1060" fill="url(#tile)"/>`;
+  /* пол-звезда */
+  for(let a=0;a<NA;a++){
+    const t=th(a),o=owner[a],col=o!=null?COLS12[o]:'#8791b8';
+    const x0=500+r0*cs*Math.cos(t),y0=500+r0*cs*Math.sin(t);
+    h+=`<g transform="translate(500 500) rotate(${t*180/Math.PI})"><rect x="${(r0-.5)*cs}" y="${-1.65*cs}" width="${(K+1.3)*cs}" height="${3.3*cs}" rx="${cs*.3}" fill="${col}" fill-opacity=".16" stroke="${col}" stroke-opacity=".5" stroke-width="2"/></g>`;
+  }
+  h+=`<circle cx="500" cy="500" r="${(r0+.1)*cs}" fill="#243071" stroke="#ffffff33" stroke-width="2"/>`;
+  /* кольцо */
+  for(let c=0;c<N;c++){
+    const [x,y,t]=g.cellXY(c),a=Math.floor(c/M),k=c%M,o=owner[a];
+    const isSt=k===K+2,isTip=k===K,ev=S.ev[c];
+    const fill=isSt&&o!=null?COLS12[o]:'#f4f6ff';
+    h+=`<rect x="${-cs*.47}" y="${-cs*.47}" width="${cs*.94}" height="${cs*.94}" rx="${cs*.16}" transform="translate(${x} ${y}) rotate(${t*180/Math.PI+90})" fill="${fill}" stroke="#1a2248" stroke-width="1.800"/>`;
+    if(isTip)h+=`<text x="${x}" y="${y+cs*.2}" text-anchor="middle" font-size="${cs*.58}" fill="#e9a900">★</text>`;
+    else if(isSt)h+=`<text x="${x}" y="${y+cs*.22}" text-anchor="middle" font-size="${cs*.6}" fill="#fff" stroke="#0006" stroke-width="1" paint-order="stroke" transform="rotate(${(t*180/Math.PI+90)+0} ${x} ${y})">➤</text>`;
+    if(ev){const e=EV.find(q=>q.id===ev);h+=`<text x="${x}" y="${y+cs*.22}" text-anchor="middle" font-size="${cs*.58}">${e.ic}</text>`}
   }
   /* коридоры */
   for(let i=0;i<n;i++){
     const col=COLS12[i];
-    for(let k=0;k<4;k++){const [x,y,a]=g.corr(i,k);h+=`<rect x="${-cc/2}" y="${-cc/2}" width="${cc}" height="${cc}" rx="${cc*.2}" transform="translate(${x} ${y}) rotate(${a*180/Math.PI+90})" fill="${col}" fill-opacity="${.35+k*.12}" stroke="${col}" stroke-width="2"/>`}
+    for(let j=0;j<K-1;j++){const [x,y,t]=g.corrXY(i,j);h+=`<rect x="${-cs*.47}" y="${-cs*.47}" width="${cs*.94}" height="${cs*.94}" rx="${cs*.16}" transform="translate(${x} ${y}) rotate(${t*180/Math.PI+90})" fill="${col}" stroke="#fff" stroke-width="2"/>`}
   }
-  /* кольцо */
-  for(let c=0;c<N;c++){
-    const [x,y,a]=g.cell(c),z=Math.floor(c*6/N),st=c%SS===0,mid=!st&&c%SS===(SS>>1);
-    const own=st?COLS12[c/SS]:null;
-    h+=`<rect x="${-cs/2}" y="${-cs/2}" width="${cs}" height="${cs}" rx="${cs*.18}" transform="translate(${x} ${y}) rotate(${a*180/Math.PI+90})" fill="${own||ZCOL[z]}" stroke="${own?'#fff':'#0006'}" stroke-width="${own?3:1.5}"/>`;
-    if(mid)h+=`<text x="${x}" y="${y+cs*.22}" text-anchor="middle" font-size="${cs*.62}">☕</text>`;
-    else if(st)h+=`<text x="${x}" y="${y+cs*.22}" text-anchor="middle" font-size="${cs*.5}" fill="#fff">⌂</text>`;
+  /* центр: цветные лепестки */
+  for(let a=0;a<NA;a++){
+    const t0=th(a)-Math.PI/NA,t1=th(a)+Math.PI/NA,R=(r0-.05)*cs,o=owner[a],col=o!=null?COLS12[o]:'#5a6490';
+    h+=`<path d="M500 500L${500+R*Math.cos(t0)} ${500+R*Math.sin(t0)}A${R} ${R} 0 0 1 ${500+R*Math.cos(t1)} ${500+R*Math.sin(t1)}Z" fill="${col}" stroke="#fff" stroke-width="2"/>`;
   }
-  /* центр */
-  h+=`<circle cx="500" cy="500" r="62" fill="url(#dg)" stroke="#fff" stroke-width="3"/><text x="500" y="494" text-anchor="middle" font-size="15" font-weight="900" fill="#4a3300">КАБИНЕТ</text><text x="500" y="514" text-anchor="middle" font-size="15" font-weight="900" fill="#4a3300">ДИРЕКТОРА</text>`;
-  /* дома */
+  h+=`<circle cx="500" cy="500" r="${cs*.75}" fill="#ffe28a" stroke="#fff" stroke-width="3"/><text x="500" y="${500+cs*.22}" text-anchor="middle" font-size="${cs*.7}">👔</text>`;
+  /* дворы */
   for(let i=0;i<n;i++){
-    const [x,y]=g.home(i),w=S.np*g.sp+18,hh=g.sp*1.1+30;
-    h+=`<g id="hm${i}"><rect x="${x-w/2}" y="${y-hh/2}" width="${w}" height="${hh}" rx="14" fill="${COLS12[i]}" fill-opacity=".28" stroke="${COLS12[i]}" stroke-width="3"/><text id="hn${i}" x="${x}" y="${y+hh/2+18}" text-anchor="middle" font-size="17" font-weight="800" fill="#fff"></text></g>`;
+    const [x,y]=g.yard(i),w=Yw*cs,hh=Math.max(2.4*cs,w*.72);
+    h+=`<g id="hm${i}"><rect x="${x-w/2}" y="${y-hh/2}" width="${w}" height="${hh}" rx="${cs*.5}" fill="${COLS12[i]}" fill-opacity=".35" stroke="${COLS12[i]}" stroke-width="4"/><text id="hn${i}" x="${x}" y="${y+hh/2+cs*.55}" text-anchor="middle" font-size="${Math.max(15,cs*.4)}" font-weight="800" fill="#fff" stroke="#0008" stroke-width="3" paint-order="stroke"></text></g>`;
   }
+  /* декор */
+  if(!axisYard)for(let a=0;a<NA;a++){if(owner[a]!=null&&NA>n)continue}
   h+=`<g id="dyn"></g><g id="pwl"></g>`;
   $(BOARD_ID).innerHTML=`<svg viewBox="-30 -30 1060 1060" id="sv">${h}</svg>`;
   $('sv').addEventListener('click',e=>{
@@ -655,39 +719,39 @@ function buildBoard(S){
 }
 function pawnXY(S,pi,t){
   const p=S.players[pi].pw[t];
-  if(p===-1||p===-2){const [x,y]=g.home(pi);return [x+(t-(S.np-1)/2)*g.sp,y-4,'h'+pi+'-'+t]}
-  if(p>=S.L){const a=-Math.PI/2+(pi*S.S-1)*2*Math.PI/S.N;return [500+34*Math.cos(a)+(t-(S.np-1)/2)*8,500+34*Math.sin(a)+14,'g'+pi+'-'+t]}
-  if(p>S.N-2){const [x,y]=g.corr(pi,p-(S.N-1));return [x,y+g.cc*.28,'k'+pi+'-'+p]}
-  const [x,y]=g.cell(cellOf(S,pi,p));return [x,y+g.cs*.3,'c'+cellOf(S,pi,p)];
+  if(p===-1||p===-2){const [x,y]=g.yard(pi);return [x+(t-(S.np-1)/2)*g.sp*.95,y+g.cs*.4,'h'+pi+'-'+t]}
+  if(p>=S.L){const a=g.th(S.players[pi].arm);return [500+g.cs*.38*Math.cos(a)+(t-(S.np-1)/2)*g.cs*.25,500+g.cs*.38*Math.sin(a)+g.cs*.3,'g'+pi+'-'+t]}
+  if(p>S.N-3){const [x,y]=g.corrXY(pi,p-(S.N-2));return [x,y+g.cs*.3,'k'+pi+'-'+p]}
+  const c=cellOf(S,pi,p),[x,y]=g.cellXY(c);return [x,y+g.cs*.3,'c'+c];
 }
 function drawBoard(S,me){
-  const key=S.n+'-'+S.N+'-'+S.np; if(key!==bKey){bKey=key;lastPos={};buildBoard(S)}
+  const key=S.n+'-'+S.N+'-'+S.np+'-'+Object.keys(S.ev).length; if(key!==bKey){bKey=key;lastPos={};buildBoard(S)}
   for(let i=0;i<S.n;i++){const e=$('hn'+i);if(e)e.textContent=S.players[i].name+(S.players[i].gone?' (вышел)':'');const hm=$('hm'+i);if(hm)hm.style.opacity=S.players[i].gone?.35:1}
   const mine=S.turn===me&&S.stage==='move'?validMoves(S,me,S.die):[];
   const share=S.turn===me&&S.stage==='share'?S.players[me].pw.map((q,k)=>k).filter(k=>k!==S.shareT&&S.players[me].pw[k]>=0&&S.players[me].pw[k]<S.L&&S.players[me].pw[k]+S.shareD<=S.L):[];
   /* еда, ловушки */
   let d='';
-  S.food.forEach(c=>{const [x,y]=g.cell(c);d+=`<text x="${x}" y="${y+g.cs*.24}" text-anchor="middle" font-size="${g.cs*.7}">${FOODS[c%FOODS.length]}</text>`});
-  if(me>=0)S.players[me].traps.forEach(c=>{const [x,y]=g.cell(c);d+=`<circle cx="${x}" cy="${y}" r="${g.cs*.5}" fill="#ff4d4d33" stroke="#ff4d4d" stroke-width="2" stroke-dasharray="4 3"/><text x="${x}" y="${y+g.cs*.2}" text-anchor="middle" font-size="${g.cs*.55}">🪤</text>`});
+  S.food.forEach(c=>{const [x,y]=g.cellXY(c);d+=`<text x="${x}" y="${y+g.cs*.24}" text-anchor="middle" font-size="${g.cs*.7}">${FOODS[c%FOODS.length]}</text>`});
+  if(me>=0)S.players[me].traps.forEach(c=>{const [x,y]=g.cellXY(c);d+=`<circle cx="${x}" cy="${y}" r="${g.cs*.5}" fill="#ff4d4d33" stroke="#ff4d4d" stroke-width="2" stroke-dasharray="4 3"/><text x="${x}" y="${y+g.cs*.2}" text-anchor="middle" font-size="${g.cs*.55}">🪤</text>`});
   $('dyn').innerHTML=d;
   /* фишки */
   const items=[],stack={};
   S.players.forEach((P,pi)=>{if(P.gone)return;P.pw.forEach((p,t)=>{const [x,y,k]=pawnXY(S,pi,t);(stack[k]=stack[k]||[]).push({pi,t,x,y,k})})});
   Object.values(stack).forEach(a=>{a.forEach((o,j)=>{if(a.length>1&&!o.k.startsWith('h')){const ang=j*2*Math.PI/a.length-1;o.x+=Math.cos(ang)*g.cs*.28;o.y+=Math.sin(ang)*g.cs*.2}items.push(o)})});
   items.sort((a,b)=>a.y-b.y);
-  const sc=Math.max(.8,Math.min(1.5,g.cs*1.15/38));
+  const sc=Math.max(.5,g.cs*1.3/50);
   let h='';const pos={};
   items.forEach(o=>{
     const P=S.players[o.pi],id=o.pi+'-'+o.t,p=P.pw[o.t],col=COLS12[o.pi];
     const can=o.pi===me&&(mine.includes(o.t)||share.includes(o.t));
     let fx='';
-    if(P.th[o.t]>0)fx+=`<circle cy="-18" r="24" fill="none" stroke="#ff4d4d" stroke-width="3"/>`;
-    else if(P.sh[o.t]>0)fx+=`<circle cy="-18" r="24" fill="#ffd23f22" stroke="#ffd23f" stroke-width="3" stroke-dasharray="5 3"/>`;
-    if(P.dbl[o.t]>0)fx+=`<text y="-46" text-anchor="middle" font-size="14">⚡</text>`;
+    if(P.th[o.t]>0)fx+=`<circle cy="-24" r="27" fill="none" stroke="#ff4d4d" stroke-width="3"/>`;
+    else if(P.sh[o.t]>0)fx+=`<circle cy="-24" r="27" fill="#ffd23f22" stroke="#ffd23f" stroke-width="3" stroke-dasharray="5 3"/>`;
+    if(P.dbl[o.t]>0)fx+=`<text y="-60" text-anchor="middle" font-size="14">⚡</text>`;
     if(p===-2)fx+=`<text y="-14" text-anchor="middle" font-size="18">🔥</text>`;
-    if(can)fx+=`<circle cy="-18" r="26" fill="#ffe94d33" stroke="#ffe94d" stroke-width="4"/>`;
+    if(can)fx+=`<circle cy="-24" r="29" fill="#ffe94d33" stroke="#ffe94d" stroke-width="4"/>`;
     const prev=lastPos[id]||[o.x,o.y];pos[id]=[o.x,o.y];
-    h+=`<g id="pw${id}" data-pt="${o.pi===me?o.t:''}" transform="translate(${prev[0]} ${prev[1]}) scale(${sc})" opacity="${p===-2?.45:1}" style="cursor:${can?'pointer':'default'}"><circle cy="-18" r="${can?30:22}" fill="#0000" />${fx}${person(col,P.hero,o.t+1)}</g>`;
+    h+=`<g id="pw${id}" data-pt="${o.pi===me?o.t:''}" transform="translate(${prev[0]} ${prev[1]}) scale(${sc})" opacity="${p===-2?.45:1}" style="cursor:${can?'pointer':'default'}"><circle cy="-22" r="${can?32:24}" fill="#0000" />${fx}${person(col,P.hero,o.t+1)}</g>`;
   });
   $('pwl').innerHTML=h;
   /* плавное перемещение */
@@ -811,7 +875,7 @@ $('bStart').onclick=()=>send({t:'start'});
 $('bLeave').onclick=()=>{ if(!isHost) send({t:'bye'}); setTimeout(clientCleanup,100) };
 $('bShare').onclick=()=>{const u=location.origin+location.pathname+'?join='+code;try{navigator.clipboard.writeText(u);toast('Ссылка скопирована')}catch(e){toast(u)}};
 $('bHeroes').onclick=()=>{
-  $('mHeroBox').innerHTML='<div style="font-weight:900;font-size:18px;margin-bottom:6px">Герои</div>'+HEROES.map(h=>`<div class="hrow">${heroInfoHTML(h.id)}</div>`).join('')+'<button class="opt" id="hclose">Закрыть</button>';
+  $('mHeroBox').innerHTML='<div style="font-weight:900;font-size:18px;margin-bottom:6px">Герои</div>'+HEROES.map(h=>`<div class="hrow">${heroInfoHTML(h.id)}</div>`).join('')+'<div style="font-weight:900;font-size:18px;margin:14px 0 6px">Клетки поля</div><div class="hrow">★ — безопасная клетка, там съесть нельзя. ➤ цветная — старт игрока.</div>'+EV.map(e=>`<div class="hrow">${e.ic} <b>${e.n}</b> — ${e.d}</div>`).join('')+'<div class="hrow">🍕🍩🍱 Еда — монета тому, кто наступит.</div><button class="opt" id="hclose">Закрыть</button>';
   $('mHero').style.display='grid';$('hclose').onclick=()=>$('mHero').style.display='none';
 };
 const jq=qp.get('join'); if(jq){$('cin').value=jq.toUpperCase().slice(0,4)}
