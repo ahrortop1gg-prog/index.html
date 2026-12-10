@@ -61,12 +61,13 @@ h1 span{background:linear-gradient(90deg,#fff,#ffb3cc);-webkit-background-clip:t
 .deckbox .cnt{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;z-index:3;font-weight:800;font-size:14px;text-shadow:0 1px 4px #000}
 .tsuit{position:absolute;left:12px;top:calc(var(--cw)*.87 + 18px);width:32px;height:32px;z-index:2}
 .table{display:flex;flex-wrap:wrap;gap:calc(var(--tw)*.3) calc(var(--tw)*.3);justify-content:center;align-content:center;padding:4px;max-width:100%}
-.pair{position:relative;width:calc(var(--tw)*1.28);height:calc(var(--tw)*1.62);cursor:default;animation:drop .35s cubic-bezier(.2,.9,.3,1.2)}
+.pair{position:relative;width:calc(var(--tw)*1.28);height:calc(var(--tw)*1.62);cursor:default;animation:fade .25s}
+@keyframes fade{from{opacity:0}to{opacity:1}}
 @keyframes drop{from{transform:translateY(-30px) scale(1.15);opacity:0}to{transform:none;opacity:1}}
 .pair .a,.pair .d{position:absolute;left:0;top:0;width:var(--tw)}
-.pair .d{left:calc(var(--tw)*.28);top:calc(var(--tw)*.22);transform:rotate(9deg);animation:drop .35s}
+.pair .d{left:calc(var(--tw)*.28);top:calc(var(--tw)*.22);transform:rotate(9deg);animation:fade .25s}
 .pair.target{cursor:pointer}
-.pair.target .a{filter:drop-shadow(0 0 8px #4cc2ff);animation:pulse 1s infinite}
+.pair.target .a svg{box-shadow:0 0 0 3px #4cc2ff,0 0 16px #4cc2ff}
 @keyframes pulse{50%{transform:translateY(-5px)}}
 .empty{color:#cfeee3;text-align:center;font-size:14px;padding:20px}
 .msg{min-height:24px;text-align:center;font-weight:800;font-size:15px;color:#fff;text-shadow:0 1px 6px #000}
@@ -77,12 +78,15 @@ h1 span{background:linear-gradient(90deg,#fff,#ffb3cc);-webkit-background-clip:t
 .hand .c{flex:none;width:var(--hw,var(--cw));margin-left:calc(var(--hw,var(--cw))*-.36);transition:transform .15s;cursor:pointer;position:relative}
 .hand .c:first-child{margin-left:0}
 .hand .c.ok{transform:translateY(-14px)}
-.hand .c.ok svg{filter:drop-shadow(0 0 8px #36e0a0cc)}
-.hand .c.no{filter:brightness(.78) saturate(.85)}
+.hand .c.ok svg{box-shadow:0 0 0 2px #36e0a0,0 0 14px #36e0a0}
+
 .hand .c.sel{transform:translateY(-26px);z-index:5}
-.hand .c.sel svg{filter:drop-shadow(0 0 11px #4cc2ff)}
-.hand .c.new{animation:drop .4s}
-svg.card{display:block;width:100%;height:auto;filter:drop-shadow(0 3px 4px #0006)}
+.hand .c.sel svg{box-shadow:0 0 0 2px #4cc2ff,0 0 16px #4cc2ff}
+
+svg.card{display:block;width:100%;height:auto;border-radius:10%/7%;box-shadow:0 3px 7px #0008}
+.hand .c.no::after{content:'';position:absolute;inset:0;border-radius:10%/7%;background:rgba(10,12,30,.3);pointer-events:none}
+html.fr #app{padding-top:calc(52px + env(safe-area-inset-top))}
+
 #toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%);background:#000c;border:1px solid var(--line);padding:10px 16px;border-radius:14px;font-weight:600;z-index:90;display:none;max-width:90vw;text-align:center}
 #over{position:fixed;inset:0;background:#000b;backdrop-filter:blur(6px);display:none;place-items:center;z-index:80;padding:20px}
 #over .box{max-width:380px;width:100%;text-align:center}
@@ -91,6 +95,7 @@ svg.card{display:block;width:100%;height:auto;filter:drop-shadow(0 3px 4px #0006
 </style>
 </head>
 <body>
+<script>if(self!==top)document.documentElement.classList.add('fr')</script>
 <div class="wave"></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
 <defs>

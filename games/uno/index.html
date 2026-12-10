@@ -50,7 +50,7 @@ input:focus{border-color:#8b5cf6}
 .pile{position:relative;width:var(--cw);height:calc(var(--cw)*1.5);z-index:1}
 .pile .c{position:absolute;left:0;top:0;width:100%}
 .draw{cursor:pointer}
-.draw.can{filter:drop-shadow(0 0 12px #ffd23f);animation:bob 1.2s infinite}
+.draw.can .c:last-of-type svg{box-shadow:0 0 0 2px #ffd23f,0 0 18px #ffd23f}.draw.can{animation:bob 1.2s infinite}
 @keyframes bob{50%{transform:translateY(-6px)}}
 .pile .cnt{position:absolute;left:50%;bottom:-22px;transform:translateX(-50%);font-size:12px;font-weight:800;color:var(--mut)}
 .disc .c.top{animation:land .45s cubic-bezier(.2,.9,.3,1.25)}
@@ -62,10 +62,13 @@ input:focus{border-color:#8b5cf6}
 .hand{scrollbar-width:none}.hand::-webkit-scrollbar{display:none}.hand .c{flex:none;width:var(--hw,var(--cw));margin-left:calc(var(--hw,var(--cw))*-.3);transition:transform .15s;cursor:pointer;position:relative}
 .hand .c:first-child{margin-left:0}.hand .c:last-child{margin-right:8px}
 .hand .c.ok{transform:translateY(-16px)}.hand .c.ok:active{transform:translateY(-24px)}
-.hand .c.ok svg{filter:drop-shadow(0 0 9px #fff9)}
-.hand .c.no{filter:brightness(.68) saturate(.8)}
-.hand .c.new{animation:land .45s}
-svg.card{display:block;width:100%;height:auto;filter:drop-shadow(0 4px 5px #0007)}
+.hand .c.ok svg{box-shadow:0 0 0 2px #fff,0 0 16px #fffa}
+
+
+svg.card{display:block;width:100%;height:auto;border-radius:13%/9%;box-shadow:0 4px 8px #0008}
+.hand .c.no::after{content:'';position:absolute;inset:0;border-radius:13%/9%;background:rgba(10,12,30,.35);pointer-events:none}
+html.fr #app{padding-top:calc(52px + env(safe-area-inset-top))}
+
 #toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%);background:#000d;border:1px solid var(--line);padding:10px 16px;border-radius:14px;font-weight:600;z-index:90;display:none;max-width:90vw;text-align:center}
 #pick,#over{position:fixed;inset:0;background:#000b;backdrop-filter:blur(8px);display:none;place-items:center;z-index:80;padding:20px}
 .colors{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
@@ -79,6 +82,7 @@ svg.card{display:block;width:100%;height:auto;filter:drop-shadow(0 4px 5px #0007
 </style>
 </head>
 <body>
+<script>if(self!==top)document.documentElement.classList.add('fr')</script>
 <div class="dots"></div>
 <div id="app">
   <div id="lobby">
