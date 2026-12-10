@@ -658,20 +658,20 @@ function buildBoard(S){
   /* r0 — радиус центра в клетках: соседние лучи должны смыкаться */
   let r0=1;for(;r0<12;r0+=.05){const a1=Math.atan2(-1,r0),d=Math.hypot(r0,1),dd=2*d*Math.sin(Math.PI/NA+a1);if(dd>=1.0&&Math.PI/NA+a1>0)break}
   const axisYard=NA>=8,Yw=Math.max(2.6,np*1.0+.8);
-  let ext;
-  if(axisYard)ext=r0+K+1+.5+Yw+.4; else{const rho=(1.8+Yw/2)/Math.sin(Math.PI/NA);ext=Math.max(r0+K+1,rho+Yw*.75)}
-  const cs=Math.min(58,470/ext);
-  g={n,NA,K,M,N,np,cs,r0,Yw,axisYard,C:500};
+  let ext=r0+K+1.2;
+  if(axisYard)ext=r0+K+1+.3+Yw+.2; else{const rho=(1.8+Yw/2)/Math.sin(Math.PI/NA);for(let a=0;a<NA;a++){const t=-Math.PI/2+a*2*Math.PI/NA+Math.PI/NA;ext=Math.max(ext,rho*Math.max(Math.abs(Math.cos(t)),Math.abs(Math.sin(t)))+Yw*.75)}}
+  const cs=50,half=ext*cs+cs*.9;
+  g={n,NA,K,M,N,np,cs,r0,Yw,axisYard,C:500,half};
   const th=a=>-Math.PI/2+a*2*Math.PI/NA;
   g.th=th;
   const xy=(a,u,v)=>{const t=th(a),r=(r0+u+.5)*cs,dx=Math.cos(t),dy=Math.sin(t);return [500+r*dx-v*cs*dy,500+r*dy+v*cs*dx,t]};
   g.cellXY=c=>{const a=Math.floor(c/M),k=c%M;let u,v;if(k<K){u=k;v=-1}else if(k===K){u=K-1;v=0}else{u=2*K-k;v=1;}return xy(a,u,v)};
   g.corrXY=(pi,j)=>xy(S.players[pi].arm,K-2-j,0);
-  g.yard=pi=>{const a=S.players[pi].arm;let t,r;if(axisYard){t=th(a);r=(r0+K+1)*cs+Yw*cs/2+.5*cs;return [500+r*Math.cos(t)-1.2*cs*Math.sin(t),500+r*Math.sin(t)+1.2*cs*Math.cos(t)]}
+  g.yard=pi=>{const a=S.players[pi].arm;let t,r;if(axisYard){t=th(a);r=(r0+K+1)*cs+Yw*cs/2+.3*cs;return [500+r*Math.cos(t)-1.2*cs*Math.sin(t),500+r*Math.sin(t)+1.2*cs*Math.cos(t)]}
     t=th(a)+Math.PI/NA;r=(1.8+Yw/2)/Math.sin(Math.PI/NA)*cs;return [500+r*Math.cos(t),500+r*Math.sin(t)]};
   g.sp=Math.min(cs*1.05,52);
   const owner={};S.players.forEach((P,i)=>owner[P.arm]=i);
-  let h=`<defs><pattern id="tile" width="60" height="60" patternUnits="userSpaceOnUse"><rect width="60" height="60" fill="#1b2556"/><path d="M0 0H60V60" fill="none" stroke="#ffffff0d"/></pattern></defs><rect x="-30" y="-30" width="1060" height="1060" fill="url(#tile)"/>`;
+  let h=`<defs><pattern id="tile" width="60" height="60" patternUnits="userSpaceOnUse"><rect width="60" height="60" fill="#1b2556"/><path d="M0 0H60V60" fill="none" stroke="#ffffff0d"/></pattern></defs><rect x="-1500" y="-1500" width="4000" height="4000" fill="url(#tile)"/>`;
   /* пол-звезда */
   for(let a=0;a<NA;a++){
     const t=th(a),o=owner[a],col=o!=null?COLS12[o]:'#8791b8';
@@ -686,7 +686,7 @@ function buildBoard(S){
     const fill=isSt&&o!=null?COLS12[o]:'#f4f6ff';
     h+=`<rect x="${-cs*.47}" y="${-cs*.47}" width="${cs*.94}" height="${cs*.94}" rx="${cs*.16}" transform="translate(${x} ${y}) rotate(${t*180/Math.PI+90})" fill="${fill}" stroke="#1a2248" stroke-width="1.800"/>`;
     if(isTip)h+=`<text x="${x}" y="${y+cs*.2}" text-anchor="middle" font-size="${cs*.58}" fill="#e9a900">★</text>`;
-    else if(isSt)h+=`<text x="${x}" y="${y+cs*.22}" text-anchor="middle" font-size="${cs*.6}" fill="#fff" stroke="#0006" stroke-width="1" paint-order="stroke" transform="rotate(${(t*180/Math.PI+90)+0} ${x} ${y})">➤</text>`;
+    else if(isSt&&o!=null)h+=`<text x="${x}" y="${y+cs*.22}" text-anchor="middle" font-size="${cs*.6}" fill="#fff" stroke="#0006" stroke-width="1" paint-order="stroke" transform="rotate(${t*180/Math.PI+180} ${x} ${y})">➤</text>`;
     if(ev){const e=EV.find(q=>q.id===ev);h+=`<text x="${x}" y="${y+cs*.22}" text-anchor="middle" font-size="${cs*.58}">${e.ic}</text>`}
   }
   /* коридоры */
@@ -708,7 +708,7 @@ function buildBoard(S){
   /* декор */
   if(!axisYard)for(let a=0;a<NA;a++){if(owner[a]!=null&&NA>n)continue}
   h+=`<g id="dyn"></g><g id="pwl"></g>`;
-  $(BOARD_ID).innerHTML=`<svg viewBox="-30 -30 1060 1060" id="sv">${h}</svg>`;
+  $(BOARD_ID).innerHTML=`<svg viewBox="${500-g.half} ${500-g.half} ${2*g.half} ${2*g.half}" id="sv">${h}</svg>`;
   $('sv').addEventListener('click',e=>{
     const el=e.target.closest('[data-pt]'); if(!el||!V||!V.S) return;
     const S=V.S,me=S.players.findIndex(p=>p.id===V.me); if(me<0||S.turn!==me) return;
@@ -739,7 +739,7 @@ function drawBoard(S,me){
   S.players.forEach((P,pi)=>{if(P.gone)return;P.pw.forEach((p,t)=>{const [x,y,k]=pawnXY(S,pi,t);(stack[k]=stack[k]||[]).push({pi,t,x,y,k})})});
   Object.values(stack).forEach(a=>{a.forEach((o,j)=>{if(a.length>1&&!o.k.startsWith('h')){const ang=j*2*Math.PI/a.length-1;o.x+=Math.cos(ang)*g.cs*.28;o.y+=Math.sin(ang)*g.cs*.2}items.push(o)})});
   items.sort((a,b)=>a.y-b.y);
-  const sc=Math.max(.5,g.cs*1.3/50);
+  const sc=Math.max(.5,g.cs*1.5/50);
   let h='';const pos={};
   items.forEach(o=>{
     const P=S.players[o.pi],id=o.pi+'-'+o.t,p=P.pw[o.t],col=COLS12[o.pi];
