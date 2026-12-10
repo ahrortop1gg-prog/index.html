@@ -44,7 +44,7 @@ h1 span{background:linear-gradient(90deg,#fff,#ffb3cc);-webkit-background-clip:t
 #game{display:none;flex:1;min-height:0;flex-direction:column;gap:6px}
 .top{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut)}
 .top .sp{flex:1}
-.badge{padding:5px 11px;border-radius:99px;background:rgba(255,255,255,.09);border:1px solid var(--line);font-weight:700;color:var(--tx);font-size:12px}
+.badge{white-space:nowrap;padding:5px 10px;border-radius:99px;background:rgba(255,255,255,.09);border:1px solid var(--line);font-weight:700;color:var(--tx);font-size:12px}
 .opps{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 .opp{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;border-radius:16px;background:rgba(255,255,255,.07);border:2px solid transparent;transition:.2s;min-width:0}
 .opp.att{border-color:#ff9d3d;box-shadow:0 0 20px -6px #ff9d3d}
@@ -430,14 +430,14 @@ function render(){
   }
   const meI=myIdx(), P=V.players, me=P[meI];
   $('gmode').textContent=V.mode==='transfer'?'Переводной':'Классический';
-  $('gcode').textContent='Стол '+V.code;
+  $('gcode').textContent=V.code;
   $('gdisc').textContent=V.discardN?'бито: '+V.discardN:'';
   const thr=V.stage===1?V.nb:V.att;
   // оппоненты
   $('opps').innerHTML=P.filter(p=>p.id!==V.me).map(p=>`<div class="opp ${p.id===thr?'att':''} ${p.id===V.def?'def':''} ${p.out?'out':''}">${avatar(p.name,34)}<div><div class="nm">${esc(p.name)}</div><div class="ct"><span class="mini">${backSVG()}</span>${p.out?'вышел':p.n}${p.id===thr?(V.stage?' · подкидывает':' · атака'):''}${p.id===V.def?' · защита':''}</div></div></div>`).join('');
   // колода
   const tc=V.trumpCard;
-  $('gdeck').innerHTML=`<svg viewBox="0 0 32 32" width="18" height="18" style="background:#fffdf6;border-radius:50%;padding:2px"><use href="#s${V.trump}" fill="${SUITS[V.trump].c}"/></svg>козырь · колода ${V.deckN}`;
+  $('gdeck').innerHTML=`<svg viewBox="0 0 32 32" width="18" height="18" style="background:#fffdf6;border-radius:50%;padding:2px"><use href="#s${V.trump}" fill="${SUITS[V.trump].c}"/></svg>${V.deckN}`;
   // стол
   const imDef=V.me===V.def, imAtt=V.me===thr;
   const targets=sel&&imDef&&!V.taking?V.table.map((t,i)=>(!t.d&&canBeat(t.a,sel,V.trump))?i:-1).filter(x=>x>=0):[];
