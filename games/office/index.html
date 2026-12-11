@@ -445,26 +445,28 @@ function fatalLeft(S,pi){
   if(S.turn===pi){S.again=false;S.stage='roll';S.twice=0;S.cut=S.cut.filter(x=>x!==pi);nextTurn(S)}
 }
 /* ================= ЛЮДИ ================= */
-const HAIR={tam:'#14100f',nas:'#8a4b24',ahr:'#15120f',mak:'#3b2a1d',dan:'#0d0d10',nar:'#1e130f',kad:'#2a170c',sit:'#3a2216',sho:'#1a1a1a'};
+const HAIR={tam:'#07060a',nas:'#f0cf6a',ahr:'#7a1230',mak:'#2a1d14',dan:'#0d0d10',nar:'#4a2e1c',kad:'#2a170c',sit:'#3a2216',sho:'#1a1a1a'};
+const HGT={tam:156,nas:172,ahr:176,mak:178,dan:170,nar:166,kad:172,sit:166,sho:176};
 const SKIN={tam:'#f6d3b3',nas:'#f8d9ba',ahr:'#e9bc92',mak:'#eec29a',dan:'#f7dcc0',nar:'#f3cba6',kad:'#e2b186',sit:'#f5d0ae',sho:'#ebbf96'};
 function hairBack(h,c){
   switch(h){
     case'tam':return `<path d="M-12-36Q-13-52 0-52Q13-52 12-36L14-10Q8-8 7-14L-7-14Q-8-8-14-10Z" fill="${c}"/>`;
     case'nar':return `<path d="M-12-36Q-13-52 0-52Q13-52 12-36L13-14Q6-10 6-16L-6-16Q-6-10-13-14Z" fill="${c}"/>`;
     case'sit':return `<path d="M-11-36Q-12-51 0-51Q12-51 11-36L12-24L-12-24Z" fill="${c}"/><path d="M9-46Q24-48 22-30Q21-20 25-10Q15-14 17-28Q17-40 9-42Z" fill="${c}"/>`;
-    case'nas':return `<circle cx="0" cy="-55" r="6" fill="${c}"/><path d="M-11-36Q-12-51 0-51Q12-51 11-36Z" fill="${c}"/>`;
-    case'kad':return `<circle cx="-9" cy="-45" r="6" fill="${c}"/><circle cx="-4" cy="-51" r="6" fill="${c}"/><circle cx="4" cy="-51" r="6" fill="${c}"/><circle cx="9" cy="-45" r="6" fill="${c}"/><circle cx="-12" cy="-38" r="4.500" fill="${c}"/><circle cx="12" cy="-38" r="4.500" fill="${c}"/>`;
+    case'nas':return `<path d="M-12-36Q-13-52 0-52Q13-52 12-36L15-12Q8-9 7-15L-7-15Q-8-9-15-12Z" fill="${c}"/>`;
+    case'mak':return `<path d="M-12-36Q-13-51 0-51Q13-51 12-36L12-28L-12-28Z" fill="${c}"/>`;
+    case'kad':return `<path d="M-11.500-36Q-12-47 0-47Q12-47 11.500-36L11-31H-11Z" fill="${c}"/>`;
   }return '';
 }
 function hairFront(h,c){
   switch(h){
     case'tam':return `<path d="M-11-37Q-8-46 0-45Q9-46 11-37Q4-42-2-40Q-7-39-11-37Z" fill="${c}"/>`;
     case'nas':return `<path d="M-11-36Q-11-48 0-47Q11-48 11-36Q5-42 0-41Q-6-42-11-36Z" fill="${c}"/>`;
-    case'ahr':return `<path d="M-11-36Q-12-49 -1-48Q4-52 9-47Q13-43 11-36Q8-42 2-42Q-6-43-11-36Z" fill="${c}"/>`;
-    case'mak':return `<path d="M-12-39Q-12-53 0-53Q12-53 12-39Z" fill="#d94b4b" stroke="#0008" stroke-width=".8"/><rect x="-12.500" y="-42" width="25" height="4.500" rx="2" fill="#f4f4f4" stroke="#0006" stroke-width=".6"/>`;
+    case'ahr':return `<path d="M-11-36Q-12-49 -1-48Q4-53 9-47Q13-43 11-36Q8-42 2-42Q-6-43-11-36Z" fill="${c}"/>`;
+    case'mak':return `<path d="M-11.500-36Q-12-50 0-50Q12-50 11.500-36Q6-43 0-42Q-6-43-11.500-36Z" fill="${c}"/>`;
     case'dan':return `<path d="M-11.500-35Q-12-49 0-49Q12-49 11.500-35L11-39H-11Z" fill="${c}"/><rect x="-11.500" y="-47" width="23" height="9" rx="3" fill="${c}"/>`;
     case'nar':return `<path d="M-11-37Q-9-47 0-46Q9-47 11-37Q3-41-3-40Q-8-39-11-37Z" fill="${c}"/><path d="M-11.500-41Q0-47 11.500-41L11.500-38.500Q0-44-11.500-38.500Z" fill="#e0457b"/>`;
-    case'kad':return `<path d="M-10-38Q-6-45 0-44Q6-45 10-38Q4-41 0-40Q-5-41-10-38Z" fill="${c}"/>`;
+    case'kad':return `<path d="M-11.500-38Q-12-51 0-51Q12-51 11.500-38Z" fill="#2f3b4f" stroke="#0008" stroke-width=".8"/><path d="M-1-39H17Q16-36 8-36H-1Z" fill="#232c3b" stroke="#0008" stroke-width=".8"/><path d="M-11-38Q-11-40-8-39" stroke="${c}" stroke-width="2" fill="none"/>`;
     case'sit':return `<path d="M-11-36Q-11-48 0-47Q11-48 11-36Q4-43-2-41Q-7-40-11-36Z" fill="${c}"/>`;
     case'sho':return `<path d="M-12-39Q-12-53 0-53Q12-53 12-39Z" fill="#2b7de1" stroke="#0008" stroke-width=".8"/><path d="M-1-40H18Q17-37 8-37H-1Z" fill="#1f5bb0" stroke="#0008" stroke-width=".8"/><circle cx="0" cy="-47" r="1.800" fill="#fff"/>`;
   }return '';
@@ -474,16 +476,21 @@ function faceSVG(h){
   let mouth=`<path d="M-3.500-29Q0-26.500 3.500-29" fill="none" stroke="#8a3b2a" stroke-width="1.300" stroke-linecap="round"/>`;
   if(h==='dan')mouth=`<path d="M-3-28.500H3" stroke="#6a3a2a" stroke-width="1.400" stroke-linecap="round"/>`;
   if(h==='kad')mouth=`<path d="M-4.500-30Q0-24 4.500-30Z" fill="#fff" stroke="#8a3b2a" stroke-width="1"/>`;
-  if(h==='tam'||h==='sit')mouth=`<path d="M-3.500-29Q0-26 3.500-29Q0-27.800-3.500-29Z" fill="#d6284a" stroke="#d6284a" stroke-width="1.100"/>`;
+  if(h==='ahr')mouth=`<path d="M-4.500-29.500Q0-24 4.500-29.500Q0-27.500-4.500-29.500Z" fill="#fff" stroke="#8a3b2a" stroke-width="1"/>`;
+  if(h==='tam'||h==='sit'||h==='nar')mouth=`<path d="M-4-29Q0-31 4-29Q3-25 0-25Q-3-25-4-29Z" fill="#d6284a" stroke="#b81e3c" stroke-width=".8"/>`;
+  if(false)mouth=`<path d="M-3.500-29Q0-26 3.500-29Q0-27.800-3.500-29Z" fill="#d6284a" stroke="#d6284a" stroke-width="1.100"/>`;
   const brow=`<path d="M-6.500-39l4-1M2.500-40l4 1" stroke="${HAIR[h]}" stroke-width="1.300" stroke-linecap="round"/>`;
   const cheeks=`<circle cx="-7" cy="-30" r="2" fill="#ff8f9f" opacity=".45"/><circle cx="7" cy="-30" r="2" fill="#ff8f9f" opacity=".45"/>`;
   let extra='';
-  if(h==='ahr')extra=`<path d="M-6-27Q0-21 6-27Q4-24 0-23.500Q-4-24-6-27Z" fill="#15120f" opacity=".85"/>`;
-  if(h==='nar')extra=`<circle cx="-4" cy="-35" r="4" fill="none" stroke="#333" stroke-width="1"/><circle cx="4" cy="-35" r="4" fill="none" stroke="#333" stroke-width="1"/><path d="M-0.500-35h1" stroke="#333"/>`;
+  if(h==='mak')extra=`<circle cx="-4" cy="-35" r="4" fill="none" stroke="#333" stroke-width="1"/><circle cx="4" cy="-35" r="4" fill="none" stroke="#333" stroke-width="1"/><path d="M-0.500-35h1" stroke="#333"/>`;
   if(h==='nas'||h==='sit')extra+=`<circle cx="-11.500" cy="-31" r="1.600" fill="#ffd23f"/><circle cx="11.500" cy="-31" r="1.600" fill="#ffd23f"/>`;
   return eyes+brow+cheeks+mouth+extra;
 }
 function person(col,h,num){
+  const hs=(HGT[h]||170)/170;
+  return `<g transform="scale(${hs})">`+personB(col,h,num)+`</g>`;
+}
+function personB(col,h,num){
   const w=h==='sho'?1.3:h==='mak'?1.18:1,sk=SKIN[h],hc=HAIR[h];
   const tc=h==='mak'?'#8d9bb0':col;
   return `<ellipse cy="1" rx="15" ry="5.500" fill="${col}" stroke="#fff" stroke-width="1.600"/>`+
