@@ -80,7 +80,7 @@ const GFX = (function () {
     sun = new T.DirectionalLight(0xfff2d8, 1); scene.add(sun); scene.add(sun.target);
     if (Q.sh) { sun.castShadow = true; sun.shadow.mapSize.set(Q.sh, Q.sh); const c = sun.shadow.camera; c.left = c.bottom = -38; c.right = c.top = 38; c.near = 5; c.far = 170; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.06; }
     if (Q.env) buildEnv();
-    buildSky(); buildTerrain(); buildGrass(); buildProps(); buildVillage(); buildOutposts(); buildLandmarks(); buildRooms(); buildFx(); buildPedestal();
+    buildSky(); buildTerrain(); buildGrass(); buildProps(); buildVillage(); buildOutposts(); buildLandmarks(); buildGates(); buildRooms(); buildFx(); buildPedestal();
     if (Q.post) buildPost();
     resize(); window.addEventListener('resize', resize);
   }
@@ -119,7 +119,7 @@ const GFX = (function () {
     clouds.mat = cm;
   }
   const C1 = new T.Color(), C2 = new T.Color(), C3 = new T.Color();
-  const BTINT = [null, 0x9fc8a0, 0xf2d8a0, 0xeaf4ff, 0x6a3a34];
+  const BTINT = [null, 0x9fc8a0, 0xf2d8a0, 0xeaf4ff, 0x6a3a34, 0xffc4dc, 0x5a3f8a];
   let dayF = 1;
   let todFix = null;
   function envPhase() { if (todFix != null) return todFix; const p = (Date.now() / 1000 % 600) / 600; return p < 0.72 ? Math.PI * p / 0.72 : Math.PI + Math.PI * (p - 0.72) / 0.28; }
@@ -131,14 +131,15 @@ const GFX = (function () {
     skyMat.uniforms.top.value.copy(C1);
     C1.setHex(0x16224a).lerp(C2.setHex(0xc4e4ff), dayF).lerp(C2.setHex(0xff9a5a), dusk);
     const w = biomeW(px, pz); let far = Q.far;
-    for (let i = 1; i < 5; i++) if (w[i] > 0.02) { C3.setHex(BTINT[i]).multiplyScalar(0.3 + 0.7 * dayF); C1.lerp(C3, w[i] * 0.5); }
-    far *= 1 - 0.3 * w[4] - 0.16 * w[1];
+    const w6 = w[6] || 0, w5 = w[5] || 0;
+    for (let i = 1; i < w.length; i++) if (w[i] > 0.02) { C3.setHex(BTINT[i]).multiplyScalar(i === 6 ? 0.75 : 0.3 + 0.7 * dayF); C1.lerp(C3, w[i] * (i === 6 ? 0.85 : 0.5)); }
+    far *= 1 - 0.3 * w[4] - 0.16 * w[1] - 0.3 * w6;
     skyMat.uniforms.hor.value.copy(C1); if (post) scene.fog.color.copy(C1); else disp(C1, scene.fog.color); scene.fog.far = far * 1.15; scene.fog.near = far * 0.42;
     const sy = Math.max(0.3, Math.abs(sh)), sx = Math.cos(ang) * 0.8;
     skyMat.uniforms.sunDir.value.set(sx, sh > -0.05 ? sh : -sh, 0.45).normalize();
     skyMat.uniforms.sunCol.value.setHex(sh > -0.05 ? 0xfff0b8 : 0xb8c8ff).multiplyScalar(sh > -0.05 ? 1 : 0.5);
-    sun.color.setHex(0x9fb0ff).lerp(C2.setHex(0xfff0d4), dayF).lerp(C2.setHex(0xffa050), dusk * 0.6); sun.intensity = 0.62 + 0.66 * dayF;
-    hemi.intensity = (Q.env ? 0.3 : 0.7) - 0.06 * dayF; hemi.color.setHex(0x8f9fe0).lerp(C2.setHex(0xe6f2ff), dayF);
+    sun.color.setHex(0x9fb0ff).lerp(C2.setHex(0xfff0d4), dayF).lerp(C2.setHex(0xffa050), dusk * 0.6); sun.intensity = (0.62 + 0.66 * Math.max(dayF, 0.6 * w6)) * (1 - 0.15 * w6); if (w6) sun.color.lerp(C2.setHex(0xb49aff), 0.55); if (w5) sun.color.lerp(C2.setHex(0xffd8e8), 0.25 * dayF);
+    hemi.intensity = ((Q.env ? 0.3 : 0.7) - 0.06 * dayF) * (1 + 0.5 * w6); hemi.color.setHex(0x8f9fe0).lerp(C2.setHex(0xe6f2ff), dayF); if (w6) hemi.color.lerp(C2.setHex(0xa88ae8), 0.5);
     sun.position.set(px + sx * 50, sy * 70, pz + 32); sun.target.position.set(px, 0, pz);
     stars.material.opacity = (1 - dayF) * 0.9; stars.position.set(px, 0, pz); sky.position.set(px, 0, pz);
     clouds.mat.color.setHex(0x3a4468).lerp(C2.setHex(0xffffff), dayF).lerp(C2.setHex(0xffb890), dusk * 0.7); clouds.mat.emissive.copy(clouds.mat.color);
@@ -174,6 +175,22 @@ const GFX = (function () {
     const det = grayTex(256, 6, 0.66, 1.08, strokes(700, 9, 1.6)), nm = normTex(256, 6, 5.5); det.repeat.set(S / 8, S / 8); nm.repeat.set(S / 8, S / 8); det.anisotropy = nm.anisotropy = 4;
     const tm = std({ vertexColors: true, roughness: 0.94, metalness: 0, map: det, normalMap: Q.env ? nm : null, normalScale: new T.Vector2(0.85, 0.85) }); tm.userData.ek = 0.55;
     const m = new T.Mesh(g, tm); m.receiveShadow = true; scene.add(m);
+    for (const W of WORLDS) { if (!W.b) continue;
+      const S2 = (W.R + 30) * 2, N2 = Math.round(N * 0.72), g2 = new T.PlaneGeometry(S2, S2, N2, N2); g2.rotateX(-Math.PI / 2); g2.translate(W.cx, 0, W.cz);
+      const p2 = g2.attributes.position, c2 = new Float32Array(p2.count * 3), base = BIOMES[W.b].col;
+      for (let i = 0; i < p2.count; i++) {
+        const x = p2.getX(i), z = p2.getZ(i), lx = x - W.cx, lz = z - W.cz, h = terrainH(x, z), d = Math.hypot(lx, lz); p2.setY(i, h);
+        const n = 0.84 + vnoise(x * 0.35, z * 0.35) * 0.18 + vnoise(x * 0.05 + 40, z * 0.05) * 0.18; let r = base[0] * n, gg = base[1] * n, b = base[2] * n;
+        const pt = vnoise(x * 0.03 + 9, z * 0.03 + 3);
+        if (W.b === 5) { if (pt > 0.55) { const t = Math.min(1, (pt - 0.55) * 3); r = lerp(r, 0.86, t * 0.6); gg = lerp(gg, 0.6, t * 0.6); b = lerp(b, 0.7, t * 0.6); } }
+        else { if (pt > 0.6) { const t = Math.min(1, (pt - 0.6) * 3); r = lerp(r, 0.5, t); gg = lerp(gg, 0.2, t); b = lerp(b, 0.6, t); } else if (pt < 0.3) { r *= 0.82; gg *= 0.82; b *= 0.86; } }
+        const road = Math.max(sstep(3, 1.4, Math.abs(lx)) * (lz > -2 && lz < 34 ? 1 : 0), sstep(15, 9, d));
+        if (road > 0) { const t = road * 0.85, q = 0.9 + vnoise(x * 1.3, z * 1.3) * 0.2, dc = W.b === 5 ? [0.62, 0.54, 0.42] : [0.46, 0.42, 0.5]; r = lerp(r, dc[0] * q, t); gg = lerp(gg, dc[1] * q, t); b = lerp(b, dc[2] * q, t); }
+        if (d > W.R - 26) { const t = sstep(W.R - 26, W.R - 6, d), rc = W.b === 5 ? [0.5, 0.46, 0.5] : [0.24, 0.2, 0.3]; r = lerp(r, rc[0], t); gg = lerp(gg, rc[1], t); b = lerp(b, rc[2], t); if (h > 26 && W.b === 5) { r = gg = b = 0.9; } }
+        c2[i * 3] = Math.pow(clamp(r, 0, 1), 2.2); c2[i * 3 + 1] = Math.pow(clamp(gg, 0, 1), 2.2); c2[i * 3 + 2] = Math.pow(clamp(b, 0, 1), 2.2);
+      }
+      g2.setAttribute('color', new T.BufferAttribute(c2, 3)); g2.computeVertexNormals(); const m2 = new T.Mesh(g2, tm); m2.receiveShadow = true; scene.add(m2);
+    }
     waterN = normTex(256, 5, 7); waterN.repeat.set(7, 7);
     const wm = std({ color: 0x1c6e96, roughness: 0.07, metalness: 0.6, transparent: true, opacity: 0.84, normalMap: waterN, normalScale: new T.Vector2(0.4, 0.4) }); wm.userData.ek = 1.5;
     waterMesh = new T.Mesh(new T.CircleGeometry(LAKE.r * 2, 48).rotateX(-Math.PI / 2), wm); waterMesh.position.set(LAKE.x, WL, LAKE.z); waterMesh.receiveShadow = true; scene.add(waterMesh);
@@ -192,17 +209,18 @@ const GFX = (function () {
     const im = new T.InstancedMesh(g, m, N); im.frustumCulled = false; im.receiveShadow = true; im.castShadow = false; im.renderOrder = 3; scene.add(im);
     const r = mkRng(99), ox = new Float32Array(N), oz = new Float32Array(N), hh = new Float32Array(N), rr = new Float32Array(N);
     for (let i = 0; i < N; i++) { ox[i] = r() * GL; oz[i] = r() * GL; hh[i] = r(); rr[i] = r() * 6.283; im.setColorAt(i, _c.setRGB(1, 1, 1)); }
-    grass = { im, N, ox, oz, hh, rr, cm: new T.Color(0x4f9030), cf: new T.Color(0x2f6626), cd: new T.Color(0x8f9040) };
+    grass = { im, N, ox, oz, hh, rr, cm: new T.Color(0x4f9030), cf: new T.Color(0x2f6626), cd: new T.Color(0x8f9040), c5: new T.Color(0x7fb04a), c6: new T.Color(0x5a4a8a) };
   }
   function updGrass(px, pz) {
     if (!grass || Math.hypot(px - gx, pz - gz) < 1.4) return; gx = px; gz = pz; const G_ = grass, im = G_.im, H = GL / 2;
     for (let i = 0; i < G_.N; i++) {
       let dx = (G_.ox[i] - px) % GL; if (dx < -H) dx += GL; else if (dx >= H) dx -= GL; let dz = (G_.oz[i] - pz) % GL; if (dz < -H) dz += GL; else if (dz >= H) dz -= GL;
-      const x = px + dx, z = pz + dz, d0 = Math.hypot(x, z), w = biomeW(x, z), dens = w[0] + w[1] * 0.8 + w[3] * 0.05; let s = 0;
-      if (G_.hh[i] < dens && d0 > VR - 7 && d0 < WR - 30 && !(d0 > 100 && villageAt(x, z, -2)) && !(d0 < 76 && (Math.abs(x) < 2.5 || Math.abs(z) < 2.5)) && !isWater(x, z, 0.4)) s = (0.75 + G_.hh[i] * 0.9) * sstep(H, H - 9, Math.max(Math.abs(dx), Math.abs(dz)));
+      const x = px + dx, z = pz + dz, w = biomeW(x, z), ow = x < -500 ? worldAt(x, z) : null, d0 = ow ? Math.hypot(x - ow.cx, z - ow.cz) : Math.hypot(x, z), dens = w[0] + w[1] * 0.8 + w[3] * 0.05 + (w[5] || 0) * 0.9 + (w[6] || 0) * 0.3; let s = 0;
+      if (ow ? (G_.hh[i] < dens && d0 > 15 && d0 < ow.R - 30 && !(Math.abs(x - ow.cx) < 3 && z > ow.cz && z < ow.cz + 34)) : G_.hh[i] < dens && d0 > VR - 7 && d0 < WR - 30 && !(d0 > 100 && villageAt(x, z, -2)) && !(d0 < 76 && (Math.abs(x) < 2.5 || Math.abs(z) < 2.5)) && !isWater(x, z, 0.4)) s = (0.75 + G_.hh[i] * 0.9) * sstep(H, H - 9, Math.max(Math.abs(dx), Math.abs(dz)));
+      if (s > 0 && (landmarkAt(x, z, -1.5) || (ow && Math.hypot(x - ow.cx, z - ow.cz - 30) < 6.5))) s = 0;
       if (s <= 0) { _m4.makeScale(0, 0, 0); im.setMatrixAt(i, _m4); continue; }
       _v.set(x, terrainH(x, z) - 0.02, z); _e.set(0, G_.rr[i], 0); _q.setFromEuler(_e); _s.set(s, s * (0.8 + w[0] * 0.5), s); _m4.compose(_v, _q, _s); im.setMatrixAt(i, _m4);
-      const dry = vnoise(x * 0.028 + 70, z * 0.028 + 9), f = 0.82 + (i % 7) * 0.05; _c.copy(G_.cm).lerp(G_.cf, clamp(w[1] * 1.3, 0, 1)).lerp(G_.cd, clamp((dry - 0.55) * 2, 0, 0.8)).multiplyScalar(f); im.setColorAt(i, _c);
+      const dry = vnoise(x * 0.028 + 70, z * 0.028 + 9), f = 0.82 + (i % 7) * 0.05; _c.copy(G_.cm).lerp(G_.cf, clamp(w[1] * 1.3, 0, 1)).lerp(G_.cd, clamp((dry - 0.55) * 2, 0, 0.8)); if (w[5]) _c.lerp(G_.c5, 0.55 + (i % 5) * 0.08); else if (w[6]) _c.lerp(G_.c6, 0.9); _c.multiplyScalar(f); im.setColorAt(i, _c);
     }
     im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true;
   }
@@ -244,6 +262,16 @@ const GFX = (function () {
       inst(ls, trunk, bark, { sx: 0.3, sy: 2.0, sz: 0.3, y: 1.0 });
       [[1.75, 1.7, 1.75], [1.45, 1.6, 2.6], [1.15, 1.5, 3.4], [0.85, 1.4, 4.2], [0.52, 1.3, 5.0]].forEach((t, k) => inst(ls, coneS, need, { sx: t[0], sy: t[1], sz: t[0], y: t[2], ry: k * 0.7 }, vary(cols[k], 0.1)));
     }
+    const sbark = std({ color: 0x4a3430, roughness: 0.95, map: barkT });
+    inst(L.sakura, trunk, sbark, { sx: 0.3, sy: 2.2, sz: 0.3, y: 1.1, rz: 0.08 }); inst(L.sakura, trunk, sbark, { sx: 0.14, sy: 1.5, sz: 0.14, y: 2.4, x: 0.6, rz: -0.8 }); inst(L.sakura, trunk, sbark, { sx: 0.13, sy: 1.4, sz: 0.13, y: 2.5, x: -0.55, z: 0.2, rz: 0.85 });
+    inst(L.sakura, blob, leaf, { sx: 1.7, sy: 1.15, sz: 1.7, y: 3.2 }, vary(0xffb7d5, 0.08)); inst(L.sakura, blob, leaf, { sx: 1.25, sy: 0.9, sz: 1.25, y: 2.9, x: 1.25, z: 0.3, ry: 1 }, vary(0xf8a0c8, 0.08));
+    inst(L.sakura, blob, leaf, { sx: 1.3, sy: 0.9, sz: 1.3, y: 3.0, x: -1.15, z: -0.45, ry: 2 }, vary(0xffd0e4, 0.07)); inst(L.sakura, blob, leaf, { sx: 1.05, sy: 0.85, sz: 1.05, y: 3.95, x: 0.1, z: 0.15, ry: 3 }, vary(0xffe0ee, 0.06));
+    const bam = std({ color: 0x6aa84a, roughness: 0.6, map: needT });
+    for (const [bx, bz, bh] of [[0, 0, 6.2], [0.45, 0.3, 5.2], [-0.35, 0.4, 5.7], [0.15, -0.45, 4.6]]) { inst(L.bamboo, 'cyl', bam, { sx: 0.09, sy: bh, sz: 0.09, y: bh / 2, x: bx, z: bz }, vary(0x6aa84a, 0.12)); inst(L.bamboo, blobS, leaf, { sx: 0.7, sy: 0.5, sz: 0.7, y: bh - 0.2, x: bx, z: bz }, vary(0x5a9a3a, 0.12)); }
+    const lst = std({ color: 0x9a9a94, roughness: 0.95, map: stoneT });
+    inst(L.lantern, 'cyl6', lst, { sx: 0.2, sy: 1.1, sz: 0.2, y: 0.55 }); inst(L.lantern, 'box', lst, { sx: 0.6, sy: 0.12, sz: 0.6, y: 1.15 }); inst(L.lantern, 'box', lampMat || mat(0xffe9a8, { e: 0xffb84a, ei: 1.5 }), { sx: 0.34, sy: 0.34, sz: 0.34, y: 1.4 }, null, false); inst(L.lantern, 'cone4', lst, { sx: 0.5, sy: 0.3, sz: 0.5, y: 1.72, ry: 0.785 });
+    const gst = std({ color: 0x5a5866, roughness: 0.95, map: stoneT });
+    inst(L.grave, 'box', gst, { sx: 0.7, sy: 1.0, sz: 0.16, y: 0.5, rx: -0.08 }); inst(L.grave, 'cyl', gst, { sx: 0.35, sy: 0.16, sz: 0.35, y: 1.0, rx: Math.PI / 2 - 0.08 }); inst(L.grave, 'box', std({ color: 0x2a2630, roughness: 1 }), { sx: 0.9, sy: 0.12, sz: 1.5, y: 0.04, z: 0.8 }, null, false);
     const cac = std({ color: 0x4f9a4a, roughness: 0.7, map: needT });
     inst(L.cactus, 'cyl', cac, { sx: 0.32, sy: 2.2, sz: 0.32, y: 1.1 }); inst(L.cactus, 'sph', cac, { sx: 0.32, sy: 0.32, sz: 0.32, y: 2.2 });
     inst(L.cactus, 'cyl', cac, { sx: 0.2, sy: 0.9, sz: 0.2, y: 1.5, x: 0.62 }); inst(L.cactus, 'sph', cac, { sx: 0.2, sy: 0.2, sz: 0.2, y: 1.95, x: 0.62 }); inst(L.cactus, 'cyl', cac, { sx: 0.2, sy: 0.6, sz: 0.2, y: 1.15, x: 0.42, rz: Math.PI / 2 });
@@ -255,10 +283,10 @@ const GFX = (function () {
     const dw = std({ color: 0x3a3034, roughness: 1, map: barkT });
     inst(L.dead, trunk, dw, { sx: 0.22, sy: 2.4, sz: 0.22, y: 1.2 }); inst(L.dead, trunk, dw, { sx: 0.09, sy: 1.3, sz: 0.09, y: 2.0, x: 0.42, rz: -0.9 }); inst(L.dead, trunk, dw, { sx: 0.08, sy: 1.0, sz: 0.08, y: 1.6, x: -0.34, rz: 1.0 }); inst(L.dead, trunk, dw, { sx: 0.06, sy: 0.8, sz: 0.06, y: 2.5, x: 0.1, z: 0.3, rx: 0.8 });
     const rk = std({ color: W, roughness: 0.95, map: stoneT, flatShading: true }); rk.userData.ek = 0.6;
-    const rkc = (c, o) => { const b = biomeAt(o.x, o.z); c.setHex([0x8a8f88, 0x6a7468, 0xc4a070, 0xb8cad8, 0x3a3238][b]).multiplyScalar(0.8 + hash2(o.x * 3, o.z * 3) * 0.4); };
+    const rkc = (c, o) => { const b = biomeAt(o.x, o.z); c.setHex([0x8a8f88, 0x6a7468, 0xc4a070, 0xb8cad8, 0x3a3238, 0x9a9a9c, 0x3a3644][b]).multiplyScalar(0.8 + hash2(o.x * 3, o.z * 3) * 0.4); };
     inst(L.rock, rockG, rk, { sx: 1.05, sy: 0.8, sz: 0.95, y: 0.3 }, rkc); inst(L.rock, rockG, rk, { sx: 0.55, sy: 0.42, sz: 0.5, y: 0.14, x: 0.95, z: 0.3, ry: 2 }, rkc); inst(L.rock, rockG, rk, { sx: 0.34, sy: 0.26, sz: 0.36, y: 0.08, x: -0.7, z: 0.75, ry: 4 }, rkc);
-    const cs = L.crystal.filter(o => biomeAt(o.x, o.z) === 3), ca = L.crystal.filter(o => biomeAt(o.x, o.z) !== 3);
-    for (const [ls, m] of [[cs, mat(0x9fe8ff, { e: 0x3fb0ff, ei: 1.6, r: 0.1, f: 1, m: 0.3 })], [ca, mat(0xff7a4a, { e: 0xff3a10, ei: 2, r: 0.15, f: 1 })]]) {
+    const cs = L.crystal.filter(o => biomeAt(o.x, o.z) === 3), ca = L.crystal.filter(o => { const b = biomeAt(o.x, o.z); return b !== 3 && b !== 6; }), cv = L.crystal.filter(o => biomeAt(o.x, o.z) === 6);
+    for (const [ls, m] of [[cs, mat(0x9fe8ff, { e: 0x3fb0ff, ei: 1.6, r: 0.1, f: 1, m: 0.3 })], [ca, mat(0xff7a4a, { e: 0xff3a10, ei: 2, r: 0.15, f: 1 })], [cv, mat(0xb04aff, { e: 0x8a2ae0, ei: 2.2, r: 0.15, f: 1 })]]) {
       inst(ls, 'cone6', m, { sx: 0.34, sy: 1.8, sz: 0.34, y: 0.8 }); inst(ls, 'cone6', m, { sx: 0.22, sy: 1.1, sz: 0.22, y: 0.5, x: 0.4, rz: -0.4 }); inst(ls, 'cone6', m, { sx: 0.2, sy: 0.9, sz: 0.2, y: 0.4, x: -0.36, z: 0.2, rz: 0.45 });
     }
     inst(L.bush, blobS, leaf, { sx: 0.9, sy: 0.62, sz: 0.9, y: 0.42 }, vary(0x3f8a34, 0.18)); inst(L.bush, blobS, leaf, { sx: 0.55, sy: 0.45, sz: 0.55, y: 0.36, x: 0.7, ry: 2 }, vary(0x58a844, 0.18)); inst(L.bush, blobS, leaf, { sx: 0.5, sy: 0.4, sz: 0.5, y: 0.3, x: -0.55, z: 0.4, ry: 4 }, vary(0x4a9a3c, 0.18));
@@ -627,6 +655,18 @@ const GFX = (function () {
       optimize(g);
     }
   }
+  /* ================= врата между мирами ================= */
+  function buildGates() {
+    for (const gt of GATES) {
+      const g = G(scene, gt.x, terrainH(gt.x, gt.z), gt.z), sak = gt.w === 5 || gt.back === 5, c = sak ? 0xff8fc0 : 0x9a4aff;
+      const st = new T.Mesh(geo('disc'), mat(sak ? 0xc8c2b4 : 0x545068, { r: 0.95 })); st.scale.set(6.5, 1, 6.5); st.position.y = 0.07; st.receiveShadow = true; st.userData.keep = 1; g.add(st);
+      if (sak) { const red = mat(0xb02a22, { r: 0.75 }), blk = mat(0x1a1a20, { r: 0.7 }); for (const sx of [-1, 1]) { P(g, 'cyl', red, 0.4, 7.4, 0.4, sx * 3.2, 3.7, 0); P(g, 'cyl', blk, 0.5, 0.7, 0.5, sx * 3.2, 0.35, 0); } P(g, 'box', red, 8.2, 0.5, 0.7, 0, 6.0, 0); P(g, 'box', red, 9.8, 0.6, 0.8, 0, 7.4, 0); P(g, 'box', blk, 10.4, 0.3, 1.0, 0, 7.85, 0); P(g, 'box', red, 0.5, 1.1, 0.5, 0, 6.7, 0); }
+      else { const bk = mat(0x4a4660, { r: 0.85, f: 1 }); for (const sx of [-1, 1]) { P(g, 'box', bk, 1.3, 8, 1.3, sx * 3.2, 4, 0); P(g, 'cone4', bk, 1.0, 3, 1.0, sx * 3.2, 9.5, 0, 0, 0.785, 0); P(g, 'cone6', mat(c, { e: c, ei: 2.4 }), 0.3, 0.9, 0.3, sx * 3.2, 11.3, 0).castShadow = false; } P(g, 'box', bk, 7.6, 1.2, 1.3, 0, 7.6, 0); P(g, 'cone4', bk, 1.3, 2.4, 1.0, 0, 9.4, 0, 0, 0.785, 0); }
+      const pm = new T.Mesh(new T.CircleGeometry(1, 28), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(1.5), transparent: true, opacity: 0.8, side: T.DoubleSide, depthWrite: false })); pm.scale.set(2.7, sak ? 2.9 : 3.5, 1); pm.position.set(0, sak ? 2.9 : 3.6, 0); pm.userData.keep = 1; g.add(pm);
+      const arms = G(g, 0, sak ? 2.9 : 3.6, 0.1); arms.userData.sp = 0.9; for (let i = 0; i < 4; i++) { const a = i * 1.571; P(arms, 'box', mat(0xffffff, { e: 0xffffff, ei: 2 }), 0.18, 2.0, 0.04, Math.cos(a) * 1.1, Math.sin(a) * 1.1, 0, 0, 0, a + 0.9).castShadow = false; } SPIN.push(arms);
+      optimize(g);
+    }
+  }
   /* ================= особые места: логова боссов ================= */
   const SPIN = [];
   function buildLandmarks() {
@@ -673,6 +713,48 @@ const GFX = (function () {
         ring(g, 7, 8, (x, z, a, i) => P(g, 'ico1', dark, 0.9 + (i % 3) * 0.4, 0.7, 0.9, x, 5 + (i % 4) * 1.7, z - 6, i, i * 2, i * 3), 0.4);
         ring(g, 6, 6, (x, z, a) => P(g, 'box', vio, 0.2, 0.06, R * 0.8, x * 0.5, 0.11, z * 0.5, 0, -a + 1.57, 0).castShadow = false, 0.2);
       }
+      else if (L.id === 'shrine' || L.id === 'grove' || L.id === 'pagoda' || L.id === 'crypt' || L.id === 'swamp' || L.id === 'castle') {
+        const red = mat(0xb02a22, { r: 0.75 }), blk = mat(0x1a1a20, { r: 0.7 }), sto = mat(0xa8a8a4, { r: 0.95, f: 1 }), wht = mat(0xf2ead8, { r: 0.9 }), rf = mat(0x2a3a4a, { r: 0.7, f: 1 }), lan = em(0xffd89a, 2.2), vio = em(0xb04aff, 2.4), grn = em(0x7be06a, 2.2), bld = em(0xff2a3a, 1.8);
+        const disc = (c, r, y) => { const fl = new T.Mesh(geo('disc'), mat(c, { r: 0.95 })); fl.scale.set(r, 1, r); fl.position.y = y || 0.06; fl.receiveShadow = true; fl.userData.keep = 1; g.add(fl); };
+        const torii = (x, z, k, ry) => { const t = G(g, x, 0, z); t.rotation.y = ry || 0; for (const sx of [-1, 1]) { P(t, 'cyl', red, 0.26 * k, 5 * k, 0.26 * k, sx * 2.4 * k, 2.5 * k, 0); P(t, 'cyl', blk, 0.32 * k, 0.5 * k, 0.32 * k, sx * 2.4 * k, 0.25 * k, 0); } P(t, 'box', red, 6.2 * k, 0.36 * k, 0.5 * k, 0, 4.1 * k, 0); P(t, 'box', red, 7.4 * k, 0.42 * k, 0.6 * k, 0, 5.1 * k, 0); P(t, 'box', blk, 7.9 * k, 0.22 * k, 0.8 * k, 0, 5.42 * k, 0); P(t, 'box', red, 0.4 * k, 0.9 * k, 0.4 * k, 0, 4.6 * k, 0); };
+        const lant = (x, z) => { P(g, 'cyl6', sto, 0.22, 1.2, 0.22, x, 0.6, z); P(g, 'box', sto, 0.7, 0.14, 0.7, x, 1.25, z); P(g, 'box', lan, 0.4, 0.4, 0.4, x, 1.52, z).castShadow = false; P(g, 'cone4', sto, 0.6, 0.36, 0.6, x, 1.9, z, 0, 0.785, 0); };
+        if (L.id === 'shrine') {
+          disc(0xc8c2b4, R - 2); for (let i = 0; i < 3; i++) torii(0, R - 3 - i * 5.4, 0.6); for (const sx of [-1, 1]) for (let i = 0; i < 4; i++) lant(sx * 4.4, R - 5 - i * 4.6);
+          const b = G(g, 0, 0, -9); P(b, 'box', sto, 9, 1, 6.5, 0, 0.5, 0); P(b, 'box', wht, 7, 2.8, 4.6, 0, 2.4, 0); P(b, 'cone4', rf, 6.6, 2.0, 5.0, 0, 4.8, 0, 0, 0.785, 0); P(b, 'box', wht, 3.6, 1.4, 2.6, 0, 6.2, 0); P(b, 'cone4', rf, 3.8, 1.6, 3.0, 0, 7.6, 0, 0, 0.785, 0); for (const sx of [-1, 1]) for (const sz of [-1, 1]) P(b, 'cyl', red, 0.22, 2.8, 0.22, sx * 3.6, 2.4, sz * 2.4); P(b, 'box', blk, 1.8, 2.2, 0.2, 0, 2.1, 2.35); P(b, 'box', red, 5, 0.3, 1.6, 0, 1.15, 3.6);
+          for (const sx of [-1, 1]) { const f = G(g, sx * 4.2, 0, -3.5); P(f, 'box', sto, 1.3, 0.9, 1.3, 0, 0.45, 0); P(f, 'sph', wht, 0.5, 0.75, 0.45, 0, 1.6, 0); P(f, 'sph', wht, 0.34, 0.34, 0.4, 0, 2.5, 0.12); for (const ex of [-1, 1]) P(f, 'cone4', wht, 0.12, 0.34, 0.08, ex * 0.2, 2.95, 0.05); P(f, 'cone', wht, 0.14, 0.9, 0.14, 0, 1.5, -0.6, -2.2); P(f, 'box', red, 0.6, 0.12, 0.3, 0, 2.2, 0.3); }
+          ring(g, 7, R - 3, (x, z, a) => { if (z > R * 0.4) return; P(g, 'cyl', mat(0x4a3430), 0.3, 2.4, 0.3, x, 1.2, z); P(g, 'ico1', mat(0xffb7d5, { r: 0.9 }), 2.0, 1.4, 2.0, x, 3.6, z).castShadow = true; P(g, 'ico1', mat(0xffd0e4, { r: 0.9 }), 1.3, 1.0, 1.3, x + 1, 4.4, z + 0.4); }, 0.3);
+        } else if (L.id === 'grove') {
+          disc(0x6a5a3a, R - 3); const bam = mat(0x6aa84a, { r: 0.6 }), bl = mat(0x5a9a3a, { r: 0.9, f: 1 });
+          ring(g, 54, R - 1.5, (x, z, a, i) => { if (Math.abs(a - 1.57) < 0.3) return; const h = 7 + (i % 5) * 1.1, o = (i % 3) * 0.9; P(g, 'cyl', bam, 0.13, h, 0.13, x * (1 - o * 0.04), h / 2, z * (1 - o * 0.04), (i % 3 - 1) * 0.05, 0, (i % 2 - 0.5) * 0.08); if (i % 2) P(g, 'ico', bl, 1.0, 0.7, 1.0, x * (1 - o * 0.04), h - 0.4, z * (1 - o * 0.04)).castShadow = false; });
+          for (let i = 0; i < 3; i++) { const d2 = G(g, -6 + i * 6, 0, -9 + Math.abs(i - 1) * 1.5); P(d2, 'cyl', red, 1.1, 1.3, 1.1, 0, 1.4, 0, Math.PI / 2 - 0.25); P(d2, 'cyl', wht, 1.0, 0.06, 1.0, 0, 1.56, 0.66, Math.PI / 2 - 0.25); for (const sx of [-1, 1]) P(d2, 'box', blk, 0.2, 1.6, 0.2, sx * 1.0, 0.8, 0); }
+          for (const sx of [-1, 1]) { P(g, 'cyl6', mat(0x4a3220), 0.1, 6, 0.1, sx * 5, 3, R - 4); P(g, 'box', mat(0xb02a22, { ds: 1 }), 1.2, 3, 0.05, sx * 5 + 0.7, 4.2, R - 4); lant(sx * 3, 4); }
+          ring(g, 6, 9, (x, z, a, i) => P(g, 'ico1', sto, 1.0 + (i % 2) * 0.5, 0.8, 1.0, x, 0.35, z, i, i * 2, 0), 0.9);
+        } else if (L.id === 'pagoda') {
+          disc(0xb8b0a0, R - 2); const b = G(g, 0, 0, -13); P(b, 'box', sto, 12, 1.2, 10, 0, 0.6, 0);
+          for (let i = 0; i < 5; i++) { const w2 = 8.4 - i * 1.4, y = 1.2 + i * 3.1; P(b, 'box', i % 2 ? red : wht, w2, 2.2, w2 * 0.8, 0, y + 1.1, 0); P(b, 'cone4', rf, w2 * 1.05, 1.2, w2 * 0.86, 0, y + 2.75, 0, 0, 0.785, 0); for (const sx of [-1, 1]) P(b, 'box', lan, 0.5, 0.7, 0.08, sx * w2 * 0.25, y + 1.2, w2 * 0.4 + 0.03).castShadow = false; } P(b, 'cyl6', mat(0xd8b040, { m: 0.8, r: 0.3 }), 0.1, 2.6, 0.1, 0, 18.2, 0); P(b, 'box', blk, 2.2, 2.0, 0.2, 0, 2.2, 3.4);
+          ring(g, 22, R - 1, (x, z, a, i) => { if (Math.abs(a - 1.57) < 0.42 || z < -R * 0.55) return; P(g, 'box', wht, 4.4, 2.6, 0.7, x, 1.3, z, 0, -a + 1.57, 0); P(g, 'box', rf, 4.6, 0.4, 1.2, x, 2.8, z, 0, -a + 1.57, 0); });
+          torii(0, R - 1.5, 1.15); for (const sx of [-1, 1]) { lant(sx * 5, 7); lant(sx * 5, 0); for (let k = 0; k < 2; k++) { P(g, 'cyl6', mat(0x4a3220), 0.09, 5, 0.09, sx * (7 + k * 2.4), 2.5, -4); P(g, 'box', mat(k ? 0x1a1a22 : 0xb02a22, { ds: 1 }), 1.0, 3.2, 0.05, sx * (7 + k * 2.4) + 0.6, 3.3, -4); } }
+        } else if (L.id === 'crypt') {
+          disc(0x5e5a72, R - 2); const bone = mat(0xe9e4d2, { r: 0.8 }), gs = mat(0x5a5866, { r: 0.95, f: 1 });
+          ring(g, 16, R - 3, (x, z, a, i) => { if (Math.abs(a - 1.57) < 0.3) return; P(g, 'box', gs, 0.9, 1.3 + (i % 3) * 0.3, 0.2, x, 0.7, z, -0.08, -a + 1.57, (i % 2 - 0.5) * 0.2); P(g, 'box', mat(0x2a2630), 1.1, 0.14, 1.8, x * 0.9, 0.06, z * 0.9, 0, -a + 1.57, 0); });
+          const b = G(g, 0, 0, -10); P(b, 'box', gs, 8, 0.8, 6, 0, 0.4, 0); P(b, 'box', gs, 6, 3.4, 4.2, 0, 2.5, 0); P(b, 'cone4', mat(0x2a2836, { f: 1 }), 5.4, 2.2, 4.0, 0, 5.3, 0, 0, 0.785, 0); for (const sx of [-1, 1]) for (const k of [0, 1]) P(b, 'cyl', gs, 0.3, 3.4, 0.3, sx * (1.4 + k * 1.5), 2.5, 2.5); P(b, 'box', mat(0x0a0810), 1.6, 2.4, 0.2, 0, 2.0, 2.15); P(b, 'box', grn, 0.5, 0.5, 0.06, 0, 4.2, 2.14).castShadow = false;
+          for (let i = 0; i < 9; i++) { const a = i * 0.7 + 0.4, d2 = 4 + (i % 4) * 2.2, x = Math.cos(a) * d2, z = Math.sin(a) * d2 * 0.8 + 2; P(g, 'ico', bone, 0.3, 0.26, 0.3, x, 0.18, z); P(g, 'cyl6', bone, 0.06, 0.9, 0.06, x + 0.5, 0.08, z + 0.2, 0, i, Math.PI / 2); if (i % 3 === 0) P(g, 'cone', bone, 0.1, 1.6, 0.1, x - 0.4, 0.5, z - 0.5, 0, 0, 0.9); }
+          for (const sx of [-1, 1]) { P(g, 'cyl6', gs, 0.3, 2.4, 0.3, sx * 4.4, 1.2, -5.5); P(g, 'cone6', grn, 0.34, 1.0, 0.34, sx * 4.4, 2.9, -5.5).castShadow = false; }
+        } else if (L.id === 'swamp') {
+          disc(0x4a3640, R - 2); const dw = mat(0x3a2c30, { r: 1 });
+          for (let i = 0; i < 9; i++) { const a = i * 0.72, d2 = 3 + (i % 4) * 3.1, m = new T.Mesh(geo('disc'), std({ color: 0x8a0a1a, roughness: 0.06, metalness: 0.3, transparent: true, opacity: 0.82, depthWrite: false, emissive: new T.Color(0x3a0008), emissiveIntensity: 1 })); m.scale.set(2.2 + (i % 3) * 1.2, 1, 1.6 + (i % 2) * 1.4); m.position.set(Math.cos(a) * d2, 0.09, Math.sin(a) * d2); m.userData.keep = 1; g.add(m); }
+          ring(g, 11, R - 2.5, (x, z, a, i) => { if (Math.abs(a - 1.57) < 0.3) return; const h = 4 + (i % 3) * 1.5; P(g, 'cyl', dw, 0.3, h, 0.42, x, h / 2, z, (i % 3 - 1) * 0.16, 0, (i % 2 - 0.5) * 0.3); P(g, 'cyl', dw, 0.12, h * 0.6, 0.16, x + 0.9, h * 0.8, z, 0, 0, -0.9); P(g, 'cyl', dw, 0.1, h * 0.5, 0.14, x - 0.8, h * 0.75, z + 0.3, 0.3, 0, 1.0); });
+          for (const sx of [-1, 1]) { P(g, 'box', rock, 1.2, 5, 1.2, sx * 3.4, 2.5, -9); P(g, 'cone6', bld, 0.3, 0.8, 0.3, sx * 6, 1.6, -3).castShadow = false; P(g, 'cyl6', rock, 0.3, 1.2, 0.3, sx * 6, 0.6, -3); } P(g, 'box', rock, 8, 1.1, 1.3, 0, 5.4, -9); P(g, 'box', rock, 4, 0.6, 3, 0, 0.3, -9.6); P(g, 'box', mat(0x5a0a1a, { r: 0.6 }), 1.6, 2.6, 0.9, 0, 1.9, -9.9); P(g, 'box', mat(0xd8b040, { m: 0.8, r: 0.3 }), 1.8, 0.3, 1.0, 0, 3.3, -9.9);
+          ring(g, 5, 7, (x, z, a, i) => P(g, 'sph', bld, 0.22, 0.22, 0.22, x, 2.4 + (i % 3) * 0.8, z).castShadow = false, 0.5);
+        } else {
+          disc(0x545068, R - 2); const bk = mat(0x4a4660, { r: 0.85, f: 1 }), bk2 = mat(0x2e2a40, { r: 0.8, f: 1 });
+          const b = G(g, 0, 0, -15); P(b, 'box', bk, 26, 9, 3, 0, 4.5, 0); for (let i = -6; i <= 6; i++) P(b, 'box', bk, 1.2, 1.2, 3.2, i * 2, 9.6, 0); for (const sx of [-1, 1]) { P(b, 'cyl', bk, 2.6, 16, 2.6, sx * 12, 8, 0.5); P(b, 'cone', bk2, 3.2, 6, 3.2, sx * 12, 19, 0.5); P(b, 'cyl', bk, 1.6, 12, 1.6, sx * 5.5, 6, 1.2); P(b, 'cone', bk2, 2.0, 4.4, 2.0, sx * 5.5, 14.2, 1.2); for (let k = 0; k < 3; k++) P(b, 'box', vio, 0.5, 1.2, 0.1, sx * 12, 5 + k * 3.4, 3.1).castShadow = false; P(b, 'box', vio, 0.5, 1.0, 0.1, sx * 5.5, 8, 2.82).castShadow = false; }
+          P(b, 'box', bk, 6, 14, 5, 0, 7, -1); P(b, 'cone4', bk2, 5, 7, 4.4, 0, 17.5, -1, 0, 0.785, 0); P(b, 'box', mat(0x0a0810), 3.4, 5, 0.3, 0, 2.5, 1.6); P(b, 'box', vio, 1.2, 1.8, 0.1, 0, 10, 1.55).castShadow = false;
+          P(g, 'box', bk, 6, 0.5, 5, 0, 0.25, -9.5); P(g, 'box', bk, 4.4, 0.5, 3.4, 0, 0.75, -10); P(g, 'box', bk2, 2.0, 4.2, 0.6, 0, 3.1, -11.2); P(g, 'box', mat(0x5a1a8a, { r: 0.6 }), 1.6, 1.0, 1.4, 0, 1.5, -10.4); for (const sx of [-1, 1]) P(g, 'cone4', bk2, 0.36, 1.6, 0.36, sx * 0.9, 5.9, -11.2);
+          ring(g, 10, R - 2.5, (x, z, a, i) => { if (z < -R * 0.4 || Math.abs(a - 1.57) < 0.3) return; P(g, 'box', bk, 1.3, 6 + (i % 2) * 2, 1.3, x, 3 + (i % 2), z, 0, a, 0); P(g, 'cone6', vio, 0.36, 1.0, 0.36, x, 6.8 + (i % 2) * 2, z).castShadow = false; });
+          ring(g, 6, 7, (x, z, a) => P(g, 'box', vio, 0.2, 0.06, R * 0.8, x * 0.5, 0.1, z * 0.5, 0, -a + 1.57, 0).castShadow = false, 0.2);
+        }
+      }
       else if (L.leg) {
         const col = { titan: [0x8a6a3a, 0xffb02a, 0x6a5a48], hydra: [0x1a5a4a, 0x7dffb0, 0x2a4a44], lich: [0x2a2040, 0x7be06a, 0x3a3050] }[L.id], st = mat(col[0], { r: 0.9, f: 1 }), gl = em(col[1], 2.6), fl = new T.Mesh(geo('disc'), mat(col[2], { r: 0.95 })); fl.scale.set(R - 1, 1, R - 1); fl.position.y = 0.06; fl.userData.keep = 1; g.add(fl);
         ring(g, 12, R - 2, (x, z, a, i) => { if (Math.abs(a - 1.57) < 0.3) return; const h = 7 + (i % 3) * 3; P(g, L.id === 'hydra' ? 'cone6' : 'box', st, 1.6, h, 1.6, x, h / 2, z, (i % 3 - 1) * 0.08, a, (i % 2 - 0.5) * 0.14); P(g, 'ico', gl, 0.5, 0.6, 0.5, x, h + 0.7, z).castShadow = false; });
@@ -694,6 +776,11 @@ const GFX = (function () {
     cultist: { skin: 0xc8c0d0, body: 0x2a1a3a, acc: 0xb04aff, hair: 0x101014, hood: 0x1a1026, robe: 1, weapon: 'staff', eyes: 0xb04aff },
     knightd: { skin: 0xc8c0c0, body: 0x2a2a36, acc: 0x8a1420, hair: 0x101014, hat: 'helmet', metal: 1, weapon: 'sword', shield: 1, cape: 0x1a1a22, w: 1.1 },
     lich: { skin: 0xd8e4d0, body: 0x3a2a5a, acc: 0x7be06a, hair: 0xd8e4d0, skull: 1, bald: 1, hat: 'crown', robe: 1, weapon: 'staff', eyes: 0x7be06a, cape: 0x1a1026, hover: 0.3 },
+    samurai: { skin: 0xc8d0d8, body: 0x8a1c1c, acc: 0xd8b040, hair: 0x101014, metal: 1, hat: 'horned', weapon: 'katana', eyes: 0x9fe8ff },
+    shogun: { skin: 0xb8c0d0, body: 0x1a1a22, acc: 0xc0392b, hair: 0x101014, metal: 1, hat: 'horned', weapon: 'katana', cape: 0xa02020, eyes: 0xff3a2a, w: 1.12 },
+    ghoul: { skin: 0x8aa890, body: 0x3a3a34, acc: 0x2a2a26, hair: 0x1a1a1a, bald: 1, bare: 1, weapon: 'bare', eyes: 0xff3a2a, w: 0.95 },
+    vampq: { skin: 0xe8e0e8, body: 0x5a0a1a, acc: 0xd8b040, hair: 0x101014, fem: 1, longhair: 1, robe: 1, wings: 'bat', hover: 0.45, weapon: 'wand', collar: 1, cape: 0x2a0a12, iris: 0xff3a55, hat: 'crown' },
+    darkking: { skin: 0x9a90a8, body: 0x14141c, acc: 0xb04aff, hair: 0x101014, metal: 1, hat: 'crown', cape: 0x2a1040, weapon: 'sword', shield: 0, eyes: 0xb04aff, w: 1.18 },
     witch: { skin: 0xcfe4ff, body: 0x3a4ab8, acc: 0xbfe8ff, hair: 0xf4fbff, hat: 'crown', robe: 1, fem: 1, longhair: 1, weapon: 'staff', iris: 0x6ad8ff, hover: 0.45 },
     demon: { skin: 0xb0202a, body: 0x2a1014, acc: 0xffa030, hair: 0x1a0808, h: 1.1, w: 1.1, horns: 0x1a0808, wings: 'bat', tail: 1, weapon: 'sword', eyes: 0xffd24a }
   };
@@ -806,12 +893,14 @@ const GFX = (function () {
   }
   // малые деревни в каждой земле
   function buildOutposts() {
-    const pal = [null, { w: 0x7a5a3a, r: 0x3f6a34, t: 0x4a3220 }, { w: 0xe8d8b0, r: 0xc0582a, t: 0x8a6a4a }, { w: 0x5a4030, r: 0xeef4f8, t: 0x3a2a20 }, { w: 0x4a4448, r: 0x7a2a1a, t: 0x241c1e }];
+    const pal = [null, { w: 0x7a5a3a, r: 0x3f6a34, t: 0x4a3220 }, { w: 0xe8d8b0, r: 0xc0582a, t: 0x8a6a4a }, { w: 0x5a4030, r: 0xeef4f8, t: 0x3a2a20 }, { w: 0x4a4448, r: 0x7a2a1a, t: 0x241c1e }, { w: 0xf2ead8, r: 0x8a2a2a, t: 0x4a2a22 }, { w: 0x6a6480, r: 0x3a2e58, t: 0x2a2438 }];
     const stone = mat(0x8a8a8a, { r: 0.95, f: 1 }), flame = mat(0xffb02a, { e: 0xff6a10, ei: 3 }), lamp = lampMat;
     for (const h of OHOUSES) {
       const c = pal[h.b], g = G(scene, h.x, terrainH(h.x, h.z), h.z), wall = mat(c.w, { r: 0.95 }), roof = mat(c.r, { r: 0.8, f: 1 }), trim = mat(c.t, { r: 0.9 }); g.rotation.y = h.rot;
       if (h.t === 'tavern') { const sg = sprite(tex(128, 128, (cx) => { cx.fillStyle = '#5a3a1e'; cx.beginPath(); cx.arc(64, 64, 60, 0, 7); cx.fill(); cx.fillStyle = '#f4e4b8'; cx.beginPath(); cx.arc(64, 64, 50, 0, 7); cx.fill(); cx.font = '64px serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText('🍖', 64, 68); }), 1.4, 1.4); sg.position.set(1.3, 2.9, h.d / 2 + 0.9); g.add(sg); }
       if (h.b === 2) { P(g, 'cone6', wall, h.w * 0.62, h.h * 1.5, h.w * 0.62, 0, h.h * 0.75, 0); P(g, 'cone6', roof, h.w * 0.4, h.h * 0.7, h.w * 0.4, 0, h.h * 1.3, 0); P(g, 'box', trim, 0.9, 1.5, 0.1, 0, 0.75, h.w * 0.44, -0.42); P(g, 'cyl6', trim, 0.05, 0.9, 0.05, 0, h.h * 1.8, 0); }
+      else if (h.b === 5) { P(g, 'box', stone, h.w + 0.6, 0.5, h.d + 0.6, 0, 0.25, 0); P(g, 'box', wall, h.w, h.h, h.d, 0, h.h / 2 + 0.4, 0); P(g, 'cone4', roof, h.w * 1.05, h.h * 0.55, h.d * 1.05, 0, h.h + 0.4 + h.h * 0.26, 0, 0, 0.785, 0); P(g, 'box', wall, h.w * 0.55, h.h * 0.5, h.d * 0.55, 0, h.h * 1.45 + 0.4, 0); P(g, 'cone4', roof, h.w * 0.62, h.h * 0.5, h.d * 0.62, 0, h.h * 1.95 + 0.4, 0, 0, 0.785, 0); for (const sx of [-1, 1]) for (const sz of [-1, 1]) P(g, 'cyl6', mat(0xa02020, { r: 0.8 }), 0.14, h.h, 0.14, sx * (h.w / 2 + 0.1), h.h / 2 + 0.4, sz * (h.d / 2 + 0.1)); P(g, 'box', trim, 1.0, 1.6, 0.12, 0, 1.2, h.d / 2 + 0.04); P(g, 'box', winMat, 0.7, 0.7, 0.1, h.w * 0.3, h.h * 0.62, h.d / 2 + 0.03); P(g, 'box', winMat, 0.7, 0.7, 0.1, -h.w * 0.3, h.h * 0.62, h.d / 2 + 0.03); }
+      else if (h.b === 6) { P(g, 'box', stone, h.w + 0.3, 0.4, h.d + 0.3, 0, 0.2, 0); P(g, 'box', wall, h.w, h.h * 1.2, h.d, 0, h.h * 0.6 + 0.2, 0); P(g, 'cone4', roof, h.w * 0.8, h.h * 1.9, h.d * 0.8, 0, h.h * 1.2 + 0.2 + h.h * 0.95, 0, 0, 0.785, 0); for (const sx of [-1, 1]) P(g, 'cone4', roof, 0.5, 2.2, 0.5, sx * h.w * 0.42, h.h * 1.2 + 1.2, h.d * 0.3, 0, 0.785, 0); P(g, 'box', trim, 1.0, 1.8, 0.12, 0, 1.1, h.d / 2 + 0.04); P(g, 'box', mat(0xb04aff, { e: 0x8a2ae0, ei: 1.6 }), 0.5, 0.9, 0.1, h.w * 0.3, h.h * 0.75, h.d / 2 + 0.03); P(g, 'box', mat(0xb04aff, { e: 0x8a2ae0, ei: 1.6 }), 0.5, 0.9, 0.1, -h.w * 0.3, h.h * 0.75, h.d / 2 + 0.03); }
       else { P(g, 'box', stone, h.w + 0.3, 0.4, h.d + 0.3, 0, 0.2, 0); P(g, 'box', wall, h.w, h.h, h.d, 0, h.h / 2 + 0.2, 0); P(g, 'cone4', roof, h.w * 0.92, h.h * 0.95, h.d * 0.92, 0, h.h + 0.2 + h.h * 0.46, 0); for (const sx of [-1, 1]) for (const sz of [-1, 1]) P(g, 'box', trim, 0.24, h.h, 0.24, sx * h.w / 2, h.h / 2 + 0.2, sz * h.d / 2); P(g, 'box', trim, 0.95, 1.6, 0.12, 0, 1.0, h.d / 2 + 0.04); P(g, 'box', winMat, 0.7, 0.7, 0.1, h.w * 0.3, h.h * 0.62, h.d / 2 + 0.03); if (h.b === 4) P(g, 'box', flame, 0.5, 0.5, 0.1, -h.w * 0.3, h.h * 0.55, h.d / 2 + 0.04); P(g, 'box', stone, 0.55, 1.2, 0.55, h.w * 0.25, h.h + 0.2 + h.h * 0.5, -h.d * 0.15); }
       g.traverse(o => { if (o.isMesh) o.receiveShadow = true; });
     }
@@ -822,7 +911,7 @@ const GFX = (function () {
       for (const a of [1.57, 3.6, 5.8]) { const x = Math.cos(a) * 11.5, z = Math.sin(a) * 11.5; P(g, 'cyl6', mat(0x2a2a30, { m: 0.8, r: 0.4 }), 0.07, 2.6, 0.07, x, 1.3, z); P(g, 'sph', lamp, 0.2, 0.26, 0.2, x, 2.7, z).castShadow = false; }
       const tx = 6.3, tz = 2.2; P(g, 'box', mat(0x8a5e3a), 0.8, 0.8, 0.8, tx, 0.4, tz, 0, 0.3); P(g, 'box', mat(0x7a4e2a), 0.6, 0.6, 0.6, tx + 0.2, 1.1, tz + 0.1, 0, 0.8); P(g, 'cyl', mat(0x6a4a2a), 0.36, 0.9, 0.36, tx - 1.0, 0.45, tz + 0.6);
       P(g, 'box', mat(0x2a2a30, { m: 0.85, r: 0.35 }), 0.7, 0.3, 0.35, -6.2, 0.75, 2.4); P(g, 'cyl6', mat(0x5a4030), 0.3, 0.6, 0.3, -6.2, 0.3, 2.4);
-      const pole = P(g, 'cyl6', mat(0x5a4030), 0.09, 5, 0.09, 0, 2.5, -7.5); P(g, 'box', mat([0, 0x3f8a4a, 0xe8a02a, 0x8fd0ff, 0xc0392b][v.b], { ds: 1 }), 1.3, 0.8, 0.04, 0.7, 4.4, -7.5);
+      const pole = P(g, 'cyl6', mat(0x5a4030), 0.09, 5, 0.09, 0, 2.5, -7.5); P(g, 'box', mat([0, 0x3f8a4a, 0xe8a02a, 0x8fd0ff, 0xc0392b, 0xff8fc0, 0x6a2ae0][v.b], { ds: 1 }), 1.3, 0.8, 0.04, 0.7, 4.4, -7.5);
     }
   }
 
@@ -884,7 +973,9 @@ const GFX = (function () {
   let ambT = 0;
   function ambient(dt, px, py, pz) {
     ambT -= dt; if (ambT > 0) return; ambT = 0.12; const b = biomeAt(px, pz), a = Math.random() * 6.283, d = 4 + Math.random() * 16, x = px + Math.cos(a) * d, z = pz + Math.sin(a) * d, y = terrainH(x, z);
-    if (b === 3) part(x, y + 8, z, 0.6, -2.2, 0.3, 0xffffff, 0.22, 3.4, 0);
+    if (b === 5) { part(x, y + 7 + Math.random() * 3, z, 0.9, -1.3, 0.4, Math.random() < 0.5 ? 0xffb7d5 : 0xffd8e8, 0.2, 4.6, 0); if (Math.random() < 0.5) part(px + (Math.random() - 0.5) * 18, y + 8, pz + (Math.random() - 0.5) * 14, 0.9, -1.3, 0.4, 0xffc4dc, 0.18, 4.6, 0); }
+    else if (b === 6) part(x, y + 0.3, z, (Math.random() - 0.5) * 0.4, 0.9, 0, Math.random() < 0.5 ? 0xb04aff : 0x7be06a, 0.22, 3, 0);
+    else if (b === 3) part(x, y + 8, z, 0.6, -2.2, 0.3, 0xffffff, 0.22, 3.4, 0);
     else if (b === 4) part(x, y + 0.2, z, 0, 1.6, 0, 0xff7a2a, 0.24, 2.2, -0.4);
     else if (dayF < 0.5 && b < 2) part(x, y + 0.6 + Math.random() * 1.5, z, (Math.random() - 0.5) * 0.5, 0.15, (Math.random() - 0.5) * 0.5, 0xd8ff6a, 0.26, 2.6, 0);
     else if (b === 2 && Math.random() < 0.4) part(x, y + 0.3, z, 2.2, 0.3, 0.6, 0xf2d8a0, 0.2, 1.6, 0);
@@ -906,8 +997,9 @@ const GFX = (function () {
   function toScreen(x, y, z) { tmp.set(x, y, z).project(camera); return { x: (tmp.x * 0.5 + 0.5) * window.innerWidth, y: (-tmp.y * 0.5 + 0.5) * window.innerHeight, ok: tmp.z < 1 }; }
   const ray = new T.Raycaster(), pl = new T.Plane(new T.Vector3(0, 1, 0), 0), hit = new T.Vector3();
   function pickGround(sx, sy, y) { ray.setFromCamera({ x: sx / window.innerWidth * 2 - 1, y: -(sy / window.innerHeight) * 2 + 1 }, camera); pl.constant = -y; return ray.ray.intersectPlane(pl, hit) ? { x: hit.x, z: hit.z } : null; }
-  function mapImage(n) {
+  function mapImage(n, W) {
     const c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'), im = x.createImageData(n, n);
+    if (W && W.b) { const col = BIOMES[W.b].col; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const lx = (i / n * 2 - 1) * W.R, lz = (j / n * 2 - 1) * W.R, d = Math.hypot(lx, lz), o = (j * n + i) * 4; if (d > W.R - 14) { im.data[o + 3] = 0; continue; } const k = 0.8 + vnoise((W.cx + lx) * 0.03 + 9, (W.cz + lz) * 0.03 + 3) * 0.7; let r = col[0] * k * 1.25, g = col[1] * k * 1.25, b = col[2] * k * 1.35; if (W.b === 5 && k > 1.2) { r = 0.9; g = 0.62; b = 0.74; } if (d < 15 || (Math.abs(lx) < 3 && lz > 0 && lz < 34)) { r = 0.75; g = 0.62; b = 0.46; } im.data[o] = Math.min(255, r * 255); im.data[o + 1] = Math.min(255, g * 255); im.data[o + 2] = Math.min(255, b * 255); im.data[o + 3] = 235; } x.putImageData(im, 0, 0); return c; }
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const wx = (i / n * 2 - 1) * WR, wz = (j / n * 2 - 1) * WR, d = Math.hypot(wx, wz), o = (j * n + i) * 4;
       if (d > MOVE_R + 8) { im.data[o + 3] = 0; continue; }
