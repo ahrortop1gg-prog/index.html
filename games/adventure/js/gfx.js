@@ -80,7 +80,7 @@ const GFX = (function () {
     sun = new T.DirectionalLight(0xfff2d8, 1); scene.add(sun); scene.add(sun.target);
     if (Q.sh) { sun.castShadow = true; sun.shadow.mapSize.set(Q.sh, Q.sh); const c = sun.shadow.camera; c.left = c.bottom = -38; c.right = c.top = 38; c.near = 5; c.far = 170; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.06; }
     if (Q.env) buildEnv();
-    buildSky(); buildTerrain(); buildGrass(); buildProps(); buildVillage(); buildOutposts(); buildLandmarks(); buildFx(); buildPedestal();
+    buildSky(); buildTerrain(); buildGrass(); buildProps(); buildVillage(); buildOutposts(); buildLandmarks(); buildRooms(); buildFx(); buildPedestal();
     if (Q.post) buildPost();
     resize(); window.addEventListener('resize', resize);
   }
@@ -298,7 +298,14 @@ const GFX = (function () {
       for (const sx of [-1, 1]) { const wx = sx * h.w * 0.3, wy = h.h * 0.56 + 0.68; P(g, 'box', winMat, 0.8, 0.8, 0.1, wx, wy, h.d / 2 + 0.03); P(g, 'box', dark, 0.06, 0.8, 0.13, wx, wy, h.d / 2 + 0.04); P(g, 'box', dark, 0.8, 0.06, 0.13, wx, wy, h.d / 2 + 0.04); P(g, 'box', wood, 0.96, 0.22, 0.26, wx, wy - 0.5, h.d / 2 + 0.14); for (let k = 0; k < 3; k++) P(g, 'sphl', mat(flw[(k + h.c) % 4]), 0.1, 0.1, 0.1, wx - 0.28 + k * 0.28, wy - 0.34, h.d / 2 + 0.16); }
       P(g, 'box', winMat, 0.1, 0.8, 0.8, h.w / 2 + 0.03, h.h * 0.5 + 0.2, 0); P(g, 'box', dark, 0.13, 0.8, 0.06, h.w / 2 + 0.04, h.h * 0.5 + 0.2, 0);
       P(g, 'box', stone, 0.6, 1.4, 0.6, h.w * 0.25, h.h + 0.2 + h.h * 0.5, -h.d * 0.15);
+      if (h.t !== 'home') { P(g, 'box', dark, 0.12, 0.12, 1.3, 1.25, h.h * 0.56 + 1.25, h.d / 2 + 0.6); const sg = sprite(tex(128, 128, (c) => { c.fillStyle = '#5a3a1e'; c.beginPath(); c.arc(64, 64, 60, 0, 7); c.fill(); c.fillStyle = '#f4e4b8'; c.beginPath(); c.arc(64, 64, 50, 0, 7); c.fill(); c.font = '64px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(h.t === 'tavern' ? '🍖' : '👕', 64, 68); }), 1.5, 1.5); sg.position.set(1.25, h.h * 0.56 + 0.45, h.d / 2 + 1.1); g.add(sg); for (const sx of [-1, 1]) { P(g, 'cyl6', dark, 0.07, 2.6, 0.07, sx * 1.6, 1.3, h.d / 2 + 1.5); P(g, 'sph', lampMat, 0.18, 0.22, 0.18, sx * 1.6, 2.7, h.d / 2 + 1.5).castShadow = false; } P(g, 'box', std({ color: h.t === 'tavern' ? 0xc0392b : 0x7a3ab0, roughness: 0.9 }), 3.2, 0.1, 1.5, 0, h.h * 0.56 + 0.3, h.d / 2 + 0.75, 0.25); }
     }
+    // колодцы, скамейки, грядки, второй круг фонарей
+    for (const [wx, wz] of [[10.5, 23.5], [-23.5, -10.5]]) { const w = G(v, wx, 0, wz); P(w, 'cyl', stone, 1.0, 0.9, 1.0, 0, 0.45, 0); P(w, 'cyl', mat(0x2a6a9a, { r: 0.1 }), 0.8, 0.06, 0.8, 0, 0.86, 0); for (const sx of [-1, 1]) P(w, 'cyl6', dark, 0.08, 2.2, 0.08, sx * 0.9, 1.1, 0); P(w, 'cone4', roofs[2], 1.5, 0.8, 1.5, 0, 2.6, 0, 0, 0.785, 0); P(w, 'cyl6', wood, 0.07, 1.7, 0.07, 0, 2.0, 0, 0, 0, Math.PI / 2); }
+    for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283 + 0.39, x = Math.cos(a) * 12.6, z = Math.sin(a) * 12.6, b = G(v, x, 0, z); b.rotation.y = -a + Math.PI / 2; P(b, 'box', wood, 1.7, 0.1, 0.5, 0, 0.5, 0); P(b, 'box', wood, 1.7, 0.5, 0.08, 0, 0.8, -0.24); for (const sx of [-1, 1]) P(b, 'box', dark, 0.1, 0.5, 0.5, sx * 0.75, 0.25, 0); }
+    for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283 + 0.31; if (Math.abs(Math.cos(a)) < 0.2 || Math.abs(Math.sin(a)) < 0.2) continue; const x = Math.cos(a) * 23.2, z = Math.sin(a) * 23.2, y = terrainH(x, z); P(v, 'cyl6', mat(0x2a2a30, { m: 0.8, r: 0.4 }), 0.08, 3, 0.08, x, y + 1.5, z); P(v, 'cone4', mat(0x2a2a30, { m: 0.8, r: 0.4 }), 0.34, 0.22, 0.34, x, y + 3.1, z); P(v, 'sph', lampMat, 0.2, 0.26, 0.2, x, y + 2.82, z).castShadow = false; }
+    const soil = mat(0x5a3f26, { r: 1 }), leaf = mat(0x4f9a3a, { r: 0.9, f: 1 }), pump = mat(0xe07a1a, { r: 0.8 });
+    for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283 + 0.13; if (Math.abs(Math.cos(a)) < 0.25 || Math.abs(Math.sin(a)) < 0.25) continue; const x = Math.cos(a) * 33.2, z = Math.sin(a) * 33.2, gd = G(v, x, terrainH(x, z), z); gd.rotation.y = -a; for (let k = -1; k <= 1; k++) { P(gd, 'box', soil, 2.6, 0.16, 0.5, 0, 0.08, k * 0.8).castShadow = false; for (let j = -2; j <= 2; j++) P(gd, (i + k) % 3 ? 'ico' : 'sph', (i + k) % 3 ? leaf : pump, 0.2, (i + k) % 3 ? 0.26 : 0.18, 0.2, j * 0.55, 0.26, k * 0.8); } for (const sx of [-1, 1]) P(gd, 'box', wood, 0.08, 0.5, 2.6, sx * 1.5, 0.3, 0); }
     // фонари
     for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + 0.52, x = Math.cos(a) * 9.6, z = Math.sin(a) * 9.6; P(v, 'cyl6', mat(0x2a2a30, { m: 0.8, r: 0.4 }), 0.08, 3, 0.08, x, 1.5, z); P(v, 'cone4', mat(0x2a2a30, { m: 0.8, r: 0.4 }), 0.34, 0.22, 0.34, x, 3.1, z); P(v, 'sph', lampMat, 0.2, 0.26, 0.2, x, 2.82, z).castShadow = false; if (Q.sh && i % 2 === 0) { const l = new T.PointLight(0xffb060, 0, 22, 2); l.position.set(x * 0.8, 3.2, z * 0.8); v.add(l); lampLights.push(l); } }
     // лавки торговцев
@@ -307,6 +314,8 @@ const GFX = (function () {
     const iron = mat(0x2a2a30, { m: 0.85, r: 0.35 });
     const s1 = stall(-11.5, -6.5, 0.9, '#c0392b', '#f4ead8'); P(s1, 'box', iron, 0.7, 0.3, 0.35, -0.6, 1.05, 0); P(s1, 'box', iron, 0.3, 0.28, 0.3, -0.6, 0.76 + 0.2, 0); P(s1, 'box', mat(0xd8e0e8, { m: 0.9, r: 0.2 }), 0.08, 0.9, 0.03, 0.5, 1.3, 0, 0, 0, 0.5); P(s1, 'sph', mat(0xff6a1a, { e: 0xff4a00, ei: 2.5 }), 0.3, 0.14, 0.3, 0.9, 0.98, 0.1);
     const s2 = stall(11.5, -6.5, -0.9, '#7a3ab0', '#f4ead8'); [[0xff4a6a, -0.8], [0x4ad0ff, -0.3], [0x7be06a, 0.2], [0xffd24a, 0.7]].forEach(([c, x]) => { P(s2, 'sph', mat(c, { e: c, ei: 0.9, r: 0.08, o: 0.9 }), 0.16, 0.2, 0.16, x, 1.1, 0.1); P(s2, 'cyl6', mat(0xd8c8a8), 0.05, 0.12, 0.05, x, 1.32, 0.1); });
+    const s3 = stall(16, 10.5, -2.2, '#2f8a4a', '#f4ead8'); [[0xe8452c, -0.9], [0xffd24a, -0.45], [0x7be06a, 0], [0xe07a1a, 0.45], [0xb04aff, 0.9]].forEach(([c, x]) => { for (let k = 0; k < 3; k++) P(s3, 'sph', mat(c, { r: 0.5 }), 0.13, 0.13, 0.13, x + (k - 1) * 0.12, 1.02 + (k === 1 ? 0.14 : 0), 0.1 + (k - 1) * 0.1); });
+    const s4 = stall(-16, 10.5, 2.2, '#2e5bd6', '#f4ead8'); [[0xc0392b, -0.8], [0x2f8a4a, -0.2], [0xd8b040, 0.4], [0x6a2a8a, 0.9]].forEach(([c, x]) => P(s4, 'cyl', mat(c, { r: 0.9 }), 0.16, 0.9, 0.16, x, 1.06, 0.05, Math.PI / 2, 0, 0.3));
     // тренировочный круг наставника и доска стража
     const tr = new T.Mesh(geo('ring'), new T.MeshBasicMaterial({ color: 0xffd24a, transparent: true, opacity: 0.5, depthWrite: false })); tr.scale.setScalar(2.2); tr.position.set(0, 0.08, 13.4); v.add(tr);
     P(v, 'cyl6', wood, 0.1, 2.0, 0.1, 0, 1.0, 14.6); P(v, 'box', mat(0xc9b08a), 0.5, 0.9, 0.34, 0, 1.4, 14.6); P(v, 'sph', mat(0xc9b08a), 0.24, 0.24, 0.24, 0, 2.1, 14.6);
@@ -323,8 +332,9 @@ const GFX = (function () {
   }
 
   /* ================= герои ================= */
-  function weapon(par, kind, tier) {
-    const tc = tierCol(tier), blade = mat(tc, { m: 0.85, r: 0.25, e: tc, ei: tier > 3 ? 0.35 : 0.05 }), wd = mat(0x6a4a2a), gold = mat(0xd8b040, { m: 0.85, r: 0.3 }), orb = mat(tc, { e: tc, ei: 1.1, r: 0.2 });
+  function weapon(par, kind, tier, wcol) {
+    if (kind === 'bare') return null;
+    const tc = wcol != null ? wcol : tierCol(tier), blade = mat(tc, { m: 0.85, r: 0.25, e: tc, ei: tier > 3 ? 0.35 : 0.05 }), wd = mat(0x6a4a2a), gold = mat(0xd8b040, { m: 0.85, r: 0.3 }), orb = mat(tc, { e: tc, ei: 1.1, r: 0.2 });
     const g = G(par, 0, par.userData.wy != null ? par.userData.wy : -0.62, 0.04); g.rotation.x = -1.25;
     switch (kind) {
       case 'sword': P(g, 'box', blade, 0.11, 1.0, 0.035, 0, 0.62, 0); P(g, 'cone4', blade, 0.078, 0.2, 0.025, 0, 1.22, 0); P(g, 'box', gold, 0.36, 0.07, 0.09, 0, 0.1, 0); P(g, 'cyl6', wd, 0.04, 0.24, 0.04, 0, -0.04, 0); break;
@@ -460,7 +470,7 @@ const GFX = (function () {
     u.legs = [bn.thighL, bn.thighR]; u.knees = [bn.shinL, bn.shinR]; u.feet = [bn.footL, bn.footR]; u.arms = [bn.uarmL, bn.uarmR]; u.elbows = [bn.farmL, bn.farmR]; u.hands = [bn.handL, bn.handR]; u.tor = bn.spine; u.chest = bn.chest; u.head = bn.head;
     const ca = mat(L.acc, { r: 0.55, m: L.metal ? 0.6 : 0 }), gold = mat(0xd8b040, { m: 0.85, r: 0.3 }), skin = mat(L.skin, { r: 0.6 });
     if (L.shield) { const sd = G(bn.farmL, -0.075, -0.13, 0.03); P(sd, 'cyl', mat(L.acc, { m: 0.6, r: 0.35 }), 0.3, 0.05, 0.3, 0, 0, 0, 0, 0, Math.PI / 2); P(sd, 'cyl', gold, 0.1, 0.07, 0.1, -0.01, 0, 0, 0, 0, Math.PI / 2); P(sd, 'tor', gold, 0.3, 0.3, 0.3, -0.01, 0, 0, 0, Math.PI / 2, 0); }
-    u.wp = weapon(bn.handR, L.weapon, tier || 0); if (L.weapon === 'none') weapon(bn.handL, 'none', tier || 0);
+    u.wp = weapon(bn.handR, L.weapon, L.wcol != null ? 8 : tier || 0, L.wcol); if (L.weapon === 'none') weapon(bn.handL, 'none', tier || 0);
     if (L.cape) { const cp = G(bn.chest, 0, 0.27, -0.14 * WZ), cm = new T.Mesh(capeGeo(), mat(L.cape, { ds: 1, r: 0.9 })); cm.scale.set(W, 1, 1); cm.castShadow = true; cm.userData.keep = 1; cp.add(cm); cp.rotation.x = 0.1; u.cape = cp; }
     if (L.wings) {
       const wb = G(bn.chest, 0, 0.1, -0.13 * WZ);
@@ -585,6 +595,38 @@ const GFX = (function () {
     if (u.cape) u.cape.rotation.x = 0.12 + mv * 0.6 + Math.sin(t * 6) * 0.06 * mv + br * 0.02;
   }
 
+  /* ================= помещения: таверны, ателье, дома ================= */
+  function buildRooms() {
+    const WALL = { tavern: 0xd8b888, tailor: 0xd8c0e0, home: 0xe8dcc0 }, FLOOR = { tavern: 0x7a5232, tailor: 0x8a6a4a, home: 0x86603c };
+    const wood = mat(0x6a4526, { r: 0.85 }), dark = mat(0x3e2a18, { r: 0.9 }), stone = mat(0x8a8a8a, { r: 0.95, f: 1 }), fire = mat(0xffb02a, { e: 0xff6a10, ei: 3 }), cloth = [0xc0392b, 0x2e5bd6, 0x2f8a4a, 0xd8b040, 0x6a2a8a, 0xf0ead8], win = std({ color: 0xffe0a0, emissive: 0xffb050, emissiveIntensity: 0.9, roughness: 0.3 }), base = mat(0x1a1612, { r: 1 });
+    for (const R of ROOMS) {
+      const g = G(scene, R.x, 0, R.z), w = R.w, d = R.d, wl = mat(WALL[R.t], { r: 0.95 }), H = 3.4, nc = [];
+      const N = (m) => { m.castShadow = false; return m; };
+      const bs = new T.Mesh(geo('disc'), base); bs.scale.set(w * 1.6, 1, w * 1.6); bs.position.y = -0.2; bs.userData.keep = 1; g.add(bs);
+      const fl = P(g, 'box', mat(FLOOR[R.t], { r: 0.9 }), w, 0.2, d + 1.2, 0, -0.1, 0.6); fl.castShadow = false; fl.receiveShadow = true; fl.userData.keep = 1;
+      for (let i = 0; i < w; i += 1.2) N(P(g, 'box', dark, 0.04, 0.02, d + 1.2, -w / 2 + i + 0.6, 0.012, 0.6));
+      N(P(g, 'box', wl, w + 0.6, H, 0.3, 0, H / 2, -d / 2 - 0.15)); for (const sx of [-1, 1]) { N(P(g, 'box', wl, 0.3, H, d + 0.3, sx * (w / 2 + 0.15), H / 2, 0)); N(P(g, 'box', dark, 0.36, H + 0.1, 0.36, sx * (w / 2 + 0.15), H / 2, d / 2 + 0.2)); N(P(g, 'box', dark, 0.36, H + 0.1, 0.36, sx * (w / 2 + 0.15), H / 2, -d / 2 - 0.15)); }
+      N(P(g, 'box', dark, w + 0.7, 0.3, 0.36, 0, H, -d / 2 - 0.15)); N(P(g, 'box', dark, w + 0.7, 0.22, 0.34, 0, 1.0, -d / 2 - 0.1));
+      for (const sx of [-1, 1]) { N(P(g, 'box', win, 1.3, 1.2, 0.08, sx * w * 0.32, 2.2, -d / 2 + 0.02)); N(P(g, 'box', dark, 1.5, 0.1, 0.12, sx * w * 0.32, 2.2, -d / 2 + 0.04)); N(P(g, 'box', dark, 0.1, 1.3, 0.12, sx * w * 0.32, 2.2, -d / 2 + 0.04)); }
+      N(P(g, 'box', mat(0x8a3a2a, { r: 1 }), 1.8, 0.03, 1.0, 0, 0.02, d / 2 + 0.3));
+      for (const f of roomFurn(R)) {
+        const k = f[0], q = G(g, f[1], 0, f[2]); q.rotation.y = f[4] || 0;
+        if (k === 'counter') { const cw = R.t === 'tavern' ? 7 : 4; P(q, 'box', wood, cw, 1.05, 0.8, 0, 0.52, 0); P(q, 'box', dark, cw + 0.2, 0.1, 1.0, 0, 1.1, 0); if (R.t === 'tavern') { for (let i = -2; i <= 2; i++) P(q, 'cyl', mat(0xc9a03a, { m: 0.6, r: 0.4 }), 0.1, 0.22, 0.1, i * 1.2 + 0.3, 1.26, 0.1); P(q, 'sph', mat(0xd8a050, { r: 0.8 }), 0.3, 0.2, 0.22, -2.6, 1.3, 0); P(q, 'cyl', mat(0xf4ead8), 0.32, 0.04, 0.32, 2.7, 1.17, 0); P(q, 'sph', mat(0xa0522d, { r: 0.7 }), 0.22, 0.14, 0.18, 2.7, 1.28, 0); } else { P(q, 'box', mat(cloth[0], { r: 0.95 }), 0.9, 0.12, 0.6, -1.1, 1.2, 0); P(q, 'box', mat(cloth[1], { r: 0.95 }), 0.9, 0.12, 0.6, 0.1, 1.2, 0); P(q, 'cyl', mat(0xd8d8e0, { m: 0.8, r: 0.3 }), 0.03, 0.5, 0.03, 1.3, 1.18, 0, 0, 0, 1.3); } }
+        else if (k === 'shelf') { P(q, 'box', dark, 6.5, 0.1, 0.4, 0, 1.6, 0); P(q, 'box', dark, 6.5, 0.1, 0.4, 0, 2.3, 0); for (let i = 0; i < 11; i++) { const c = [0x7be06a, 0xc0392b, 0xd8b040, 0x4ad0ff, 0x8a5a2a][i % 5]; P(q, 'cyl', mat(c, { r: 0.15, o: 0.9 }), 0.09, 0.3, 0.09, -2.9 + i * 0.58, 1.8 + (i % 2) * 0.7, 0).castShadow = false; } for (let i = 0; i < 3; i++) P(q, 'cyl', wood, 0.3, 0.5, 0.3, -2.2 + i * 2.2, 2.6 + 0.25, 0, 0, 0, Math.PI / 2); }
+        else if (k === 'shelf2') { P(q, 'box', dark, 2.4, 0.1, 0.36, 0, 1.7, 0); for (let i = 0; i < 4; i++) P(q, 'box', mat(cloth[i], { r: 0.9 }), 0.14, 0.4, 0.28, -0.8 + i * 0.22, 1.95, 0, 0, 0, i === 3 ? 0.3 : 0); P(q, 'sph', mat(0xb06a3a, { r: 0.6 }), 0.18, 0.22, 0.18, 0.7, 1.95, 0); }
+        else if (k === 'table') { P(q, 'cyl', wood, 0.85, 0.1, 0.85, 0, 0.85, 0); P(q, 'cyl6', dark, 0.12, 0.85, 0.12, 0, 0.42, 0); P(q, 'cyl', dark, 0.4, 0.06, 0.4, 0, 0.03, 0); for (let i = 0; i < 3; i++) { const a = i * 2.09 + f[1]; P(q, 'cyl', wood, 0.26, 0.5, 0.26, Math.cos(a) * 1.3, 0.25, Math.sin(a) * 1.3); } P(q, 'cyl', mat(0xc9a03a, { m: 0.6, r: 0.4 }), 0.09, 0.2, 0.09, 0.3, 1.0, 0.1); P(q, 'cyl', mat(0xf4ead8), 0.24, 0.03, 0.24, -0.25, 0.92, -0.15); P(q, 'cyl', mat(0xf4ead8), 0.05, 0.22, 0.05, 0, 1.0, -0.4); P(q, 'cone', fire, 0.05, 0.14, 0.05, 0, 1.18, -0.4).castShadow = false; }
+        else if (k === 'fire') { P(q, 'box', stone, 2.2, 2.0, 0.9, 0, 1.0, 0); P(q, 'box', stone, 1.4, 1.6, 0.7, 0, 2.7, 0); P(q, 'box', mat(0x14100c), 1.4, 1.1, 0.3, 0, 0.6, 0.35); P(q, 'cone6', fire, 0.4, 0.9, 0.3, 0, 0.5, 0.42).castShadow = false; P(q, 'cone6', mat(0xffe06a, { e: 0xffb02a, ei: 3 }), 0.22, 0.6, 0.2, 0.15, 0.4, 0.46).castShadow = false; for (const sx of [-1, 1]) P(q, 'cyl6', wood, 0.1, 0.9, 0.1, sx * 0.2, 0.12, 0.45, 0, 0, Math.PI / 2 + sx * 0.3); }
+        else if (k === 'barrel') { P(q, 'cyl', wood, 0.55, 1.1, 0.55, 0, 0.55, 0); for (const y of [0.25, 0.85]) P(q, 'cyl', mat(0x3a3a40, { m: 0.8, r: 0.4 }), 0.57, 0.07, 0.57, 0, y, 0); }
+        else if (k === 'rug') { N(P(q, 'box', mat(R.t === 'tavern' ? 0x8a2a2a : R.t === 'tailor' ? 0x6a2a8a : 0x2a5a8a, { r: 1 }), R.t === 'tavern' ? 5 : 3.4, 0.03, 2.2, 0, 0.02, 0)); N(P(q, 'box', mat(0xd8b040, { r: 1 }), R.t === 'tavern' ? 4.6 : 3.0, 0.035, 1.8, 0, 0.02, 0)); N(P(q, 'box', mat(R.t === 'tavern' ? 0x8a2a2a : R.t === 'tailor' ? 0x6a2a8a : 0x2a5a8a, { r: 1 }), R.t === 'tavern' ? 4.3 : 2.7, 0.04, 1.5, 0, 0.02, 0)); }
+        else if (k === 'manq') { const c = cloth[(Math.round(f[1] * 3) + R.id) % 6 & 7] || cloth[0]; P(q, 'cyl6', dark, 0.05, 1.0, 0.05, 0, 0.5, 0); P(q, 'cyl', dark, 0.3, 0.05, 0.3, 0, 0.03, 0); P(q, 'cyl', mat(c, { r: 0.9 }), 0.3, 0.75, 0.2, 0, 1.3, 0); P(q, 'cone', mat(c, { r: 0.9 }), 0.42, 0.7, 0.3, 0, 0.9, 0); P(q, 'sph', mat(0xe8d8c0), 0.14, 0.17, 0.14, 0, 1.86, 0); for (const sx of [-1, 1]) P(q, 'cyl', mat(c, { r: 0.9 }), 0.08, 0.6, 0.08, sx * 0.36, 1.35, 0, 0, 0, sx * 0.25); }
+        else if (k === 'cloth') { P(q, 'box', dark, 3.0, 2.4, 0.5, 0, 1.2, 0); for (let i = 0; i < 12; i++) P(q, 'cyl', mat(cloth[i % 6], { r: 0.95 }), 0.14, 0.44, 0.14, -1.2 + (i % 6) * 0.48, 0.9 + Math.floor(i / 6) * 0.9, 0.1, Math.PI / 2); }
+        else if (k === 'mirror') { P(q, 'box', mat(0xd8b040, { m: 0.8, r: 0.3 }), 1.3, 2.3, 0.1, 0, 1.4, 0); N(P(q, 'box', std({ color: 0xcfe4ff, roughness: 0.05, metalness: 0.95 }), 1.1, 2.1, 0.06, 0, 1.4, 0.05)); }
+        else if (k === 'bed') { P(q, 'box', wood, 1.5, 0.45, 2.3, 0, 0.3, 0); P(q, 'box', mat(0xf4ead8, { r: 1 }), 1.4, 0.2, 2.2, 0, 0.6, 0); P(q, 'box', mat(cloth[R.id % 6], { r: 1 }), 1.42, 0.22, 1.4, 0, 0.62, 0.4); P(q, 'box', mat(0xffffff, { r: 1 }), 0.9, 0.16, 0.5, 0, 0.76, -0.8); P(q, 'box', dark, 1.6, 1.1, 0.14, 0, 0.6, -1.2); }
+        else if (k === 'ward') { P(q, 'box', wood, 1.5, 2.5, 0.7, 0, 1.25, 0); P(q, 'box', dark, 0.04, 2.3, 0.02, 0, 1.25, 0.36); for (const sx of [-1, 1]) P(q, 'sph', mat(0xd8b040, { m: 0.8, r: 0.3 }), 0.05, 0.05, 0.05, sx * 0.12, 1.3, 0.38); }
+      }
+      optimize(g);
+    }
+  }
   /* ================= особые места: логова боссов ================= */
   const SPIN = [];
   function buildLandmarks() {
@@ -623,13 +665,21 @@ const GFX = (function () {
         P(g, 'box', dark, 5.4, 0.6, 3.4, 0, 0.3, -6); P(g, 'box', dark, 4.2, 1.1, 2.4, 0, 1.15, -6); P(g, 'box', lava, 3.6, 0.1, 1.8, 0, 1.74, -6).castShadow = false;
         ring(g, 5, 5.5, (x, z, a) => P(g, 'box', lava, 0.22, 0.06, R * 0.9, x * 0.5, 0.1, z * 0.5, 0, -a + 1.57, 0).castShadow = false, 0.3);
         for (const sx of [-1, 1]) { P(g, 'cyl6', dark, 0.4, 2.2, 0.4, sx * 3.6, 1.1, -6); P(g, 'cone6', em(0xff7a20, 3), 0.42, 1.2, 0.42, sx * 3.6, 2.8, -6).castShadow = false; for (let k = 0; k < 4; k++) P(g, 'ico', mat(0xe9e4d2), 0.26, 0.24, 0.26, sx * (6 + (k % 2) * 0.5), 0.14 + (k > 1 ? 0.36 : 0), -2 + (k % 2) * 0.45); }
-      } else if (L.id === 'rift') {
+      } else if (L.id === 'rift' && !L.leg) {
         const vio = em(0xb04aff, 2.4), fl = new T.Mesh(geo('disc'), mat(0x3a2c58, { r: 0.9 })); fl.scale.set(R - 1, 1, R - 1); fl.position.y = 0.06; fl.userData.keep = 1; g.add(fl);
         const pt = G(g, 0, 6.2, -11); pt.userData.keep = 1; P(pt, 'tor', dark, 5.6, 5.6, 7, 0, 0, 0); const sw = new T.Mesh(geo('disc'), new T.MeshBasicMaterial({ color: new T.Color(0x7a2ae0).multiplyScalar(1.8), transparent: true, opacity: 0.85, side: T.DoubleSide, depthWrite: false })); sw.rotation.x = Math.PI / 2; sw.scale.set(5.1, 1, 5.1); sw.userData.keep = 1; pt.add(sw);
         const arms = G(pt, 0, 0, 0.12); arms.userData.sp = 0.7; for (let i = 0; i < 5; i++) { const a = i * 1.257; P(arms, 'box', vio, 0.34, 4.4, 0.05, Math.cos(a) * 2.2, Math.sin(a) * 2.2, 0, 0, 0, a + 0.9).castShadow = false; } P(arms, 'sph', em(0xffffff, 3), 0.7, 0.7, 0.2, 0, 0, 0).castShadow = false; SPIN.push(arms);
         ring(g, 10, R - 2.5, (x, z, a, i) => { if (z < -R * 0.45) return; const h = 2.5 + (i % 3) * 1.6; P(g, 'cone6', i % 2 ? vio : dark, 0.7, h, 0.7, x, h / 2, z, (i % 3 - 1) * 0.22, a, (i % 2 - 0.5) * 0.4).castShadow = i % 2 === 0; });
         ring(g, 7, 8, (x, z, a, i) => P(g, 'ico1', dark, 0.9 + (i % 3) * 0.4, 0.7, 0.9, x, 5 + (i % 4) * 1.7, z - 6, i, i * 2, i * 3), 0.4);
         ring(g, 6, 6, (x, z, a) => P(g, 'box', vio, 0.2, 0.06, R * 0.8, x * 0.5, 0.11, z * 0.5, 0, -a + 1.57, 0).castShadow = false, 0.2);
+      }
+      else if (L.leg) {
+        const col = { titan: [0x8a6a3a, 0xffb02a, 0x6a5a48], hydra: [0x1a5a4a, 0x7dffb0, 0x2a4a44], lich: [0x2a2040, 0x7be06a, 0x3a3050] }[L.id], st = mat(col[0], { r: 0.9, f: 1 }), gl = em(col[1], 2.6), fl = new T.Mesh(geo('disc'), mat(col[2], { r: 0.95 })); fl.scale.set(R - 1, 1, R - 1); fl.position.y = 0.06; fl.userData.keep = 1; g.add(fl);
+        ring(g, 12, R - 2, (x, z, a, i) => { if (Math.abs(a - 1.57) < 0.3) return; const h = 7 + (i % 3) * 3; P(g, L.id === 'hydra' ? 'cone6' : 'box', st, 1.6, h, 1.6, x, h / 2, z, (i % 3 - 1) * 0.08, a, (i % 2 - 0.5) * 0.14); P(g, 'ico', gl, 0.5, 0.6, 0.5, x, h + 0.7, z).castShadow = false; });
+        ring(g, 6, R * 0.5, (x, z, a) => P(g, 'box', gl, 0.24, 0.06, R * 0.7, x * 0.5, 0.1, z * 0.5, 0, -a + 1.57, 0).castShadow = false, 0.5);
+        if (L.id === 'lich') { P(g, 'box', dark, 6, 0.8, 5, 0, 0.4, -9); P(g, 'box', dark, 3, 1.4, 2.4, 0, 1.4, -9.6); P(g, 'box', dark, 3, 5, 0.7, 0, 3.4, -11); for (const sx of [-1, 1]) { P(g, 'cone4', dark, 0.5, 2.4, 0.5, sx * 1.3, 6.8, -11); P(g, 'cone6', gl, 0.4, 1.2, 0.4, sx * 3.6, 1.6, -8).castShadow = false; } }
+        else if (L.id === 'titan') { for (let i = 0; i < 9; i++) P(g, 'ico1', st, 1.6 + (i % 3) * 0.8, 1.2 + (i % 2), 1.6, Math.cos(i * 0.7 + 3.6) * (R - 5), 0.6, Math.sin(i * 0.7 + 3.6) * (R - 5), i, i * 2, 0); }
+        else { for (let i = 0; i < 6; i++) { const m = new T.Mesh(geo('disc'), std({ color: 0x1a8a6a, roughness: 0.08, transparent: true, opacity: 0.75, depthWrite: false })); m.scale.set(2.4 + (i % 3), 1, 1.8 + (i % 2) * 1.2); m.position.set(Math.cos(i * 1.05) * (R - 7), 0.09, Math.sin(i * 1.05) * (R - 7)); m.userData.keep = 1; g.add(m); } }
       }
       optimize(g);
     }
@@ -640,6 +690,10 @@ const GFX = (function () {
     skel: { skin: 0xe9e4d2, body: 0xd8d2c0, acc: 0x8a8272, hair: 0xe9e4d2, w: 0.8, weapon: 'sword', eyes: 0x3affc0, skull: 1, bald: 1, bare: 1 },
     ataman: { skin: 0x6fa04a, body: 0x4a2a1a, acc: 0xc0392b, hair: 0x1a1a1a, w: 1.2, ears: 'goblin', mohawk: 0xc0392b, weapon: 'axe', tusks: 1, cape: 0x2a1a1a, nose: 1 },
     pharaoh: { skin: 0xe9e4d2, body: 0xd8b040, acc: 0x2a6ad6, hair: 0xe9e4d2, w: 0.92, hood: 0xd8b040, weapon: 'staff', eyes: 0x3affc0, metal: 1, cape: 0x2a6ad6 },
+    mummy: { skin: 0xd8c8a0, body: 0xcab890, acc: 0x8a7a5a, hair: 0xd8c8a0, bald: 1, eyes: 0xffd24a, weapon: 'bare', shirtl: 1 },
+    cultist: { skin: 0xc8c0d0, body: 0x2a1a3a, acc: 0xb04aff, hair: 0x101014, hood: 0x1a1026, robe: 1, weapon: 'staff', eyes: 0xb04aff },
+    knightd: { skin: 0xc8c0c0, body: 0x2a2a36, acc: 0x8a1420, hair: 0x101014, hat: 'helmet', metal: 1, weapon: 'sword', shield: 1, cape: 0x1a1a22, w: 1.1 },
+    lich: { skin: 0xd8e4d0, body: 0x3a2a5a, acc: 0x7be06a, hair: 0xd8e4d0, skull: 1, bald: 1, hat: 'crown', robe: 1, weapon: 'staff', eyes: 0x7be06a, cape: 0x1a1026, hover: 0.3 },
     witch: { skin: 0xcfe4ff, body: 0x3a4ab8, acc: 0xbfe8ff, hair: 0xf4fbff, hat: 'crown', robe: 1, fem: 1, longhair: 1, weapon: 'staff', iris: 0x6ad8ff, hover: 0.45 },
     demon: { skin: 0xb0202a, body: 0x2a1014, acc: 0xffa030, hair: 0x1a0808, h: 1.1, w: 1.1, horns: 0x1a0808, wings: 'bat', tail: 1, weapon: 'sword', eyes: 0xffd24a }
   };
@@ -710,6 +764,16 @@ const GFX = (function () {
     else if (u.kind === 'dragon') { u.legs.forEach((l, i) => l.rotation.x = (i % 3 === 0 ? 1 : -1) * sw * 0.6); for (const w of u.wings) w.rotation.y = w.userData.sx * (0.2 + Math.sin(t * 3) * 0.3); if (u.head) u.head.rotation.x = -ak * 0.7 + Math.sin(t * 1.5) * 0.06; if (u.tail) u.tail.rotation.y = Math.sin(t * 2) * 0.35; b.position.z = ak * 0.6; }
   }
   const NLOOK = {
+    cook: { skin: 0xe8b890, body: 0xf4f0e8, acc: 0xc0392b, hair: 0x5a3a20, w: 1.25, beard: 0x5a3a20, weapon: 'bare', bald: 1 },
+    tailor: { skin: 0xf6d6b8, body: 0xb04a8a, acc: 0xffd24a, hair: 0x8a4a2a, fem: 1, longhair: 1, weapon: 'bare', robe: 1 },
+    v0: { skin: 0xf0c8a0, body: 0x4a7ab0, acc: 0xc9a03a, hair: 0x5a3a20, weapon: 'bare' },
+    v1: { skin: 0xf6d6b8, body: 0xc04a5a, acc: 0xf4ead8, hair: 0xe0b860, fem: 1, longhair: 1, weapon: 'bare', robe: 1 },
+    v2: { skin: 0xd8a070, body: 0x6a8a3a, acc: 0x8a5a2a, hair: 0x1a1410, beard: 0x1a1410, weapon: 'bare', w: 1.12 },
+    v3: { skin: 0xf0c8a0, body: 0x8a5a3a, acc: 0xd8b040, hair: 0xc0c0c8, beard: 0xc0c0c8, bigbeard: 1, weapon: 'bare', h: 0.95 },
+    v4: { skin: 0xe8c0a0, body: 0x3a8a8a, acc: 0xffffff, hair: 0x8a3a1a, fem: 1, longhair: 1, weapon: 'bare' },
+    v5: { skin: 0xb8784a, body: 0xd8a030, acc: 0x7a3a1a, hair: 0x1a1410, weapon: 'bare', hat: 'feathers' },
+    v6: { skin: 0xf6d6b8, body: 0x7a5ab0, acc: 0xffd24a, hair: 0x2a1a10, fem: 1, weapon: 'bare', hood: 0x5a3a8a },
+    v7: { skin: 0xe8b890, body: 0x5a5a62, acc: 0xc0392b, hair: 0x3a2a20, weapon: 'bare', hat: 'tricorn', h: 0.9, head: 1.1 },
     smith: { skin: 0xe8b890, body: 0x8a4a2a, acc: 0x3a3a40, hair: 0x3a2a20, w: 1.2, beard: 0x3a2a20, bigbeard: 1, weapon: 'hammer' },
     alch: { skin: 0xf6d6b8, body: 0x7a3ab0, acc: 0xffd24a, hair: 0xc0392b, hat: 'wizard', robe: 1, weapon: 'wand', longhair: 1, fem: 1 },
     mentor: { skin: 0xe8c8a0, body: 0xf0ead8, acc: 0xc0392b, hair: 0xf4f4f4, beard: 0xf4f4f4, bigbeard: 1, robe: 1, weapon: 'staff' },
@@ -718,7 +782,9 @@ const GFX = (function () {
     mage: { skin: 0xf6dcc8, body: 0x3a2a8a, acc: 0x9fe8ff, hair: 0xd8c8ff, hat: 'wizard', robe: 1, weapon: 'wand', longhair: 1, fem: 1 },
     guard: { skin: 0xf0c8a0, body: 0x9aa0a8, acc: 0xc0392b, hair: 0x3a2a20, hat: 'helmet', metal: 1, weapon: 'sword', shield: 1, cape: 0xc0392b }
   };
-  function mkNpc(look, icon) { const m = mkHero(NLOOK[look], 4); const s = sprite(tex(96, 96, (c) => { c.font = '64px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(icon, 48, 52); }), 0.9, 0.9); s.position.y = 3.9; m.add(s); m.userData.icon = s; return m; }
+  function mkVillager(i) { return mkHero(NLOOK['v' + (i % 8)], 0); }
+  function mkDoor(icon, out) { const g = new T.Group(), r = new T.Mesh(geo('ring'), new T.MeshBasicMaterial({ color: out ? 0x9fe8ff : 0xffe06a, transparent: true, opacity: 0.6, depthWrite: false })); r.scale.setScalar(0.9); r.position.y = 0.09; g.add(r); const sp = sprite(tex(96, 96, (c) => { c.font = '64px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(icon, 48, 52); }), 0.95, 0.95); sp.position.y = out ? 1.5 : 3.3; g.add(sp); g.userData.icon = sp; g.userData.ring = r; return g; }
+  function mkNpc(look, icon) { const m = mkHero(NLOOK[look] || NLOOK.v0, 4); const s = sprite(tex(96, 96, (c) => { c.font = '64px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(icon, 48, 52); }), 0.9, 0.9); s.position.y = 3.9; m.add(s); m.userData.icon = s; return m; }
 
   // силуэт героя, когда его закрывают деревья и дома
   function ghost(m, hex) {
@@ -744,6 +810,7 @@ const GFX = (function () {
     const stone = mat(0x8a8a8a, { r: 0.95, f: 1 }), flame = mat(0xffb02a, { e: 0xff6a10, ei: 3 }), lamp = lampMat;
     for (const h of OHOUSES) {
       const c = pal[h.b], g = G(scene, h.x, terrainH(h.x, h.z), h.z), wall = mat(c.w, { r: 0.95 }), roof = mat(c.r, { r: 0.8, f: 1 }), trim = mat(c.t, { r: 0.9 }); g.rotation.y = h.rot;
+      if (h.t === 'tavern') { const sg = sprite(tex(128, 128, (cx) => { cx.fillStyle = '#5a3a1e'; cx.beginPath(); cx.arc(64, 64, 60, 0, 7); cx.fill(); cx.fillStyle = '#f4e4b8'; cx.beginPath(); cx.arc(64, 64, 50, 0, 7); cx.fill(); cx.font = '64px serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText('🍖', 64, 68); }), 1.4, 1.4); sg.position.set(1.3, 2.9, h.d / 2 + 0.9); g.add(sg); }
       if (h.b === 2) { P(g, 'cone6', wall, h.w * 0.62, h.h * 1.5, h.w * 0.62, 0, h.h * 0.75, 0); P(g, 'cone6', roof, h.w * 0.4, h.h * 0.7, h.w * 0.4, 0, h.h * 1.3, 0); P(g, 'box', trim, 0.9, 1.5, 0.1, 0, 0.75, h.w * 0.44, -0.42); P(g, 'cyl6', trim, 0.05, 0.9, 0.05, 0, h.h * 1.8, 0); }
       else { P(g, 'box', stone, h.w + 0.3, 0.4, h.d + 0.3, 0, 0.2, 0); P(g, 'box', wall, h.w, h.h, h.d, 0, h.h / 2 + 0.2, 0); P(g, 'cone4', roof, h.w * 0.92, h.h * 0.95, h.d * 0.92, 0, h.h + 0.2 + h.h * 0.46, 0); for (const sx of [-1, 1]) for (const sz of [-1, 1]) P(g, 'box', trim, 0.24, h.h, 0.24, sx * h.w / 2, h.h / 2 + 0.2, sz * h.d / 2); P(g, 'box', trim, 0.95, 1.6, 0.12, 0, 1.0, h.d / 2 + 0.04); P(g, 'box', winMat, 0.7, 0.7, 0.1, h.w * 0.3, h.h * 0.62, h.d / 2 + 0.03); if (h.b === 4) P(g, 'box', flame, 0.5, 0.5, 0.1, -h.w * 0.3, h.h * 0.55, h.d / 2 + 0.04); P(g, 'box', stone, 0.55, 1.2, 0.55, h.w * 0.25, h.h + 0.2 + h.h * 0.5, -h.d * 0.15); }
       g.traverse(o => { if (o.isMesh) o.receiveShadow = true; });
@@ -851,6 +918,6 @@ const GFX = (function () {
     x.putImageData(im, 0, 0); return c;
   }
   function dispose(o) { o.traverse(m => { if (m.isSprite && m.material.map) { m.material.map.dispose(); m.material.dispose(); } else if (m.isSkinnedMesh) { if (m.skeleton && m.skeleton.boneTexture) m.skeleton.boneTexture.dispose(); } else if (m.isMesh && m.userData.own) m.geometry.dispose(); }); if (o.parent) o.parent.remove(o); }
-  return { init, resize, zoom, camFix, updateEnv, updateFx, ambient, cam, camOrbit, toScreen, pickGround, mapImage, mkHero, animHero, mkMob, animMob, mkNpc, mkChest, mkWaystone, ghost, mkTag, setTag, mkProj, rmProj, burst, ringBurst, ring, slash, pillar, meteor, part, dispose,
+  return { init, resize, zoom, mkDoor, mkVillager, camFix, updateEnv, updateFx, ambient, cam, camOrbit, toScreen, pickGround, mapImage, mkHero, animHero, mkMob, animMob, mkNpc, mkChest, mkWaystone, ghost, mkTag, setTag, mkProj, rmProj, burst, ringBurst, ring, slash, pillar, meteor, part, dispose,
     add: o => scene.add(o), render, shake: v => { shake = Math.max(shake, v); }, get dayF() { return dayF; }, get q() { return qn; }, get scene() { return scene; }, setTod: v => { todFix = v; } };
 })();

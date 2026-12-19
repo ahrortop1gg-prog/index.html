@@ -64,6 +64,8 @@ html.fr #me,html.fr #mapBox{top:calc(52px + env(safe-area-inset-top))}
 html.fr #menuB{top:calc(52px + env(safe-area-inset-top))}
 #fsB{position:absolute;right:calc(182px + env(safe-area-inset-right));top:calc(8px + env(safe-area-inset-top));width:42px;height:42px;padding:0;font-size:20px;border-radius:14px;background:var(--pan)}
 html.fr #fsB{top:calc(52px + env(safe-area-inset-top))}
+#bagB{position:absolute;right:calc(230px + env(safe-area-inset-right));top:calc(8px + env(safe-area-inset-top));width:42px;height:42px;padding:0;font-size:19px;border-radius:14px;background:var(--pan)}
+html.fr #bagB{top:calc(52px + env(safe-area-inset-top))}
 #quest{position:absolute;left:calc(8px + env(safe-area-inset-left));top:calc(84px + env(safe-area-inset-top));font-size:11.5px;padding:5px 9px;border-radius:10px;max-width:210px;color:#e6e0f0}
 html.fr #quest{top:calc(128px + env(safe-area-inset-top))}
 #quest b{color:var(--gold)}
@@ -86,6 +88,9 @@ html.fr #quest{top:calc(128px + env(safe-area-inset-top))}
 #bAtk{width:86px;height:86px;right:4px;bottom:4px;font-size:36px;background:radial-gradient(circle at 35% 30%,#ff9a5a,#b0301a);border-color:#ffd7a8}
 #bA1{width:58px;height:58px;right:100px;bottom:2px}#bA2{width:58px;height:58px;right:84px;bottom:68px}#bA3{width:58px;height:58px;right:22px;bottom:102px}
 #bA4{width:50px;height:50px;right:96px;bottom:134px;background:radial-gradient(circle at 35% 30%,#3a8ac8,#14244a)}
+#bU{width:60px;height:60px;right:166px;bottom:0;font-size:27px;background:radial-gradient(circle at 35% 30%,#ffe06a,#b0621a);border-color:#fff2c0}
+#bU.rdy{box-shadow:0 0 0 3px rgba(255,224,106,.55),0 0 22px 4px rgba(255,190,60,.8)}
+#bPet{width:46px;height:46px;right:154px;bottom:118px;font-size:21px;background:radial-gradient(circle at 35% 30%,#7be06a,#1a5a3a)}
 #bPot{width:48px;height:48px;right:154px;bottom:62px;font-size:21px;background:radial-gradient(circle at 35% 30%,#ff7a9a,#8a1a3a)}
 #bAct{right:0;bottom:170px;width:auto;height:38px;border-radius:19px;padding:0 14px;font-size:14px;white-space:nowrap}
 #bAct::after{display:none}
@@ -124,7 +129,7 @@ html.fr #toast{top:calc(114px + env(safe-area-inset-top))}
 html.fr #ymv-btn{top:calc(162px + env(safe-area-inset-top))!important}
 #ymv-pan{bottom:auto!important;top:calc(164px + env(safe-area-inset-top))!important}
 body.menu #ymv-btn{display:none!important}
-@media (max-height:480px){#btns{transform:scale(.86);transform-origin:right bottom}#joy{width:100px;height:100px}#quest{display:none}#mm{width:84px;height:84px}#menuB{right:calc(110px + env(safe-area-inset-right))}#fsB{right:calc(158px + env(safe-area-inset-right))}}
+@media (max-height:480px){#btns{transform:scale(.86);transform-origin:right bottom}#joy{width:100px;height:100px}#quest{display:none}#mm{width:84px;height:84px}#menuB{right:calc(110px + env(safe-area-inset-right))}#fsB{right:calc(158px + env(safe-area-inset-right))}#bagB{right:calc(206px + env(safe-area-inset-right))}#story{left:44%}}
 @media (max-width:400px){#btns{transform:scale(.9);transform-origin:right bottom}}
 </style>
 </head>
@@ -163,15 +168,16 @@ body.menu #ymv-btn{display:none!important}
   <div id="story" class="pan"></div>
   <button id="menuB">☰</button>
   <button id="fsB" title="Во весь экран">⛶</button>
+  <button id="bagB" title="Рюкзак">🎒</button>
   <div id="mapBox" class="pan"><canvas id="mm" width="216" height="216"></canvas><div id="zone"></div><div id="online"></div></div>
   <div id="joyZone"></div><div id="joy"><div id="knob"></div></div>
   <div id="btns">
     <button class="ab" id="bAct"></button>
     <button class="ab" id="bPot">🧪<small id="potN">0</small></button>
-    <button class="ab hidden" id="bA4"></button><button class="ab" id="bA3"></button><button class="ab" id="bA2"></button><button class="ab" id="bA1"></button>
+    <button class="ab" id="bU"></button><button class="ab hidden" id="bPet"></button><button class="ab hidden" id="bA4"></button><button class="ab" id="bA3"></button><button class="ab" id="bA2"></button><button class="ab" id="bA1"></button>
     <button class="ab" id="bAtk">⚔️</button>
   </div>
-  <div id="kb" class="hidden">WASD — идти · мышь или Пробел — атака · 1 2 3 — способности · 4 — руна · F — зелье · E — говорить</div>
+  <div id="kb" class="hidden">WASD — идти · мышь или Пробел — атака · 1 2 3 — способности · 4 — руна · 5 — суперсила · 6 — питомец · F — зелье · B — рюкзак · E — говорить</div>
   <div id="banner"></div>
   <div id="dead" class="hidden"><div>Ты пал в бою</div><small id="deadT"></small></div>
 </div>
@@ -183,11 +189,11 @@ body.menu #ymv-btn{display:none!important}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="../mq.js"></script>
-<script src="js/data.js?v=3"></script>
-<script src="js/models.js?v=3"></script>
-<script src="js/gfx.js?v=3"></script>
-<script src="js/net.js?v=3"></script>
-<script src="js/game.js?v=3"></script>
+<script src="js/data.js?v=4"></script>
+<script src="js/models.js?v=4"></script>
+<script src="js/gfx.js?v=4"></script>
+<script src="js/net.js?v=4"></script>
+<script src="js/game.js?v=4"></script>
 <script src="../voice.js"></script>
 <script>try{YMVoice.init({prefix:'legends',getRoom:function(){return 'WORLD'}})}catch(e){}</script>
 </body>
