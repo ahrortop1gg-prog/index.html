@@ -2,6 +2,15 @@
 /* ===== Земли Легенд — данные и чистая логика (без DOM, проверяется в Node) ===== */
 const WR = 250, VR = 24, MOVE_R = WR - 22, WL = -1.2;
 const LAKE = { x: 50, z: 40, r: 17 };
+const VILLAGES = [
+  { id: 'home', n: 'Тихая Гавань', x: 0, z: 0, r: VR },
+  { id: 'forest', n: 'Лесной приют', x: -128, z: 6, r: 13, b: 1 },
+  { id: 'oasis', n: 'Оазис Заиры', x: 128, z: -8, r: 13, b: 2 },
+  { id: 'north', n: 'Северный стан', x: -6, z: -128, r: 13, b: 3 },
+  { id: 'forge', n: 'Пепельная кузня', x: 8, z: 128, r: 13, b: 4 }
+];
+const VIL = {}; VILLAGES.forEach(v => { VIL[v.id] = v; });
+function villageAt(x, z, m) { for (const v of VILLAGES) if (Math.hypot(x - v.x, z - v.z) < v.r + (m || 0)) return v; return null; }
 function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 function lerp(a, b, t) { return a + (b - a) * t; }
 function sstep(a, b, x) { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
@@ -34,6 +43,11 @@ function biomeW(x, z) {
 }
 function biomeAt(x, z) { const w = biomeW(x, z); let b = 0; for (let i = 1; i < 5; i++) if (w[i] > w[b]) b = i; return b; }
 function terrainH(x, z) {
+  let h = terrainH0(x, z);
+  for (let i = 1; i < VILLAGES.length; i++) { const v = VILLAGES[i], d = Math.hypot(x - v.x, z - v.z); if (d < v.r + 12) { if (v.h == null) v.h = terrainH0(v.x, v.z); h = lerp(h, v.h, sstep(v.r + 12, v.r, d)); } }
+  return h;
+}
+function terrainH0(x, z) {
   const d = Math.hypot(x, z);
   let h = Math.sin(x * 0.043 + 1.3) * Math.cos(z * 0.039 - 0.7) * 2.4 + Math.sin(x * 0.09 + z * 0.07) * 1.0 + (vnoise(x * 0.06, z * 0.06) - 0.5) * 2.6;
   h *= sstep(VR - 2, VR + 28, d);
@@ -80,6 +94,7 @@ function genMobs() {
   if (_mobs) return _mobs;
   const r = mkRng(20261219), camps = [], mobs = [];
   for (const b of BOSSES) { mobs.push({ id: mobs.length, k: b.k, l: 20, hx: b.x, hz: b.z, boss: 1 }); camps.push({ x: b.x, z: b.z, r: 34 }); }
+  for (const v of VILLAGES) if (v.b) camps.push({ x: v.x, z: v.z, r: 36 });
   // стартовые лагеря у деревни: 1-й и 2–3-й уровни
   const start = (n, d0, kinds, lv) => { for (let i = 0; i < n; i++) {
     const a = i / n * 6.283 + d0 * 0.11, d = d0 + (i % 2) * 5, x = Math.cos(a) * d, z = Math.sin(a) * d;
@@ -108,8 +123,19 @@ const NPCS = [
   { id: 'smith', n: 'Кузнец Борин', role: 'Оружие и броня', x: -9, z: -5, rot: 0.9, look: 'smith' },
   { id: 'alch', n: 'Алхимик Лия', role: 'Зелья', x: 9, z: -5, rot: -0.9, look: 'alch' },
   { id: 'mentor', n: 'Наставник Орсо', role: 'Способности и тренировки', x: 0, z: 10.5, rot: Math.PI, look: 'mentor' },
-  { id: 'guard', n: 'Страж Рен', role: 'Задания', x: 0, z: -12, rot: 0, look: 'guard' }
+  { id: 'guard', n: 'Страж Рен', role: 'Задания', x: 0, z: -12, rot: 0, look: 'guard' },
+  { id: 'trade', n: 'Торговец Заир', role: 'Скупка трофеев', x: 11.5, z: 5, rot: -1.9, look: 'trade' },
+  { id: 'beast', n: 'Зверолов Мира', role: 'Питомцы', x: -11.5, z: 5, rot: 1.9, look: 'beast' },
+  { id: 'mage', n: 'Чародейка Ивэн', role: 'Руны', x: -6.5, z: -10.8, rot: 0.5, look: 'mage' },
+  { id: 'way', n: 'Путевой камень', x: 6.5, z: -10.8, way: 1 }
 ];
+const OHOUSES = [];
+VILLAGES.forEach(v => { if (!v.b) return;
+  NPCS.push({ id: 'trade', n: ['', 'Торговка Ива', 'Купец Заир-младший', 'Меховщик Тур', 'Скупщик Кром'][v.b], role: 'Скупка трофеев', x: v.x + 4.5, z: v.z + 1.5, rot: -0.6, look: 'trade' });
+  NPCS.push({ id: 'smith', n: ['', 'Кузнец Лан', 'Кузнец Фарух', 'Кузнец Ульф', 'Кузнец Грым'][v.b], role: 'Оружие и броня', x: v.x - 4.5, z: v.z + 1.5, rot: 0.6, look: 'smith' });
+  NPCS.push({ id: 'way', n: 'Путевой камень', x: v.x, z: v.z - 5, way: 1 });
+  [0.5, 2.64, 4.3].forEach((a, i) => OHOUSES.push({ x: v.x + Math.cos(a) * 8.6, z: v.z + Math.sin(a) * 8.6, rot: -a + Math.PI / 2 + Math.PI, w: 4.2, d: 3.6, h: 2.3, c: i, b: v.b }));
+});
 const HOUSES = [];
 (function () { const r = mkRng(77); for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2 + 0.35; if (Math.abs(Math.cos(a)) < 0.18 || Math.abs(Math.sin(a)) < 0.18) continue; HOUSES.push({ x: Math.cos(a) * 17.5, z: Math.sin(a) * 17.5, rot: -a + Math.PI / 2 + Math.PI, w: 5 + r() * 1.5, d: 4.4 + r(), h: 2.6 + r() * 0.8, c: Math.floor(r() * 4) }); } })();
 const VCOL = [{ x: 0, z: 0, r: 2.7 }].concat(HOUSES.map(h => ({ x: h.x, z: h.z, r: Math.max(h.w, h.d) * 0.56 })), [{ x: -11.5, z: -6.5, r: 1.3 }, { x: 11.5, z: -6.5, r: 1.3 }]);
@@ -125,7 +151,7 @@ function genProps() {
   for (let i = -N; i <= N; i++) for (let j = -N; j <= N; j++) {
     const h1 = hash2(i * 3 + 1, j * 3 + 2), h2 = hash2(i * 5 + 7, j * 5 + 3), h3 = hash2(i * 7 + 11, j * 7 + 5), h4 = hash2(i * 11 + 2, j * 13 + 9);
     const x = (i + h1) * C, z = (j + h2) * C, d = Math.hypot(x, z);
-    if (d < VR + 3 || d > WR - 6) continue;
+    if (d < VR + 3 || d > WR - 6 || villageAt(x, z, 2)) continue;
     const th = terrainH(x, z); if (isWater(x, z, 0.35)) continue;
     if (d < 70 && (Math.abs(x) < 2.6 || Math.abs(z) < 2.6)) continue;
     const b = biomeAt(x, z), s = 0.8 + h4 * 0.6, o = { x, z, y: th, s, r: h4 * 6.283 };
@@ -139,6 +165,9 @@ function genProps() {
     P[t].push(o); if (cr) addCol(x, z, cr * s);
   }
   for (const c of VCOL) addCol(c.x, c.z, c.r);
+  for (const h of OHOUSES) addCol(h.x, h.z, 2.5);
+  for (const n of NPCS) if (n.way) addCol(n.x, n.z, 0.7);
+  for (const v of VILLAGES) if (v.b) addCol(v.x, v.z, 0.9);
   return (_props = { P, col });
 }
 // выталкивание из препятствий; rad — радиус существа
@@ -256,13 +285,78 @@ const HEROES = [
       { n: 'Бросок валуна', ic: '🪨', d: 'Валун взрывается осколками.', t: 'proj', sp: 16, rg: 12, rad: 1.0, expl: 3.6, m: 2.4, cd: 8, mp: 12, el: 'earth', u: 150 },
       { n: 'Землетряс', ic: '🌋', d: 'Мощный удар по земле: оглушает всех вокруг.', t: 'aoe', at: 'self', rad: 6.6, m: 2.6, stun: 1, cd: 14, mp: 18, el: 'earth', u: 600 }],
     look: { skin: 0x8a8a92, body: 0x74747c, acc: 0x7be06a, hair: 0x5a5a62, h: 1.15, w: 1.45, head: 0.85, rocky: 1, weapon: 'none', eyes: 0x7be06a } }
+  ,{ id: 'valk', n: 'Валькирия', ic: '🪽', role: 'Небесная воительница', d: 'Копьё с длинным ударом, крылья и благословение для друзей.', hp: 125, mp: 90, atk: 1.08, def: 0.15, spd: 6.9,
+    basic: { t: 'melee', rg: 3.4, arc: 0.6, m: 1.1, cd: 0.52, el: 'holy' },
+    ab: [{ n: 'Бросок копья', ic: '🔱', d: 'Копьё пронзает врагов насквозь.', t: 'proj', sp: 32, rg: 17, rad: 0.7, pierce: 1, m: 2.0, cd: 5, mp: 12, el: 'holy', arrow: 1, u: 0 },
+      { n: 'Крылья бури', ic: '🌪️', d: 'Взлетает и обрушивается на врагов.', t: 'dash', dist: 9, land: 4, m: 2.3, kb: 6, cd: 9, mp: 18, el: 'holy', u: 150 },
+      { n: 'Благословение', ic: '🙏', d: 'Лечит всех рядом и даёт урон +25%.', t: 'buff', dur: 8, heal: 0.22, atk: 0.25, rad: 8, cd: 18, mp: 28, el: 'holy', u: 600 }],
+    look: { skin: 0xf6d6b8, body: 0xd8dce8, acc: 0xffd24a, hair: 0xffe08a, metal: 1, hat: 'helmet', wings: 'dragon', wingc: 0xffffff, weapon: 'spear', cape: 0xf4f4f8 } },
+  { id: 'pirate', n: 'Пират', ic: '🏴‍☠️', role: 'Морской разбойник', d: 'Пистоль, картечь и бочка с порохом.', hp: 110, mp: 80, atk: 1.1, def: 0.08, spd: 6.9,
+    basic: { t: 'proj', sp: 34, rg: 13, rad: 0.5, m: 1.25, cd: 0.7, el: 'fire' },
+    ab: [{ n: 'Картечь', ic: '💥', d: 'Пять пуль веером в упор.', t: 'proj', cnt: 5, spr: 0.7, sp: 30, rg: 8, rad: 0.5, m: 0.9, cd: 4.5, mp: 12, el: 'fire', u: 0 },
+      { n: 'Бочка пороха', ic: '🛢️', d: 'Катит бочку — она взрывается.', t: 'aoe', at: 'ahead', dist: 8, rad: 4.6, delay: 0.8, m: 3.0, cd: 10, mp: 20, el: 'fire', u: 150 },
+      { n: 'Глоток рома', ic: '🍺', d: 'Лечение 25% и скорость.', t: 'buff', dur: 6, heal: 0.25, spd: 0.3, cd: 16, mp: 18, el: 'nature', u: 600 }],
+    look: { skin: 0xe0b088, body: 0x8a1c2a, acc: 0xffd24a, hair: 0x2a1a10, hat: 'tricorn', weapon: 'pistol', beard: 0x2a1a10, cape: 0x1a1a22 } },
+  { id: 'shaman', n: 'Шаман', ic: '🪶', role: 'Повелитель грозы', d: 'Молнии, тотем жизни и гроза по всем вокруг.', hp: 100, mp: 135, atk: 1.05, def: 0.05, spd: 6.7,
+    basic: { t: 'proj', sp: 26, rg: 13, rad: 0.6, m: 1, cd: 0.55, el: 'arcane' },
+    ab: [{ n: 'Молния', ic: '⚡', d: 'Пробивает врагов и оглушает.', t: 'proj', sp: 42, rg: 16, rad: 0.7, pierce: 1, m: 1.7, stun: 0.7, cd: 5, mp: 15, el: 'arcane', u: 0 },
+      { n: 'Тотем жизни', ic: '🗿', d: 'Лечит и восстанавливает всех рядом.', t: 'buff', dur: 7, heal: 0.18, regen: 0.05, rad: 8, cd: 15, mp: 28, el: 'nature', u: 150 },
+      { n: 'Гроза', ic: '⛈️', d: 'Удары молний по всем вокруг.', t: 'aoe', at: 'self', rad: 7, m: 2.8, stun: 0.6, cd: 14, mp: 34, el: 'arcane', u: 600 }],
+    look: { skin: 0xb8784a, body: 0x7a4a2a, acc: 0x4ad0c0, hair: 0x1a1410, hat: 'feathers', weapon: 'staff', robe: 1, longhair: 1 } },
+  { id: 'monk', n: 'Монах', ic: '🥋', role: 'Мастер кулака', d: 'Бьёт голыми руками быстрее всех и лечится медитацией.', hp: 120, mp: 90, atk: 1.05, def: 0.12, spd: 7.5,
+    basic: { t: 'melee', rg: 2.3, arc: 1.0, m: 0.75, cd: 0.3, el: 'phys' },
+    ab: [{ n: 'Удар ладонью', ic: '🖐️', d: 'Отбрасывает и оглушает.', t: 'melee', rg: 2.6, arc: 0.9, m: 1.8, kb: 9, stun: 1, cd: 5, mp: 10, el: 'holy', u: 0 },
+      { n: 'Вихрь ног', ic: '🦵', d: 'Круговой удар по всем вокруг.', t: 'aoe', at: 'self', rad: 4, m: 2.2, cd: 7, mp: 16, el: 'phys', u: 150 },
+      { n: 'Медитация', ic: '🧘', d: 'Лечение, защита и восстановление.', t: 'buff', dur: 6, heal: 0.2, def: 0.35, regen: 0.05, cd: 18, mp: 20, el: 'holy', u: 600 }],
+    look: { skin: 0xe8b888, body: 0xe07a1a, acc: 0x8a2a1a, hair: 0x1a1410, bald: 1, weapon: 'none', robe: 1 } }
 ];
 const HERO = {}; HEROES.forEach(h => { HERO[h.id] = h; });
+
+/* ---------- трофеи, питомцы, руны, сундуки ---------- */
+const ITEMS = {
+  goo: { n: 'Слизь', ic: '🟢', v: 6 }, tusk: { n: 'Клык кабана', ic: '🦷', v: 10 }, sting: { n: 'Жало шершня', ic: '🐝', v: 12 },
+  pelt: { n: 'Волчья шкура', ic: '🐺', v: 28 }, silk: { n: 'Паучий шёлк', ic: '🕸️', v: 30 }, ring: { n: 'Краденое кольцо', ic: '💍', v: 40 },
+  venom: { n: 'Яд скорпиона', ic: '☠️', v: 45 }, bone: { n: 'Древняя кость', ic: '🦴', v: 42 }, glass: { n: 'Песочные часы', ic: '⏳', v: 60 },
+  fang: { n: 'Ледяной клык', ic: '🧊', v: 60 }, fur: { n: 'Мех йети', ic: '🧤', v: 85 }, frost: { n: 'Морозный кристалл', ic: '❄️', v: 80 },
+  ember: { n: 'Уголёк беса', ic: '🔥', v: 85 }, core: { n: 'Лавовое ядро', ic: '🌋', v: 130 }, horn: { n: 'Рог демона', ic: '😈', v: 120 },
+  heart: { n: 'Сердце леса', ic: '💚', v: 1500 }, crown: { n: 'Корона песков', ic: '👑', v: 1600 }, shard: { n: 'Осколок вечной зимы', ic: '💎', v: 1800 }, scale: { n: 'Драконья чешуя', ic: '🐉', v: 2500 },
+  coin: { n: 'Древняя монета', ic: '🪙', v: 100 }, map: { n: 'Старая карта', ic: '🗺️', v: 220 }, idol: { n: 'Золотой идол', ic: '🗿', v: 650 }
+};
+const DROPS = { slime: 'goo', boar: 'tusk', hornet: 'sting', wolf: 'pelt', spider: 'silk', bandit: 'ring', scorp: 'venom', skel: 'bone', sandsp: 'glass', icewolf: 'fang', yeti: 'fur', frostsp: 'frost', imp: 'ember', lavag: 'core', demon: 'horn', ent: 'heart', scorpking: 'crown', icegiant: 'shard', dragon: 'scale' };
+Object.keys(DROPS).forEach(k => { MOBS[k].drop = DROPS[k]; });
+const PETS = {
+  wolf: { n: 'Волчонок', ic: '🐺', base: 'wolf', s: 0.5, price: 400, d: 'Урон героя', bonus: 'atk', v: 0.05 },
+  fox: { n: 'Лисёнок', ic: '🦊', base: 'wolf', s: 0.45, c1: 0xe8782a, c2: 0xf4ead8, price: 500, d: 'Золото с монстров', bonus: 'gold', v: 0.08 },
+  bug: { n: 'Светлячок', ic: '✨', base: 'hornet', s: 0.6, c1: 0xd8ff6a, c2: 0x3a4a10, price: 600, d: 'Опыт с монстров', bonus: 'xp', v: 0.08 },
+  boar: { n: 'Кабанчик', ic: '🐗', base: 'boar', s: 0.5, price: 700, d: 'Защита', bonus: 'def', v: 0.025 },
+  slime: { n: 'Слизнячок', ic: '🫧', base: 'slime', s: 0.55, c1: 0x6ad8e8, c2: 0x2a8aa0, price: 800, d: 'Восстановление здоровья в секунду', bonus: 'regen', v: 0.006 },
+  spirit: { n: 'Дух воды', ic: '💧', base: 'frostsp', s: 0.5, price: 1200, d: 'Запас маны', bonus: 'mp', v: 0.08 },
+  imp: { n: 'Бесёнок', ic: '😈', base: 'imp', s: 0.55, price: 2500, d: 'Сила его огненных атак', bonus: 'bite', v: 0.25 },
+  dragon: { n: 'Дракончик', ic: '🐲', base: 'dragon', s: 0.3, c1: 0x3fae6a, c2: 0xf2e08a, price: 6000, d: 'Урон героя, сам больно кусает', bonus: 'atk', v: 0.07, bite: 1.8 },
+  moon: { n: 'Лунный волк', ic: '🌙', base: 'icewolf', s: 0.55, c1: 0xeaf4ff, c2: 0x8fb0ff, price: 0, quest: 1, d: 'Золото и опыт с монстров', bonus: 'both', v: 0.07 }
+};
+const PETQ = 40;
+function petUpPrice(k, l) { return nice(Math.max(400, PETS[k].price || 2000) * 0.6 * Math.pow(1.5, l - 1)); }
+function petBonusText(k, l) { const P = PETS[k], v = P.v * l * 100; return P.d + ': +' + (v < 10 ? v.toFixed(1).replace('.0', '') : Math.round(v)) + '%'; }
+const RUNES = {
+  meteor: { n: 'Огненный дождь', ic: '☄️', d: 'Метеор падает на врагов впереди.', t: 'aoe', at: 'ahead', dist: 9, rad: 5.5, delay: 0.8, m: 3.2, cd: 16, mp: 30, el: 'fire', meteor: 1, u: 800 },
+  frost: { n: 'Ледяная тюрьма', ic: '🧊', d: 'Замораживает врагов на 2,5 секунды.', t: 'aoe', at: 'ahead', dist: 7, rad: 4.5, m: 1.2, stun: 2.5, cd: 16, mp: 26, el: 'ice', u: 700 },
+  chain: { n: 'Цепная молния', ic: '⚡', d: 'Пять молний пробивают врагов насквозь.', t: 'proj', cnt: 5, spr: 0.9, sp: 40, rg: 15, rad: 0.7, pierce: 1, m: 1.3, cd: 12, mp: 26, el: 'arcane', u: 700 },
+  light: { n: 'Исцеляющий свет', ic: '🌟', d: 'Лечит тебя и друзей рядом на 30%.', t: 'buff', dur: 1, heal: 0.3, rad: 9, cd: 20, mp: 30, el: 'holy', u: 600 },
+  ward: { n: 'Щит маны', ic: '🔰', d: 'Защита +55% на 6 секунд.', t: 'buff', dur: 6, def: 0.55, cd: 20, mp: 24, el: 'arcane', u: 600 },
+  recall: { n: 'Возврат', ic: '🌀', d: 'Мгновенно переносит в твою деревню.', t: 'recall', cd: 90, mp: 20, el: 'arcane', u: 500 }
+};
+let _chests = null;
+function genChests() {
+  if (_chests) return _chests; const r = mkRng(4242), a = [];
+  for (let t = 0; t < 4000 && a.length < 30; t++) { const an = r() * 6.283, d = 46 + Math.sqrt(r()) * (MOVE_R - 56), x = Math.cos(an) * d, z = Math.sin(an) * d; if (isWater(x, z, 1) || villageAt(x, z, 12) || a.some(c => Math.hypot(c.x - x, c.z - z) < 34)) continue; a.push({ id: a.length, x, z, l: lvlAt(x, z), b: biomeAt(x, z) }); }
+  return (_chests = a);
+}
 
 /* ---------- снаряжение и формулы (без потолка) ---------- */
 const MATS = ['Ученический', 'Медный', 'Железный', 'Стальной', 'Серебряный', 'Золотой', 'Мифриловый', 'Адамантовый', 'Рунный', 'Драконий', 'Звёздный', 'Лунный', 'Солнечный', 'Эфирный', 'Небесный', 'Вечный'];
 const TIERCOL = [0x9a8a70, 0xc8803a, 0xa8b0b8, 0xd8e0e8, 0xeef4ff, 0xffd24a, 0x7fe0e0, 0x8a6aff, 0x4ad0ff, 0xff5a3a, 0xbfe0ff, 0xdcd0ff, 0xffe06a, 0x7affd8, 0xa0c8ff, 0xff8af0];
-const WNAME = { sword: 'меч', dagger: 'кинжал', wand: 'жезл', staff: 'посох', bow: 'лук', axe: 'топор', scythe: 'коса', katana: 'клинок', hammer: 'молот', none: 'амулет силы' };
+const WNAME = { sword: 'меч', dagger: 'кинжал', wand: 'жезл', staff: 'посох', bow: 'лук', axe: 'топор', scythe: 'коса', katana: 'клинок', hammer: 'молот', spear: 'копьё', pistol: 'пистоль', none: 'амулет силы' };
 function matName(t) { return t < MATS.length ? MATS[t] : 'Вечный +' + (t - MATS.length + 1); }
 function tierCol(t) { return TIERCOL[t % TIERCOL.length]; }
 function weaponName(cls, t) { return matName(t) + ' ' + (WNAME[HERO[cls].look.weapon] || 'амулет силы'); }
@@ -280,13 +374,21 @@ function maxMp(s) { return Math.round(HERO[s.cls].mp * (1 + 0.05 * (s.lv - 1)) *
 function power(s) { return wDmg(s.wt) * HERO[s.cls].atk * (1 + 0.05 * (s.lv - 1)) * (1 + 0.04 * s.st[0]); }
 function defense(s) { return Math.min(0.75, HERO[s.cls].def + 0.02 * s.at); }
 function abMult(l) { return 1 + 0.12 * (Math.max(1, l) - 1); }
-function newSave(cls) { return { v: 1, cls, lv: 1, xp: 0, gold: 30, wt: 0, at: 0, pot: 3, ab: [1, 0, 0], st: [0, 0, 0], kills: 0, pk: 0, q: null, rev: 0, pvp: 1 }; }
+function newSave(cls) { return { v: 2, cls, lv: 1, xp: 0, gold: 30, wt: 0, at: 0, pot: 3, ab: [1, 0, 0], st: [0, 0, 0], kills: 0, pk: 0, q: null, rev: 0, pvp: 1, inv: {}, pet: null, rune: null, runes: {}, vis: ['home'], home: 'home', ch: {}, pq: { have: 0, done: 0 } }; }
 function fixSave(s) {
   if (!s || typeof s !== 'object' || !HERO[s.cls]) return null;
   const d = newSave(s.cls), num = (v, a) => (typeof v === 'number' && isFinite(v) && v >= 0) ? Math.floor(v) : a;
   d.lv = Math.max(1, num(s.lv, 1)); d.xp = num(s.xp, 0); d.gold = num(s.gold, 0); d.wt = num(s.wt, 0); d.at = num(s.at, 0); d.pot = Math.min(20, num(s.pot, 0));
   d.ab = [0, 1, 2].map(i => num(s.ab && s.ab[i], i === 0 ? 1 : 0)); if (d.ab[0] < 1) d.ab[0] = 1;
   d.st = [0, 1, 2].map(i => num(s.st && s.st[i], 0)); d.kills = num(s.kills, 0); d.pk = num(s.pk, 0); d.rev = num(s.rev, 0); d.pvp = s.pvp ? 1 : 0;
+  if (s.inv && typeof s.inv === 'object') for (const k in s.inv) if (ITEMS[k] && num(s.inv[k], 0) > 0) d.inv[k] = Math.min(9999, num(s.inv[k], 0));
+  if (s.pet && PETS[s.pet.k]) d.pet = { k: s.pet.k, l: Math.max(1, num(s.pet.l, 1)) };
+  if (s.runes && typeof s.runes === 'object') for (const k in s.runes) if (RUNES[k] && num(s.runes[k], 0) > 0) d.runes[k] = num(s.runes[k], 1);
+  if (s.rune && d.runes[s.rune]) d.rune = s.rune;
+  if (Array.isArray(s.vis)) d.vis = VILLAGES.map(v => v.id).filter(id => id === 'home' || s.vis.indexOf(id) >= 0);
+  if (VIL[s.home] && d.vis.indexOf(s.home) >= 0) d.home = s.home;
+  if (s.ch && typeof s.ch === 'object') for (const k in s.ch) if (+k >= 0 && +k < 40 && num(s.ch[k], 0) > 0) d.ch[k] = num(s.ch[k], 0);
+  if (s.pq) d.pq = { have: Math.min(PETQ, num(s.pq.have, 0)), done: s.pq.done ? 1 : 0 };
   if (s.q && MOBS[s.q.k]) d.q = { k: s.q.k, need: num(s.q.need, 5), have: num(s.q.have, 0), gold: num(s.q.gold, 0), xp: num(s.q.xp, 0) };
   return d;
 }
@@ -297,4 +399,4 @@ function newQuest(lv, rnd) {
   return { k, need, have: 0, gold: nice(mobGold(k, ml) * need * 1.5 + 20), xp: Math.round(mobXp(k, ml) * need * 0.8 + 20) };
 }
 
-if (typeof module !== 'undefined') module.exports = { isWater, LAKE, WR, VR, MOVE_R, WL, BIOMES, MOBS, HEROES, HERO, NPCS, HOUSES, terrainH, biomeW, biomeAt, lvlAt, genMobs, genProps, collideWorld, mobHp, mobDmg, mobXp, mobGold, wDmg, wPrice, aPrice, statPrice, abPrice, xpNeed, maxHp, maxMp, power, defense, newSave, fixSave, newQuest, weaponName, armorName, matName };
+if (typeof module !== 'undefined') module.exports = { VILLAGES, villageAt, ITEMS, PETS, RUNES, genChests, NPCS, OHOUSES, isWater, LAKE, WR, VR, MOVE_R, WL, BIOMES, MOBS, HEROES, HERO, NPCS, HOUSES, terrainH, biomeW, biomeAt, lvlAt, genMobs, genProps, collideWorld, mobHp, mobDmg, mobXp, mobGold, wDmg, wPrice, aPrice, statPrice, abPrice, xpNeed, maxHp, maxMp, power, defense, newSave, fixSave, newQuest, weaponName, armorName, matName };

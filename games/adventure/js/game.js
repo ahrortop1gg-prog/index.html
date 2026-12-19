@@ -6,11 +6,11 @@
   const TOUCH = matchMedia('(pointer:coarse)').matches;
   const S = { phase: 'load', time: 0, rt: 0, save: null, dirty: false, saveT: 0, panel: null, pickMode: 'new', pickId: 'knight', offline: false, net: false };
   let ME = null, isHost = true, hostId = '', preview = null, lastZone = -1;
-  const others = new Map(), mobs = [], projs = [], delayed = [], texts = [], npcs = [];
+  const others = new Map(), mobs = [], projs = [], delayed = [], texts = [], npcs = [], chests = [];
   const joy = { x: 0, y: 0, id: null }, K = { up: 0, down: 0, left: 0, right: 0 }, held = { atk: false, mouse: false }, mouse = { x: 0, y: 0 };
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const fmt = n => n >= 10000 ? (n / 1000).toFixed(n >= 100000 ? 0 : 1) + 'к' : String(Math.round(n));
-  const inSafe = p => Math.hypot(p.x, p.z) < VR + 1;
+  const inSafe = p => !!villageAt(p.x, p.z, 1);
   const lerpAng = (a, b, t) => a + angDiff(b, a) * t;
 
   /* ---------- звук ---------- */
@@ -94,7 +94,18 @@
   }
 
   /* ---------- мой герой ---------- */
-  function recalc() { const s = S.save; ME.mhp = maxHp(s); ME.mmp = maxMp(s); ME.pw = power(s); ME.def = defense(s); ME.hp = Math.min(ME.hp, ME.mhp); ME.mp = Math.min(ME.mp, ME.mmp); }
+  function petB(kind) { const p = S.save && S.save.pet; if (!p || !PETS[p.k]) return 0; const P = PETS[p.k]; return (P.bonus === kind || (P.bonus === 'both' && (kind === 'gold' || kind === 'xp'))) ? P.v * p.l : 0; }
+  function recalc() { const s = S.save; ME.mhp = maxHp(s); ME.mmp = Math.round(maxMp(s) * (1 + petB('mp'))); ME.pw = power(s) * (1 + petB('atk')); ME.def = Math.min(0.8, defense(s) + petB('def')); ME.hp = Math.min(ME.hp, ME.mhp); ME.mp = Math.min(ME.mp, ME.mmp); }
+  function updPet(o, k, dt) {
+    if (o.petK !== k) { if (o.petM) { GFX.dispose(o.petM); o.petM = null; } o.petK = k; if (k && PETS[k]) { const P = PETS[k], B = MOBS[P.base]; o.petM = GFX.mkMob(P.base, Object.assign({}, B, { s: P.s, c1: P.c1 || B.c1, c2: P.c2 || B.c2, boss: 0 })); GFX.add(o.petM); o.px = o.x; o.pz = o.z; o.prot = 0; o.pa = -1; } }
+    const m = o.petM; if (!m) return;
+    const tx = o.x - Math.sin(o.rot) * 1.5 + Math.cos(o.rot) * 1.0, tz = o.z - Math.cos(o.rot) * 1.5 - Math.sin(o.rot) * 1.0, ax = tx - o.px, az = tz - o.pz, d = Math.hypot(ax, az); let mv = 0;
+    if (d > 14) { o.px = tx; o.pz = tz; } else if (d > 0.3) { const st = Math.min(d, (3 + d * 2.6) * dt); o.px += ax / d * st; o.pz += az / d * st; o.prot = lerpAng(o.prot, Math.atan2(ax, az), Math.min(1, dt * 10)); mv = 1; }
+    m.position.set(o.px, terrainH(o.px, o.pz), o.pz); m.rotation.y = o.prot; m.visible = !o.inv && !o.dead; if (o.pa >= 0) { o.pa += dt / 0.4; if (o.pa >= 1) o.pa = -1; }
+    GFX.animMob(m, { t: S.time + 5, mv, atk: o.pa, cast: -1, dead: false });
+  }
+  function dropPet(o) { if (o.petM) { GFX.dispose(o.petM); o.petM = null; } o.petK = undefined; }
+  function addItem(id, x, y, z) { const s = S.save; s.inv[id] = (s.inv[id] || 0) + 1; floatText(x, y, z, ITEMS[id].ic + ' ' + ITEMS[id].n, '#7dffb0'); }
   function buildMyModel() {
     if (ME.model) GFX.dispose(ME.model); if (ME.tag) GFX.dispose(ME.tag);
     const h = HERO[S.save.cls]; ME.model = GFX.mkHero(h.look, S.save.wt); GFX.ghost(ME.model, 0x5ab0e8); GFX.add(ME.model); ME.th = 2.55 * (h.look.h || 1) + (h.look.hover || 0);
@@ -104,14 +115,16 @@
     const h = HERO[S.save.cls];
     $('bAtk').firstChild.textContent = h.basic.t === 'proj' ? (h.basic.arrow ? '🏹' : '✨') : '⚔️';
     h.ab.forEach((a, i) => { const b = $('bA' + (i + 1)); b.innerHTML = a.ic + '<small></small>'; });
+    const rn = RUNES[S.save.rune]; $('bA4').classList.toggle('hidden', !rn); if (rn) $('bA4').innerHTML = rn.ic + '<small></small>';
     $('portI').textContent = h.ic; $('meN').textContent = Store.login;
   }
   async function startPlay() {
     const s = S.save; document.body.classList.remove('menu'); $('pick').classList.add('hidden'); $('hud').classList.remove('hidden');
     if (preview) { GFX.dispose(preview); preview = null; }
-    ME = { id: Net.id, x: 0, z: 6, y: 0, rot: Math.PI, vx: 0, vz: 0, hp: 1e9, mp: 1e9, dead: false, respT: 0, cds: [0, 0, 0, 0], potCd: 0, atk: -1, cast: -1, atkDur: 0.3, buffs: [], atkM: 1, defA: 0, inv: false, slowT: 0, slowM: 1, stunT: 0, dots: [], hurtT: -9, faceT: 0, dash: null, kx: 0, kz: 0, mv: 0, model: null, tag: null, th: 2.5 };
+    ME = { id: Net.id, x: 0, z: 6, y: 0, rot: Math.PI, vx: 0, vz: 0, hp: 1e9, mp: 1e9, dead: false, respT: 0, cds: [0, 0, 0, 0, 0], potCd: 0, atk: -1, cast: -1, atkDur: 0.3, buffs: [], atkM: 1, defA: 0, inv: false, slowT: 0, slowM: 1, stunT: 0, dots: [], hurtT: -9, faceT: 0, dash: null, kx: 0, kz: 0, mv: 0, model: null, tag: null, th: 2.5 };
+    { const v = VIL[s.home] || VILLAGES[0]; ME.x = v.x; ME.z = v.z + (v.b ? 3 : 6); }
     recalc(); ME.hp = ME.mhp; ME.mp = ME.mmp; buildMyModel(); setupButtons(); if (!s.q) s.q = newQuest(s.lv, Math.random);
-    S.phase = 'play'; GFX.cam(ME.x, 0, ME.z, 0, true); banner('Тихая Гавань', 'Деревня · здесь безопасно'); musStart();
+    S.phase = 'play'; GFX.cam(ME.x, terrainH(ME.x, ME.z), ME.z, 0, true); musStart();
     if (!TOUCH) { $('kb').classList.remove('hidden'); setTimeout(() => $('kb').classList.add('hidden'), 22000); $('joy').classList.add('hidden'); }
     if (!S.net) { S.net = true; Net.onState = onState; Net.onEvent = onEvent; const ok = await Net.start(); if (!ok) toast('Нет связи с сервером мира — пока играешь один'); }
   }
@@ -137,11 +150,11 @@
   }
   function die(src) {
     const s = S.save; ME.dead = true; ME.hp = 0; ME.respT = 5; ME.buffs = []; ME.dots = []; ME.dash = null; ME.stunT = 0; SFX.die(); GFX.burst(ME.x, ME.y + 1, ME.z, 0xff4050, 30, 6, 0.6, 0.9);
-    if (src.by) { const g = Math.floor(s.gold * 0.1); s.gold -= g; Net.ev(['pk', ME.id, src.by, g, Store.login]); const o = others.get(src.by); toast('Тебя победил игрок ' + (o ? o.name : '') + '. Потеряно ' + g + ' 💰'); }
-    else { const g = Math.floor(s.gold * 0.08); s.gold -= g; toast('Ты пал в бою. Потеряно ' + g + ' 💰'); }
+    if (src.by) { const g = s.gold; s.gold = 0; Net.ev(['pk', ME.id, src.by, Math.floor(g / 2), Store.login]); const o = others.get(src.by); toast('Тебя победил игрок ' + (o ? o.name : '') + '. Всё золото потеряно: ' + g + ' 💰'); }
+    else { const g = s.gold; s.gold = 0; toast('Ты пал в бою. Всё золото потеряно: ' + g + ' 💰. Трофеи остались при тебе'); }
     $('dead').classList.remove('hidden'); markDirty(true);
   }
-  function respawn() { ME.dead = false; ME.x = 0; ME.z = 6; ME.vx = ME.vz = ME.kx = ME.kz = 0; ME.hp = ME.mhp; ME.mp = ME.mmp; ME.hurtT = -9; $('dead').classList.add('hidden'); GFX.cam(ME.x, 0, ME.z, 0, true); GFX.pillar(0, 0, 6, 0x9fe8ff, 8, 1); }
+  function respawn() { const v = VIL[S.save.home] || VILLAGES[0]; ME.dead = false; ME.x = v.x; ME.z = v.z + (v.b ? 3 : 6); ME.vx = ME.vz = ME.kx = ME.kz = 0; ME.hp = ME.mhp; ME.mp = ME.mmp; ME.hurtT = -9; $('dead').classList.add('hidden'); GFX.cam(ME.x, terrainH(ME.x, ME.z), ME.z, 0, true); GFX.pillar(ME.x, terrainH(ME.x, ME.z), ME.z, 0x9fe8ff, 8, 1); }
   function usePotion() {
     const s = S.save; if (!ME || ME.dead || ME.potCd > 0) return; if (s.pot < 1) { toast('Зелья кончились — купи у алхимика в деревне'); SFX.err(); return; }
     if (ME.hp >= ME.mhp && ME.mp >= ME.mmp) return; s.pot--; ME.potCd = 6; healMe(ME.mhp * 0.4); ME.mp = Math.min(ME.mmp, ME.mp + ME.mmp * 0.35); SFX.heal(); GFX.burst(ME.x, ME.y + 1.2, ME.z, 0xff6a9a, 16, 3, 0.45, 0.7, -2); markDirty();
@@ -149,7 +162,7 @@
 
   /* ---------- бой ---------- */
   function pvpOk(p) { return !!(p && p.pvp && S.save.pvp && !p.dead && !inSafe(ME) && !inSafe(p)); }
-  function abRange(ab) { return ab.t === 'aoe' ? (ab.at === 'self' ? ab.rad * 0.8 : ab.dist) : ab.t === 'dash' ? ab.dist : ab.t === 'buff' ? 0 : ab.rg; }
+  function abRange(ab) { return ab.t === 'aoe' ? (ab.at === 'self' ? ab.rad * 0.8 : ab.dist) : ab.t === 'dash' ? ab.dist : (ab.t === 'buff' || ab.t === 'recall') ? 0 : ab.rg; }
   function aim(range, useMouse) {
     if (useMouse) { const g = GFX.pickGround(mouse.x, mouse.y, ME.y + 1); if (g) { const ax = g.x - ME.x, az = g.z - ME.z, l = Math.hypot(ax, az) || 1, d = Math.min(l, Math.max(range, 1)); return { dx: ax / l, dz: az / l, tx: ME.x + ax / l * d, tz: ME.z + az / l * d }; } }
     let best = null, bs = 1e9; const R = range + 2;
@@ -161,7 +174,8 @@
   }
   function tryCast(idx, useMouse) {
     if (!ME || S.phase !== 'play' || ME.dead || ME.stunT > 0 || S.panel || ME.dash) return;
-    const s = S.save, h = HERO[s.cls], ab = idx ? h.ab[idx - 1] : h.basic, lvl = idx ? s.ab[idx - 1] : 1;
+    const s = S.save, h = HERO[s.cls], ab = idx === 4 ? RUNES[s.rune] : idx ? h.ab[idx - 1] : h.basic, lvl = idx === 4 ? (s.runes[s.rune] || 0) : idx ? s.ab[idx - 1] : 1;
+    if (idx === 4 && !ab) { toast('Руну можно изучить у чародейки в Тихой Гавани'); return; }
     if (idx && lvl < 1) { toast('«' + ab.n + '» ещё не открыта — загляни к наставнику в деревне'); SFX.err(); return; }
     if (ME.cds[idx] > 0) return; if (idx && ME.mp < ab.mp) { toast('Не хватает маны'); return; }
     const a = aim(abRange(ab), useMouse);
@@ -169,8 +183,9 @@
     if (ab.t === 'buff' || ab.t === 'aoe' || (idx && ab.t === 'proj')) ME.cast = 0; else { ME.atk = 0; ME.atkDur = Math.min(0.45, Math.max(0.24, ab.cd * 0.75)); }
     if (!ab.inv) for (const b of ME.buffs) if (b.inv) b.t = 0;
     const pw = ME.pw * ME.atkM;
-    Net.ev(['c', ME.id, s.cls, idx, lvl, r1(ME.x), r1(ME.z), r2(a.dx), r2(a.dz), r1(a.tx), r1(a.tz), Math.round(pw)]);
-    doCast({ id: ME.id, local: true, pw }, s.cls, idx, lvl, ME.x, ME.z, a.dx, a.dz, a.tx, a.tz);
+    const ck = idx === 4 ? '@' + s.rune : s.cls;
+    Net.ev(['c', ME.id, ck, idx, lvl, r1(ME.x), r1(ME.z), r2(a.dx), r2(a.dz), r1(a.tx), r1(a.tz), Math.round(pw)]);
+    doCast({ id: ME.id, local: true, pw }, ck, idx, lvl, ME.x, ME.z, a.dx, a.dz, a.tx, a.tz);
   }
   function inArea(cx, cz, dx, dz, arc, rad, x, z, r) { const ax = x - cx, az = z - cz, d = Math.hypot(ax, az); if (d > rad + r) return false; if (arc >= 3 || d < 1.3) return true; return Math.abs(angDiff(Math.atan2(ax, az), Math.atan2(dx, dz))) <= arc + 0.15; }
   function hitMob(m, c, mult, ab, fx, fz) {
@@ -194,7 +209,8 @@
     projs.push({ c, x, z, dx, dz, sp: ab.sp, left: ab.rg, rad: ab.rad || 0.6, ab, mult, hit: new Set(), mesh, hex: hex || EL[ab.el] || 0xffffff });
   }
   function doCast(c, cls, idx, lvl, x, z, dx, dz, tx, tz) {
-    const h = HERO[cls]; if (!h) return; const ab = idx ? h.ab[idx - 1] : h.basic; if (!ab) return;
+    const ab = String(cls)[0] === '@' ? RUNES[String(cls).slice(1)] : HERO[cls] ? (idx ? HERO[cls].ab[idx - 1] : HERO[cls].basic) : null; if (!ab) return;
+    if (ab.t === 'recall') { GFX.pillar(x, terrainH(x, z), z, 0x9fe8ff, 9, 1); if (c.local) { const v = VIL[S.save.home] || VILLAGES[0]; ME.x = v.x; ME.z = v.z + (v.b ? 3 : 6); ME.vx = ME.vz = 0; GFX.cam(ME.x, terrainH(ME.x, ME.z), ME.z, 0, true); GFX.pillar(ME.x, terrainH(ME.x, ME.z), ME.z, 0x9fe8ff, 9, 1); SFX.cast(); toast('Ты вернулся в деревню: ' + v.n); } return; }
     const mult = (ab.m || 0) * (idx ? abMult(lvl) : 1), col = EL[ab.el] || 0xffffff, y = terrainH(x, z), near = Math.hypot(x - ME.x, z - ME.z) < 40;
     if (ab.t === 'melee') {
       GFX.slash(x, y + 1.1, z, Math.atan2(dx, dz), ab.rg, ab.arc, col); if (near) SFX.swing();
@@ -244,15 +260,15 @@
   /* ---------- мой герой: движение ---------- */
   function updMe(dt) {
     const s = S.save, h = HERO[s.cls], m = ME.model;
-    for (let i = 0; i < 4; i++) if (ME.cds[i] > 0) ME.cds[i] -= dt; if (ME.potCd > 0) ME.potCd -= dt;
+    for (let i = 0; i < 5; i++) if (ME.cds[i] > 0) ME.cds[i] -= dt; if (ME.potCd > 0) ME.potCd -= dt;
     let atkM = 1, defA = 0, spdM = 1, regen = 0, inv = false;
     for (let i = ME.buffs.length - 1; i >= 0; i--) { const b = ME.buffs[i]; b.t -= dt; if (b.t <= 0) { ME.buffs.splice(i, 1); continue; } atkM += b.atk || 0; defA += b.def || 0; spdM += b.spd || 0; regen += b.regen || 0; if (b.inv) inv = true; }
     ME.atkM = atkM; ME.defA = defA; ME.inv = inv;
-    if (ME.dead) { ME.respT -= dt; $('deadT').textContent = 'Возрождение в деревне через ' + Math.max(1, Math.ceil(ME.respT)) + '…'; if (ME.respT <= 0) respawn(); GFX.animHero(m, { t: S.time, mv: 0, atk: -1, cast: -1, dead: ME.dead }); ME.tag.visible = false; return; }
+    if (ME.dead) { ME.respT -= S.rdt || dt; $('deadT').textContent = 'Возрождение в деревне через ' + Math.max(1, Math.ceil(ME.respT)) + '…'; if (ME.respT <= 0) respawn(); GFX.animHero(m, { t: S.time, mv: 0, atk: -1, cast: -1, dead: ME.dead }); ME.tag.visible = false; return; }
     ME.stunT = Math.max(0, ME.stunT - dt); ME.slowT = Math.max(0, ME.slowT - dt);
     for (let i = ME.dots.length - 1; i >= 0; i--) { const d = ME.dots[i]; d.t -= dt; d.acc += dt; if (d.acc >= 0.5) { d.acc -= 0.5; hurtMe(d.dps * 0.5, { dot: 1, pvp: 1, by: d.by }); if (ME.dead) return; } if (d.t <= 0) ME.dots.splice(i, 1); }
     const safe = inSafe(ME), calm = S.time - ME.hurtT > 5;
-    ME.hp = Math.min(ME.mhp, ME.hp + ME.mhp * ((calm ? 0.02 : 0) + regen + (safe ? 0.08 : 0)) * dt); ME.mp = Math.min(ME.mmp, ME.mp + ME.mmp * (0.03 + 0.004 * s.st[2] + (safe ? 0.05 : 0)) * dt);
+    ME.hp = Math.min(ME.mhp, ME.hp + ME.mhp * ((calm ? 0.02 : 0) + regen + petB('regen') + (safe ? 0.08 : 0)) * dt); ME.mp = Math.min(ME.mmp, ME.mp + ME.mmp * (0.03 + 0.004 * s.st[2] + (safe ? 0.05 : 0)) * dt);
     let ix = joy.x + K.right - K.left, iz = joy.y + K.down - K.up; const l = Math.hypot(ix, iz); if (l > 1) { ix /= l; iz /= l; }
     if (ME.stunT > 0 || S.panel) { ix = 0; iz = 0; }
     const wet = isWater(ME.x, ME.z, -0.4), sp = h.spd * spdM * (ME.slowT > 0 ? ME.slowM : 1) * (wet ? 0.6 : 1);
@@ -273,6 +289,9 @@
     if (ME.atk >= 0) { ME.atk += dt / ME.atkDur; if (ME.atk >= 1) ME.atk = -1; } if (ME.cast >= 0) { ME.cast += dt / 0.45; if (ME.cast >= 1) ME.cast = -1; }
     m.position.set(ME.x, ME.y, ME.z); m.rotation.y = ME.rot; m.visible = !inv || (Math.floor(S.time * 12) % 2 === 0);
     GFX.animHero(m, { t: S.time, mv: ME.mv, atk: ME.atk, cast: ME.cast, dead: false });
+    const pt = s.pet; updPet(ME, pt ? pt.k : null, dt);
+    if (pt && ME.petM) { ME.petT = (ME.petT || 1) - dt; if (ME.petT <= 0) { ME.petT = 0.5; let best = null, bd = 7; for (const mb of mobs) if (mb.st !== 3 && mb.model && (mb.st === 1 || mb.st === 2 || mb.hp < mb.mhp)) { const d = Math.hypot(mb.x - ME.px, mb.z - ME.pz) - mb.rad; if (d < bd) { bd = d; best = mb; } }
+      if (best) { const P = PETS[pt.k]; ME.petT = 2.2; ME.pa = 0; ME.prot = Math.atan2(best.x - ME.px, best.z - ME.pz); GFX.part(ME.px, terrainH(ME.px, ME.pz) + 0.8, ME.pz, (best.x - ME.px) * 3, 1, (best.z - ME.pz) * 3, P.bonus === 'bite' || P.bite ? 0xff7a2a : 0xffffff, 0.8, 0.3, 0); hitMob(best, { pw: ME.pw * 0.18 * (1 + 0.12 * (pt.l - 1)) * (P.bite || 1) * (P.bonus === 'bite' ? 1.5 + P.v * pt.l : 1) }, 1, { el: P.bonus === 'bite' || P.bite ? 'fire' : 'phys' }, ME.px, ME.pz); } } }
     ME.tag.visible = true; ME.tag.position.set(ME.x, ME.y + ME.th, ME.z); GFX.setTag(ME.tag, Store.login + ' · ' + s.lv, ME.hp / ME.mhp);
     if (ME.stunT > 0 && Math.random() < 0.3) GFX.part(ME.x + (Math.random() - 0.5), ME.y + 2.4, ME.z + (Math.random() - 0.5), 0, 0.4, 0, 0xffe06a, 0.4, 0.4, 0);
   }
@@ -283,20 +302,21 @@
     if (!p) { p = { id, x: +o[2], z: +o[3], rot: +o[4] || 0, model: null, tag: null, atk: -1, cast: -1, mv: 0 }; others.set(id, p); if (S.phase === 'play') toast('В мир вошёл ' + String(o[11] || 'игрок').slice(0, 16)); }
     p.tx = +o[2] || 0; p.tz = +o[3] || 0; p.trot = +o[4] || 0; p.hp = +o[5] || 0; p.mhp = +o[6] || 1; p.lv = +o[7] || 1;
     if (p.cls !== o[8] || p.wt !== o[9]) { p.cls = o[8]; p.wt = +o[9] || 0; p.rebuild = true; }
-    p.pvp = !!(o[10] & 1); p.dead = !!(o[10] & 2); p.inv = !!(o[10] & 4); p.name = String(o[11] || 'Игрок').slice(0, 16); p.last = S.rt;
+    p.pvp = !!(o[10] & 1); p.dead = !!(o[10] & 2); p.inv = !!(o[10] & 4); p.name = String(o[11] || 'Игрок').slice(0, 16); p.last = S.rt; p.petWant = PETS[o[12]] ? o[12] : null;
   }
-  function dropOther(p) { if (p.model) GFX.dispose(p.model); if (p.tag) GFX.dispose(p.tag); others.delete(p.id); }
+  function dropOther(p) { if (p.model) GFX.dispose(p.model); if (p.tag) GFX.dispose(p.tag); dropPet(p); others.delete(p.id); }
   function updOthers(dt) {
     for (const p of others.values()) {
       if (S.rt - p.last > 7) { dropOther(p); continue; }
       const far = Math.hypot(p.tx - ME.x, p.tz - ME.z) > 90;
-      if (far) { if (p.model) { GFX.dispose(p.model); GFX.dispose(p.tag); p.model = p.tag = null; } p.x = p.tx; p.z = p.tz; continue; }
+      if (far) { if (p.model) { GFX.dispose(p.model); GFX.dispose(p.tag); p.model = p.tag = null; } dropPet(p); p.x = p.tx; p.z = p.tz; continue; }
       if (!p.model || p.rebuild) { if (p.model) { GFX.dispose(p.model); GFX.dispose(p.tag); } const h = HERO[p.cls]; p.model = GFX.mkHero(h.look, p.wt); GFX.ghost(p.model, 0xe8a05a); GFX.add(p.model); p.tag = GFX.mkTag(p.name, '#fff'); GFX.add(p.tag); p.th = 2.55 * (h.look.h || 1) + (h.look.hover || 0); p.rebuild = false; }
       const ox = p.x, oz = p.z, k = Math.min(1, dt * 10); p.x += (p.tx - p.x) * k; p.z += (p.tz - p.z) * k; p.rot = lerpAng(p.rot, p.trot, k);
       const v = Math.hypot(p.x - ox, p.z - oz) / Math.max(dt, 0.001); p.mv = lerp(p.mv, Math.min(1, v / 5), 0.3);
       if (p.atk >= 0) { p.atk += dt / 0.32; if (p.atk >= 1) p.atk = -1; } if (p.cast >= 0) { p.cast += dt / 0.45; if (p.cast >= 1) p.cast = -1; }
       const y = isWater(p.x, p.z) ? Math.max(terrainH(p.x, p.z), WL - 0.85) : terrainH(p.x, p.z);
       p.model.position.set(p.x, y, p.z); p.model.rotation.y = p.rot; p.model.visible = !p.inv; GFX.animHero(p.model, { t: S.time + 3, mv: p.mv, atk: p.atk, cast: p.cast, dead: p.dead });
+      updPet(p, p.petWant, dt);
       p.tag.visible = !p.inv && !p.dead; p.tag.position.set(p.x, y + p.th, p.z); GFX.setTag(p.tag, (p.pvp ? '⚔ ' : '') + p.name + ' · ' + p.lv, p.hp / p.mhp, p.pvp && S.save.pvp ? '#ffb0a0' : '#bfe8ff');
     }
   }
@@ -316,7 +336,9 @@
     const m = mobs[o[2]]; if (!m) return; m.st = 3; m.hp = 0; m.dieT = 0.5; if (!isHost) m.snap = S.rt;
     const y = terrainH(m.x, m.z); if (m.model) { GFX.burst(m.x, y + 1, m.z, m.K.c1, m.K.boss ? 70 : 22, m.K.boss ? 10 : 5, 0.6, 0.8); if (m.K.boss) { SFX.boom(); GFX.shake(0.6); } }
     if (Array.isArray(o[4]) && o[4].indexOf(ME.id) >= 0 && S.save) {
-      const s = S.save, xp = mobXp(m.k, m.l), g = Math.round(mobGold(m.k, m.l) * (0.85 + Math.random() * 0.3));
+      const s = S.save, xp = Math.round(mobXp(m.k, m.l) * (1 + petB('xp'))), g = Math.round(mobGold(m.k, m.l) * (0.85 + Math.random() * 0.3) * (1 + petB('gold')));
+      if (m.K.drop && (m.K.boss || Math.random() < 0.24)) addItem(m.K.drop, m.x, y + 3.8, m.z); if (Math.random() < 0.035) addItem('coin', m.x, y + 4.5, m.z); if (Math.random() < (m.K.boss ? 0.4 : 0.006)) addItem('idol', m.x, y + 5.2, m.z);
+      if (!s.pq.done && m.l >= 5 && s.pq.have < PETQ) { s.pq.have++; if (s.pq.have >= PETQ) toast('Задание зверолова выполнено! Загляни к ней в Тихой Гавани за питомцем'); }
       s.gold += g; s.kills++; floatText(m.x, y + 2.2, m.z, '+' + g + ' 💰', '#ffd24a'); floatText(m.x, y + 3, m.z, '+' + xp + ' опыта', '#b8a8ff'); SFX.coin(); GFX.burst(m.x, y + 1, m.z, 0xffd24a, 10, 4, 0.4, 0.7);
       if (m.K.boss) { banner('Босс повержен!', m.K.n); const p = 2 + Math.floor(Math.random() * 3); s.pot = Math.min(20, s.pot + p); toast('Трофеи босса: +' + g + ' 💰 и ' + p + ' зелья'); }
       if (s.q && s.q.k === m.k) { s.q.have++; if (s.q.have >= s.q.need) { s.gold += s.q.gold; toast('Задание выполнено! +' + s.q.gold + ' 💰 и +' + s.q.xp + ' опыта'); SFX.lvl(); const qx = s.q.xp; s.q = newQuest(s.lv, Math.random); gainXp(qx); } }
@@ -354,7 +376,7 @@
         if (m.st === 2) { m.rot = lerpAng(m.rot, Math.atan2(t.x - m.x, t.z - m.z), Math.min(1, dt * 8)); m.wind -= dt; if (m.wind <= 0) { m.st = 1; mobAttack(m, t); } }
         else { m.st = 1; if (d > want) stepTo(m, t.x, t.z, sp, dt); else { m.rot = lerpAng(m.rot, Math.atan2(t.x - m.x, t.z - m.z), Math.min(1, dt * 10)); if (m.atkCd <= 0) { m.st = 2; m.wind = m.K.boss ? 0.7 : 0.45; m.anim = 0; } } }
       }
-      const dv = Math.hypot(m.x, m.z); if (dv < VR + 3) { m.x *= (VR + 3) / dv; m.z *= (VR + 3) / dv; m.tgt = null; if (m.st === 1) m.st = 4; }
+      const vv = villageAt(m.x, m.z, 3); if (vv) { const ax = m.x - vv.x, az = m.z - vv.z, dv = Math.hypot(ax, az) || 1, R = vv.r + 3; m.x = vv.x + ax / dv * R; m.z = vv.z + az / dv * R; m.tgt = null; if (m.st === 1) m.st = 4; }
       if (m.mv) collideWorld(m, 0.4);
     }
     for (let i = 0; i < act.length; i++) for (let j = i + 1; j < act.length; j++) { const a = act[i], b = act[j]; let dx = a.x - b.x, dz = a.z - b.z; const mn = a.rad + b.rad, d2 = dx * dx + dz * dz; if (d2 < mn * mn && d2 > 1e-5) { const d = Math.sqrt(d2), ov = (mn - d) / 2; dx /= d; dz /= d; a.x += dx * ov; a.z += dz * ov; b.x -= dx * ov; b.z -= dz * ov; } }
@@ -386,7 +408,7 @@
   /* ---------- сеть: события ---------- */
   function onEvent(o, local) {
     if (S.phase !== 'play' || !ME) return; const k = o[0], from = String(o[1]);
-    if (k === 'c') { const p = others.get(from); if (!p || !HERO[o[2]]) return; if (o[3] && HERO[o[2]].ab[o[3] - 1] && HERO[o[2]].ab[o[3] - 1].t !== 'melee') p.cast = 0; else p.atk = 0; p.tx = +o[5]; p.tz = +o[6]; doCast({ id: from, local: false, pw: clamp(+o[11] || 1, 1, 1e7) }, o[2], o[3] | 0, clamp(o[4] | 0, 1, 999), +o[5], +o[6], +o[7], +o[8], +o[9], +o[10]); }
+    if (k === 'c') { const p = others.get(from), rn = String(o[2])[0] === '@'; if (!p || (!rn && !HERO[o[2]])) return; if (rn || (o[3] && HERO[o[2]].ab[o[3] - 1] && HERO[o[2]].ab[o[3] - 1].t !== 'melee')) p.cast = 0; else p.atk = 0; p.tx = +o[5]; p.tz = +o[6]; doCast({ id: from, local: false, pw: clamp(+o[11] || 1, 1, 1e7) }, o[2], o[3] | 0, clamp(o[4] | 0, 1, 999), +o[5], +o[6], +o[7], +o[8], +o[9], +o[10]); }
     else if (k === 'mh') { if (!isHost) return; const m = mobs[o[2]]; if (m && others.has(from)) mobHit(m, clamp(+o[3] || 0, 0, 1e7), from, o.slice(4)); }
     else if (k === 'md') { if (from === hostId || local) onMobDead(o); }
     else if (k === 'mb') { if (isHost || from !== hostId) return; for (const e of o[2]) { const m = mobs[e[0]]; if (!m) continue; m.tx = e[1] / 10; m.tz = e[2] / 10; if (e[4] === 3) { if (m.st !== 3) { m.st = 3; m.dieT = 0; } } else { if (m.st === 3) { m.x = m.tx; m.z = m.tz; } if (e[4] === 2 && m.st !== 2) m.anim = 0; m.st = e[4]; m.hp = e[3]; } m.trot = e[5] / 10; m.snap = S.rt; } }
@@ -403,13 +425,27 @@
     const was = isHost; hostId = h; isHost = h === ME.id;
     if (isHost && !was) for (const m of mobs) { m.tgt = null; if (m.st === 3) m.resp = Math.min(m.resp || 30, 30); else m.st = 0; }
     if (!isHost && was) for (const m of mobs) m.snap = S.rt;
-    stT -= dt; if (stT <= 0) { stT = (ME.mv > 0.05 || ME.dash) ? 0.12 : 0.4; const s = S.save; Net.state(['s', ME.id, r1(ME.x), r1(ME.z), r2(ME.rot), Math.round(ME.hp), ME.mhp, s.lv, s.cls, s.wt, (s.pvp ? 1 : 0) | (ME.dead ? 2 : 0) | (ME.inv ? 4 : 0), Store.login]); }
+    stT -= dt; if (stT <= 0) { stT = (ME.mv > 0.05 || ME.dash) ? 0.12 : 0.4; const s = S.save; Net.state(['s', ME.id, r1(ME.x), r1(ME.z), r2(ME.rot), Math.round(ME.hp), ME.mhp, s.lv, s.cls, s.wt, (s.pvp ? 1 : 0) | (ME.dead ? 2 : 0) | (ME.inv ? 4 : 0), Store.login, s.pet ? s.pet.k : 0]); }
     if (isHost && others.size) { sbT -= dt; if (sbT <= 0) { sbT = 0.2; const a = []; for (const m of mobs) if (m.near) a.push([m.id, Math.round(m.x * 10), Math.round(m.z * 10), Math.round(m.hp), m.st, Math.round(m.rot * 10)]); for (let i = 0; i < a.length; i += 40) Net.ev(['mb', ME.id, a.slice(i, i + 40)]); } }
   }
 
   /* ---------- NPC ---------- */
-  function buildNpcs() { const ic = { smith: '⚒️', alch: '🧪', mentor: '📜', guard: '❗' }; for (const n of NPCS) { const m = GFX.mkNpc(n.look, ic[n.id]); m.position.set(n.x, terrainH(n.x, n.z), n.z); m.rotation.y = n.rot; GFX.add(m); const t = GFX.mkTag(n.n, '#ffe9a8'); t.position.set(n.x, 2.75, n.z); GFX.add(t); GFX.setTag(t, n.n, -1); npcs.push({ n, m }); } }
-  function nearNpc() { let b = null, bd = 3.6; for (const o of npcs) { const d = Math.hypot(o.n.x - ME.x, o.n.z - ME.z); if (d < bd) { bd = d; b = o.n; } } return b; }
+  function buildNpcs() {
+    const ic = { smith: '⚒️', alch: '🧪', mentor: '📜', guard: '❗', trade: '💰', beast: '🐾', mage: '🔮' };
+    for (const n of NPCS) { const y = terrainH(n.x, n.z), m = n.way ? GFX.mkWaystone() : GFX.mkNpc(n.look, ic[n.id]); m.position.set(n.x, y, n.z); m.rotation.y = n.rot || 0; GFX.add(m); const t = GFX.mkTag(n.n, n.way ? '#9fe8ff' : '#ffe9a8'); t.position.set(n.x, y + (n.way ? 3.4 : 2.75), n.z); GFX.add(t); GFX.setTag(t, n.n, -1); npcs.push({ n, m }); }
+    for (const c of genChests()) chests.push({ c, m: null });
+  }
+  const CHEST_CD = 15 * 60000, chestReady = c => Date.now() - (S.save.ch[c.id] || 0) > CHEST_CD;
+  function drawChests() { for (const o of chests) { const c = o.c, near = Math.hypot(c.x - ME.x, c.z - ME.z) < 62; if (!near) { if (o.m) { GFX.dispose(o.m); o.m = null; } continue; } if (!o.m) { o.m = GFX.mkChest(); o.m.position.set(c.x, terrainH(c.x, c.z), c.z); o.m.rotation.y = c.id * 1.3; GFX.add(o.m); } const rdy = chestReady(c); o.m.userData.lid.rotation.x = rdy ? 0 : -1.3; o.m.userData.glow.visible = !rdy; if (rdy && Math.random() < 0.06) GFX.part(c.x + (Math.random() - 0.5), terrainH(c.x, c.z) + 0.6, c.z + (Math.random() - 0.5), 0, 1.6, 0, 0xffe06a, 0.35, 0.9, 0); } }
+  function openChest(c) {
+    const s = S.save, y = terrainH(c.x, c.z); if (!chestReady(c)) return; s.ch[c.id] = Date.now();
+    const g = Math.round(mobGold('wolf', c.l) * (5 + Math.random() * 4) + 25); s.gold += g; floatText(c.x, y + 2, c.z, '+' + g + ' 💰', '#ffd24a', true);
+    const tb = BIOMES[c.b].mobs; for (let i = 0, n = 1 + (Math.random() < 0.5 ? 1 : 0); i < n; i++) addItem(DROPS[tb[Math.floor(Math.random() * tb.length)]], c.x, y + 2.8 + i * 0.7, c.z);
+    if (Math.random() < 0.3) addItem('map', c.x, y + 4.3, c.z); if (Math.random() < 0.08) addItem('idol', c.x, y + 5, c.z); if (Math.random() < 0.35 && s.pot < 20) { s.pot++; floatText(c.x, y + 1.3, c.z, '+1 🧪', '#ff9ab0'); }
+    GFX.burst(c.x, y + 0.8, c.z, 0xffd24a, 40, 6, 0.5, 0.9); GFX.pillar(c.x, y, c.z, 0xffe06a, 6, 0.9); SFX.lvl(); markDirty(true);
+  }
+  function useSpot(n) { if (!n) return false; if (n.chest) openChest(n.chest); else { S.npc = n; openPanel(n.id); } return true; }
+  function nearNpc() { let b = null, bd = 3.6; for (const o of npcs) { const d = Math.hypot(o.n.x - ME.x, o.n.z - ME.z); if (d < bd) { bd = d; b = o.n; } } if (!b) for (const o of chests) if (o.m && chestReady(o.c) && Math.hypot(o.c.x - ME.x, o.c.z - ME.z) < 2.8) return { id: 'chest', n: 'Сундук', chest: o.c, x: o.c.x, z: o.c.z }; return b; }
 
   /* ---------- окна ---------- */
   function openPanel(k) { S.panel = k; $('panel').classList.remove('hidden'); joy.x = joy.y = 0; held.atk = false; renderPanel(); }
@@ -419,10 +455,29 @@
     const s = S.save, h = HERO[s.cls], k = S.panel; let t = '', b = ''; $('pGold').textContent = '💰 ' + fmt(s.gold);
     const can = p => s.gold < p;
     if (k === 'smith') {
-      t = '⚒️ Кузнец Борин'; const wp = wPrice(s.wt + 1), ap = aPrice(s.at + 1);
+      t = '⚒️ ' + (S.npc ? S.npc.n : 'Кузнец'); const wp = wPrice(s.wt + 1), ap = aPrice(s.at + 1);
       b += '<div class="hd">Оружие</div>' + row('🗡️', esc(weaponName(s.cls, s.wt + 1)), 'Сейчас: ' + esc(weaponName(s.cls, s.wt)) + '<br>Урон <em>' + Math.round(wDmg(s.wt)) + ' → ' + Math.round(wDmg(s.wt + 1)) + '</em>', fmt(wp) + ' 💰', 'w', can(wp));
       b += '<div class="hd">Броня</div>' + row('🛡️', esc(armorName(s.at + 1)), 'Сейчас: ' + (s.at ? esc(armorName(s.at)) : 'обычная одежда') + '<br>Здоровье <em>+12%</em>, защита <em>+2%</em>', fmt(ap) + ' 💰', 'a', can(ap));
       b += '<div class="sub">Улучшать можно бесконечно — каждый новый уровень сильнее прежнего.</div>';
+    } else if (k === 'trade') {
+      t = '💰 ' + (S.npc ? S.npc.n : 'Торговец'); const ids = Object.keys(s.inv).filter(i => s.inv[i] > 0 && ITEMS[i]).sort((a, c) => ITEMS[c].v - ITEMS[a].v); let tot = 0; ids.forEach(i => { tot += ITEMS[i].v * s.inv[i]; });
+      b += '<div class="hd">Твои трофеи</div>';
+      if (!ids.length) b += '<div class="sub">Пока пусто. Трофеи выпадают с монстров и лежат в сундуках 📦 по всему миру. При смерти они не теряются.</div>';
+      else { b += row('🧺', 'Продать всё', 'Все трофеи разом', '+' + fmt(tot) + ' 💰', 'sellall', false); ids.forEach(i => { b += row(ITEMS[i].ic, esc(ITEMS[i].n) + ' × ' + s.inv[i], ITEMS[i].v + ' 💰 за штуку', '+' + fmt(ITEMS[i].v * s.inv[i]) + ' 💰', 'sell:' + i, false); }); }
+      const pp = potPrice(s.lv); b += '<div class="hd">В дорогу</div>' + row('🧪', 'Зелье исцеления', 'У тебя: <em>' + s.pot + ' из 20</em>', pp + ' 💰', 'p1', can(pp) || s.pot >= 20);
+    } else if (k === 'beast') {
+      t = '🐾 Зверолов Мира'; const pt = s.pet;
+      if (pt) { const P = PETS[pt.k], up = petUpPrice(pt.k, pt.l); b += '<div class="hd">Твой питомец</div>' + row(P.ic, esc(P.n) + ' · ур. ' + pt.l, esc(petBonusText(pt.k, pt.l)) + '<br>После улучшения: <em>' + esc(petBonusText(pt.k, pt.l + 1).split(': ')[1]) + '</em>. Помогает в бою', 'Улучшить ' + fmt(up) + ' 💰', 'petup', can(up)); }
+      else b += '<div class="sub">У тебя пока нет питомца. Питомец ходит за тобой, кусает врагов и даёт постоянный бонус. Держать можно только одного.</div>';
+      b += '<div class="hd">Питомец за задание</div>' + (s.pq.done ? '<div class="sub">Лунный волк уже был твоей наградой 🌙</div>' : row('🌙', 'Лунный волк', 'Победи ' + PETQ + ' монстров 5+ уровня: <em>' + s.pq.have + ' из ' + PETQ + '</em><br>' + esc(petBonusText('moon', 1)), s.pq.have >= PETQ ? (pt ? 'Заменить' : 'Забрать') : 'В пути…', 'petq', s.pq.have < PETQ));
+      b += '<div class="hd">Купить' + (pt ? ' (заменит нынешнего)' : '') + '</div>';
+      for (const id in PETS) { const P = PETS[id]; if (P.quest || (pt && pt.k === id)) continue; b += row(P.ic, esc(P.n), esc(petBonusText(id, 1)), fmt(P.price) + ' 💰', 'pet:' + id, can(P.price)); }
+    } else if (k === 'mage') {
+      t = '🔮 Чародейка Ивэн'; b += '<div class="sub">Руна — четвёртая способность для любого героя. Изучить можно все, а в бой взять одну.</div>';
+      for (const id in RUNES) { const R = RUNES[id], l = s.runes[id] || 0, eq = s.rune === id, pr = l ? abPrice(2, l) : R.u; b += row(R.ic, esc(R.n) + (l ? ' · ур. ' + l : '') + (eq ? ' · в бою' : ''), esc(R.d), !l ? 'Изучить ' + fmt(pr) + ' 💰' : eq ? (R.t === 'recall' ? 'Выбрана' : 'Усилить ' + fmt(pr) + ' 💰') : 'Взять в бой', 'rune:' + id, !l ? can(pr) : eq ? (R.t === 'recall' || can(pr)) : false); }
+    } else if (k === 'way') {
+      t = '🌀 Путевой камень'; b += '<div class="sub">Переносит в деревни, где ты уже был. Последняя посещённая деревня — место твоего возрождения.</div>';
+      for (const v of VILLAGES) { const here = villageAt(ME.x, ME.z, 2) === v, kn = s.vis.indexOf(v.id) >= 0; b += row(v.b ? ['', '🌲', '🏜️', '🏔️', '🌋'][v.b] : '🏠', esc(kn ? v.n : '???'), kn ? (v.b ? BIOMES[v.b].n : 'Главная деревня') + (s.home === v.id ? ' · <em>ты возрождаешься здесь</em>' : '') : 'Ещё не открыта — дойди до неё пешком (' + ['', 'запад', 'восток', 'север', 'юг'][v.b || 0] + ')', here ? 'Ты здесь' : 'Перенестись', 'tp:' + v.id, here || !kn); }
     } else if (k === 'alch') {
       t = '🧪 Алхимик Лия'; const p = potPrice(s.lv);
       b += row('🧪', 'Зелье исцеления', 'Лечит 40% здоровья и 35% маны. У тебя: <em>' + s.pot + ' из 20</em>', p + ' 💰', 'p1', can(p) || s.pot >= 20) + row('🧪', 'Пять зелий', 'Запас в дорогу', p * 5 + ' 💰', 'p5', can(p * 5) || s.pot > 15);
@@ -436,7 +491,7 @@
       t = '❗ Страж Рен'; const q = s.q;
       if (q) b += row('📌', 'Задание: ' + esc(MOBS[q.k].n) + ' × ' + q.need, 'Убито: <em>' + q.have + ' из ' + q.need + '</em><br>Награда: ' + q.gold + ' 💰 и ' + q.xp + ' опыта', 'Другое', 'quest', false);
       b += '<div class="hd">Бои с игроками</div><div class="seg"><button data-act="pvp1" class="' + (s.pvp ? 'on' : '') + '">⚔ Сражаюсь с игроками</button><button data-act="pvp0" class="' + (s.pvp ? '' : 'on') + '">🕊 Мирный режим</button></div><div class="sub">В деревне никто никого не может ранить. Режим меняется только здесь.</div>';
-      b += '<div class="hd">Земли вокруг</div><div class="sub" style="text-align:left">Запад — Шепчущий лес. Восток — Золотые пески. Север — Ледяные пики. Юг — Пепельные земли. Чем дальше от деревни, тем сильнее монстры. На краю каждой земли живёт босс 👑 — на него лучше идти вместе.</div>';
+      b += '<div class="hd">Земли вокруг</div><div class="sub" style="text-align:left">Запад — Шепчущий лес. Восток — Золотые пески. Север — Ледяные пики. Юг — Пепельные земли. В каждой земле есть своя деревня с кузнецом, торговцем и путевым камнем. Чем дальше от Тихой Гавани, тем сильнее монстры. По миру спрятаны сундуки 📦. Погибнешь — потеряешь всё золото, так что трать его вовремя. На краю каждой земли живёт босс 👑 — на него лучше идти вместе.</div>';
     } else if (k === 'menu') {
       t = h.ic + ' ' + esc(Store.login);
       b += '<div class="stat"><div><span>Герой</span><b>' + esc(h.n) + '</b></div><div><span>Уровень</span><b>' + s.lv + '</b></div><div><span>Опыт</span><b>' + fmt(s.xp) + ' / ' + fmt(xpNeed(s.lv)) + '</b></div><div><span>Урон</span><b>' + Math.round(ME.pw) + '</b></div><div><span>Здоровье</span><b>' + ME.mhp + '</b></div><div><span>Защита</span><b>' + Math.round(ME.def * 100) + '%</b></div><div><span>Монстров убито</span><b>' + s.kills + '</b></div><div><span>Побед над игроками</span><b>' + s.pk + '</b></div></div>';
@@ -445,14 +500,20 @@
       b += '<div class="seg"><button data-act="fs">⛶ Во весь экран</button><button data-act="mus">' + (AU.mus ? '🎵 Музыка: вкл' : '🔇 Музыка: выкл') + '</button><button data-act="help">❔ Как играть</button></div><button data-act="logout">Выйти из аккаунта</button>';
     } else if (k === 'help') {
       t = '❔ Как играть';
-      b += '<div class="sub" style="text-align:left;font-size:13.5px;line-height:1.5;color:#e6e0f0">🕹 Слева — джойстик, справа — удар ⚔️ и три способности. На компьютере: WASD, мышь или Пробел — атака, 1 2 3 — способности, F — зелье, E — говорить.<br><br>⚔ Убивай монстров — получай опыт и золото. За золото у кузнеца покупай оружие и броню, у наставника открывай и усиливай способности, у алхимика бери зелья.<br><br>🗺 Чем дальше от деревни, тем сильнее монстры. Цвет имени подскажет: красный — опасно, жёлтый — по силам, серый — слабый.<br><br>👥 Все игроки в одном мире. Монстров можно бить вместе — награду получит каждый, кто попал. Вне деревни игроки могут сражаться друг с другом, если оба не в мирном режиме.</div><button data-act="menu">Назад</button>';
+      b += '<div class="sub" style="text-align:left;font-size:13.5px;line-height:1.5;color:#e6e0f0">🕹 Слева — джойстик, справа — удар ⚔️ и три способности. На компьютере: WASD, мышь или Пробел — атака, 1 2 3 — способности, 4 — руна, F — зелье, E — говорить и открывать сундуки.<br><br>⚔ Убивай монстров — получай опыт и золото. За золото у кузнеца покупай оружие и броню, у наставника открывай и усиливай способности, у алхимика бери зелья. У зверолова можно завести питомца, у чародейки — изучить руну. С монстров и из сундуков 📦 падают трофеи — продавай их торговцу.<br><br>💀 При смерти теряется всё золото (трофеи остаются), поэтому не носи много — трать.<br><br>🗺 Чем дальше от деревни, тем сильнее монстры. Цвет имени подскажет: красный — опасно, жёлтый — по силам, серый — слабый.<br><br>👥 Все игроки в одном мире. Монстров можно бить вместе — награду получит каждый, кто попал. Вне деревни игроки могут сражаться друг с другом, если оба не в мирном режиме.</div><button data-act="menu">Назад</button>';
     }
     $('pTitle').textContent = t; $('pBody').innerHTML = b;
   }
   function panelAct(a) {
     const s = S.save, h = HERO[s.cls]; let ok = true;
     const pay = p => { if (s.gold < p) { SFX.err(); toast('Не хватает золота'); return false; } s.gold -= p; SFX.buy(); return true; };
-    if (a === 'w') { if (pay(wPrice(s.wt + 1))) { s.wt++; recalc(); buildMyModel(); GFX.pillar(ME.x, ME.y, ME.z, tierCol(s.wt), 6, 0.9); toast('Куплено: ' + weaponName(s.cls, s.wt)); } }
+    if (a === 'sellall' || a.slice(0, 5) === 'sell:') { let g = 0; for (const i of (a === 'sellall' ? Object.keys(s.inv) : [a.slice(5)])) if (ITEMS[i] && s.inv[i] > 0) { g += ITEMS[i].v * s.inv[i]; delete s.inv[i]; } if (g) { s.gold += g; SFX.coin(); toast('Продано на ' + fmt(g) + ' 💰'); } }
+    else if (a.slice(0, 4) === 'pet:') { const id = a.slice(4), P = PETS[id]; if (P && !P.quest && pay(P.price)) { s.pet = { k: id, l: 1 }; recalc(); toast('Теперь с тобой ' + P.n + '!'); } }
+    else if (a === 'petup') { if (s.pet && pay(petUpPrice(s.pet.k, s.pet.l))) { s.pet.l++; recalc(); } }
+    else if (a === 'petq') { if (!s.pq.done && s.pq.have >= PETQ) { s.pq.done = 1; s.pet = { k: 'moon', l: 1 }; recalc(); SFX.lvl(); toast('Лунный волк теперь твой питомец!'); } }
+    else if (a.slice(0, 5) === 'rune:') { const id = a.slice(5), R = RUNES[id], l = s.runes[id] || 0; if (!R) return; if (!l) { if (pay(R.u)) { s.runes[id] = 1; s.rune = id; toast('Изучена руна: ' + R.n); } } else if (s.rune !== id) { s.rune = id; ME.cds[4] = Math.max(ME.cds[4], 3); } else if (R.t !== 'recall' && pay(abPrice(2, l))) s.runes[id]++; setupButtons(); hc.k4 = null; }
+    else if (a.slice(0, 3) === 'tp:') { const v = VIL[a.slice(3)]; if (v && s.vis.indexOf(v.id) >= 0) { closePanel(); GFX.pillar(ME.x, ME.y, ME.z, 0x9fe8ff, 9, 1); ME.x = v.x; ME.z = v.z + (v.b ? 3 : 6); ME.vx = ME.vz = 0; const y = terrainH(ME.x, ME.z); GFX.cam(ME.x, y, ME.z, 0, true); GFX.pillar(ME.x, y, ME.z, 0x9fe8ff, 9, 1); SFX.cast(); } return; }
+    else if (a === 'w') { if (pay(wPrice(s.wt + 1))) { s.wt++; recalc(); buildMyModel(); GFX.pillar(ME.x, ME.y, ME.z, tierCol(s.wt), 6, 0.9); toast('Куплено: ' + weaponName(s.cls, s.wt)); } }
     else if (a === 'a') { if (pay(aPrice(s.at + 1))) { s.at++; const f = ME.hp / ME.mhp; recalc(); ME.hp = ME.mhp * f; toast('Куплено: ' + armorName(s.at)); } }
     else if (a === 'p1' || a === 'p5') { const n = a === 'p1' ? 1 : 5; if (s.pot + n <= 20 && pay(potPrice(s.lv) * n)) s.pot += n; }
     else if (a.slice(0, 2) === 'ab') { const i = +a[2], l = s.ab[i]; if (pay(l ? abPrice(i, l) : h.ab[i].u)) { s.ab[i]++; toast(l ? h.ab[i].n + ': уровень ' + s.ab[i] : 'Открыта способность: ' + h.ab[i].n); GFX.pillar(ME.x, ME.y, ME.z, EL[h.ab[i].el], 7, 1); } }
@@ -479,10 +540,10 @@
     const ms = Math.floor(ME.mp) + ' / ' + ME.mmp; if (hc.ms !== ms) { hc.ms = ms; $('bMp').lastElementChild.textContent = ms; }
     setTxt('lvl', String(s.lv)); setTxt('goldB', '💰 ' + fmt(s.gold)); setTxt('potN', String(s.pot));
     const cd = (id, v, mx) => { const f = v > 0 ? clamp(v / mx, 0, 1).toFixed(2) : '0'; if (hc['c' + id] !== f) { hc['c' + id] = f; $(id).style.setProperty('--cd', f); } };
-    cd('bAtk', ME.cds[0], h.basic.cd); cd('bPot', ME.potCd, 6);
+    cd('bAtk', ME.cds[0], h.basic.cd); cd('bPot', ME.potCd, 6); { const rn = RUNES[s.rune]; if (rn) { cd('bA4', ME.cds[4], rn.cd); const nm = ME.mp < rn.mp; if (hc.k4 !== nm) { hc.k4 = nm; $('bA4').classList.toggle('nomp', nm); } } }
     h.ab.forEach((a, i) => { const b = $('bA' + (i + 1)); cd('bA' + (i + 1), ME.cds[i + 1], a.cd); const lk = s.ab[i] < 1, nm = !lk && ME.mp < a.mp, key = (lk ? 'L' : '') + (nm ? 'M' : ''); if (hc['k' + i] !== key) { hc['k' + i] = key; b.classList.toggle('lock', lk); b.classList.toggle('nomp', nm); b.lastElementChild.textContent = lk ? '🔒' : ''; } });
-    const n = S.panel ? null : nearNpc(), ak = n ? n.id : ''; if (hc.act !== ak) { hc.act = ak; const b = $('bAct'); b.classList.toggle('hidden', !n); if (n) b.textContent = '💬 ' + n.n.split(' ')[0] + (TOUCH ? '' : ' (E)'); }
-    const z = inSafe(ME) ? 9 : biomeAt(ME.x, ME.z); if (z !== lastZone) { lastZone = z; const nm = z === 9 ? 'Тихая Гавань' : BIOMES[z].n; setTxt('zone', nm); if (S.time > 3) banner(nm, z === 9 ? 'Деревня · здесь безопасно' : 'Монстры ' + lvlAt(ME.x, ME.z) + '+ уровня'); }
+    const n = S.panel ? null : nearNpc(), ak = n ? n.n + n.x : ''; if (hc.act !== ak) { hc.act = ak; const b = $('bAct'); b.classList.toggle('hidden', !n); if (n) b.textContent = (n.chest ? '📦 Открыть сундук' : n.way ? '🌀 Путевой камень' : '💬 ' + n.n.split(' ')[0]) + (TOUCH ? '' : ' (E)'); }
+    const vz = villageAt(ME.x, ME.z, 1), z = vz ? vz.id : biomeAt(ME.x, ME.z); if (z !== lastZone) { lastZone = z; const nm = vz ? vz.n : BIOMES[z].n; setTxt('zone', nm); banner(nm, vz ? 'Деревня · здесь безопасно' : 'Монстры ' + lvlAt(ME.x, ME.z) + '+ уровня'); if (vz) { if (s.vis.indexOf(vz.id) < 0) { s.vis.push(vz.id); toast('Открыта деревня «' + vz.n + '». Теперь сюда можно переноситься через путевой камень'); SFX.lvl(); } if (s.home !== vz.id) { s.home = vz.id; markDirty(true); } } }
     const q = s.q, qs = q ? '<b>Задание:</b> ' + esc(MOBS[q.k].n) + ' ' + q.have + '/' + q.need : ''; if (hc.q !== qs) { hc.q = qs; $('quest').innerHTML = qs; $('quest').classList.toggle('hidden', !q); }
     setTxt('online', (Net.up ? '🟢 ' : '🔴 ') + 'игроков: ' + (others.size + 1));
     mmT -= dt; if (mmT <= 0) { mmT = 0.25; drawMap(); }
@@ -492,7 +553,7 @@
     const c = $('mm'), x = c.getContext('2d'), n = c.width, f = v => (v / WR * 0.5 + 0.5) * n; if (!mapImg) mapImg = GFX.mapImage(108);
     x.clearRect(0, 0, n, n); x.save(); x.beginPath(); x.arc(n / 2, n / 2, n / 2, 0, 7); x.clip(); x.imageSmoothingEnabled = true; x.drawImage(mapImg, 0, 0, n, n);
     x.fillStyle = '#ff4a4a'; for (const m of mobs) { if (m.st === 3) continue; if (m.K.boss) { x.font = '16px serif'; x.textAlign = 'center'; x.fillText('👑', f(m.hx), f(m.hz) + 5); x.fillStyle = '#ff4a4a'; } else if (Math.abs(m.x - ME.x) < 60 && Math.abs(m.z - ME.z) < 60) x.fillRect(f(m.x) - 1.5, f(m.z) - 1.5, 3, 3); }
-    x.font = '15px serif'; x.textAlign = 'center'; x.fillText('🏠', n / 2, n / 2 + 5);
+    x.font = '15px serif'; x.textAlign = 'center'; for (const v of VILLAGES) if (S.save.vis.indexOf(v.id) >= 0) x.fillText('🏠', f(v.x), f(v.z) + 5);
     for (const p of others.values()) { x.fillStyle = '#4ad0ff'; x.beginPath(); x.arc(f(p.x), f(p.z), 4, 0, 7); x.fill(); x.strokeStyle = '#04243a'; x.lineWidth = 1.5; x.stroke(); }
     x.translate(f(ME.x), f(ME.z)); x.rotate(-ME.rot + Math.PI); x.fillStyle = '#fff'; x.strokeStyle = '#000'; x.lineWidth = 2; x.beginPath(); x.moveTo(0, -8); x.lineTo(6, 6); x.lineTo(0, 3); x.lineTo(-6, 6); x.closePath(); x.stroke(); x.fill(); x.restore();
   }
@@ -511,7 +572,7 @@
     const press = (id, down, upf) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); actx(); down(); }); if (upf) { ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => b.addEventListener(n, upf)); } };
     press('bAtk', () => { held.atk = true; held.mouse = false; tryCast(0); }, () => { held.atk = false; });
     press('bA1', () => tryCast(1)); press('bA2', () => tryCast(2)); press('bA3', () => tryCast(3)); press('bPot', usePotion);
-    press('bAct', () => { const n = nearNpc(); if (n) openPanel(n.id); });
+    press('bAct', () => { useSpot(nearNpc()); }); press('bA4', () => tryCast(4));
     const jz = $('joyZone'), base = $('joy'), knob = $('knob'); let jc = null;
     const jmove = e => { if (!jc) return; let dx = e.clientX - jc.x, dy = e.clientY - jc.y; const l = Math.hypot(dx, dy), mx = 50; if (l > mx) { dx *= mx / l; dy *= mx / l; } joy.x = dx / mx; joy.y = dy / mx; knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)'; };
     jz.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') return; e.preventDefault(); actx(); joy.id = e.pointerId; jz.setPointerCapture(e.pointerId); jc = { x: e.clientX, y: e.clientY }; base.style.left = (e.clientX - 59) + 'px'; base.style.top = (e.clientY - 59) + 'px'; base.style.bottom = 'auto'; base.classList.remove('hidden'); });
@@ -525,7 +586,7 @@
       if (e.code === 'Escape') { if (S.panel) closePanel(); else openPanel('menu'); return; } if (S.panel) return;
       if (e.code === 'Space' || e.code === 'KeyJ') { held.atk = true; held.mouse = false; e.preventDefault(); }
       else if (e.code === 'Digit1' || e.code === 'KeyQ') tryCast(1); else if (e.code === 'Digit2') tryCast(2); else if (e.code === 'Digit3' || e.code === 'KeyR') tryCast(3);
-      else if (e.code === 'KeyF') usePotion(); else if (e.code === 'KeyE' || e.code === 'Enter') { const n = nearNpc(); if (n) openPanel(n.id); else tryCast(2); }
+      else if (e.code === 'Digit4' || e.code === 'KeyT') tryCast(4); else if (e.code === 'KeyF') usePotion(); else if (e.code === 'KeyE' || e.code === 'Enter') { if (!useSpot(nearNpc())) tryCast(2); }
     });
     window.addEventListener('keyup', e => { if (KM[e.code]) K[KM[e.code]] = 0; if (e.code === 'Space' || e.code === 'KeyJ') held.atk = false; });
     window.addEventListener('blur', () => { K.up = K.down = K.left = K.right = 0; held.atk = false; });
@@ -542,16 +603,17 @@
   /* ---------- главный цикл ---------- */
   let last = 0, pvT = 0, fpsN = 0, fpsT = 0, fpsDone = false;
   function frame(now) {
-    requestAnimationFrame(frame); const rdt = Math.min(1, (now - last) / 1000 || 0.016), dt = Math.min(0.1, rdt); last = now; S.time += dt; S.rt += rdt;
+    requestAnimationFrame(frame); const rdt = Math.min(1, (now - last) / 1000 || 0.016), dt = Math.min(0.1, rdt); last = now; S.time += dt; S.rt += rdt; S.rdt = rdt;
     if (S.phase === 'play') {
       if (!fpsDone && S.time > 4) { fpsN++; fpsT += rdt; if (fpsN >= 240 || fpsT > 12) { fpsDone = true; if (fpsT / fpsN > 0.045 && GFX.q !== 'low' && !document.hidden) toast('Игра идёт медленно? В меню ☰ можно выбрать графику попроще'); } }
       updMe(dt); updOthers(dt); netTick(rdt); if (isHost) updMobsHost(dt); else updMobsClient(dt); updProjs(dt); drawMobs(dt); hud(dt);
       GFX.cam(ME.x, ME.y, ME.z, dt); GFX.ambient(dt, ME.x, ME.y, ME.z); GFX.updateEnv(dt, ME.x, ME.z, S.time);
-      for (const o of npcs) { o.m.userData.icon.position.y = 3.9 + Math.sin(S.time * 2.4) * 0.12; GFX.animHero(o.m, { t: S.time + o.n.x, mv: 0, atk: -1, cast: -1, dead: false }); }
+      for (const o of npcs) { if (o.n.way) { o.m.userData.cr.rotation.y = S.time * 1.5; o.m.userData.cr.position.y = 2.5 + Math.sin(S.time * 2) * 0.12; continue; } if (Math.abs(o.n.x - ME.x) > 60 || Math.abs(o.n.z - ME.z) > 60) continue; o.m.userData.icon.position.y = 3.9 + Math.sin(S.time * 2.4) * 0.12; GFX.animHero(o.m, { t: S.time + o.n.x, mv: 0, atk: -1, cast: -1, dead: false }); }
+      drawChests();
     } else if (S.phase === 'pick') {
       const port = window.innerWidth < window.innerHeight; if (port) GFX.camFix(0, 501.3, 9.4, 0, 499.5, 0); else GFX.camFix(1.9, 501.6, 6.0, 1.9, 501.05, 0); GFX.updateEnv(dt, 0, 0, S.time);
       if (preview) { pvT += dt; const k = (pvT % 3.2); preview.rotation.y = 0.25 + Math.sin(S.time * 0.6) * 0.8; GFX.animHero(preview, { t: S.time, mv: 0, atk: k > 2.6 && k < 3 ? (k - 2.6) / 0.4 : -1, cast: -1, dead: false }); }
-    } else { GFX.camOrbit(0, 2, 0, 34, 13, S.time * 0.06 + 0.9); GFX.updateEnv(dt, 0, 0, S.time); for (const o of npcs) GFX.animHero(o.m, { t: S.time + o.n.x, mv: 0, atk: -1, cast: -1, dead: false }); }
+    } else { GFX.camOrbit(0, 2, 0, 34, 13, S.time * 0.06 + 0.9); GFX.updateEnv(dt, 0, 0, S.time); for (const o of npcs) if (!o.n.way) GFX.animHero(o.m, { t: S.time + o.n.x, mv: 0, atk: -1, cast: -1, dead: false }); }
     GFX.updateFx(dt); updTexts(dt); GFX.render();
   }
   function boot() {
@@ -559,6 +621,6 @@
     try { GFX.init($('cv'), Store.LS.get('adv_q', TOUCH ? 'med' : 'high')); } catch (e) { $('loadT').textContent = 'Устройство не смогло запустить 3D-графику: ' + e.message; return; }
     buildNpcs(); initMobs(); bindUI(); requestAnimationFrame(frame); $('load').classList.add('hidden'); showAuth();
   }
-  window.__adv = { S, get ME() { return ME; }, others, mobs, get isHost() { return isHost; }, tryCast, openPanel, panelAct };
+  window.__adv = { S, get ME() { return ME; }, others, mobs, chests, useSpot, recalc, get isHost() { return isHost; }, tryCast, openPanel, panelAct };
   boot();
 })();

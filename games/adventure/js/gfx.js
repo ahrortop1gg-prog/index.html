@@ -76,7 +76,7 @@ const GFX = (function () {
     sun = new T.DirectionalLight(0xfff2d8, 1); scene.add(sun); scene.add(sun.target);
     if (Q.sh) { sun.castShadow = true; sun.shadow.mapSize.set(Q.sh, Q.sh); const c = sun.shadow.camera; c.left = c.bottom = -38; c.right = c.top = 38; c.near = 5; c.far = 170; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.06; }
     if (Q.env) buildEnv();
-    buildSky(); buildTerrain(); buildGrass(); buildProps(); buildVillage(); buildFx(); buildPedestal();
+    buildSky(); buildTerrain(); buildGrass(); buildProps(); buildVillage(); buildOutposts(); buildFx(); buildPedestal();
     if (Q.post) buildPost();
     resize(); window.addEventListener('resize', resize);
   }
@@ -159,7 +159,7 @@ const GFX = (function () {
       if (w[4] > 0.3) { const l = vnoise(x * 0.09 + 5, z * 0.09 + 1); if (l > 0.66) { const t = (l - 0.66) * 2.4 * w[4]; r += t * 0.5; gg += t * 0.1; } }
       if (w[2] > 0.3) { const du = Math.sin(x * 0.16 + z * 0.1 + vnoise(x * 0.03, z * 0.03) * 6) * 0.05 * w[2]; r += du; gg += du; b += du * 0.5; }
       const road = d < 78 ? Math.max(sstep(2.6, 1.2, Math.abs(x)), sstep(2.6, 1.2, Math.abs(z))) * sstep(78, 60, d) : 0;
-      const plaza = sstep(VR - 6, VR - 12, d), dirt = Math.max(road, plaza * 0.9);
+      let plaza = sstep(VR - 6, VR - 12, d); for (let k = 1; k < VILLAGES.length; k++) { const v = VILLAGES[k], dv = Math.hypot(x - v.x, z - v.z); if (dv < v.r + 2) plaza = Math.max(plaza, sstep(v.r + 1, v.r - 6, dv)); } const dirt = Math.max(road, plaza * 0.9);
       if (dirt > 0) { const t = dirt * 0.85, q = 0.9 + vnoise(x * 1.3, z * 1.3) * 0.2; r = lerp(r, 0.56 * q, t); gg = lerp(gg, 0.46 * q, t); b = lerp(b, 0.33 * q, t); }
       const ld = Math.hypot(x - LAKE.x, z - LAKE.z); if (ld < LAKE.r * 1.9) { const t = sstep(WL + 1.6, WL + 0.2, h); r = lerp(r, 0.72, t); gg = lerp(gg, 0.66, t); b = lerp(b, 0.46, t); }
       if (d > WR - 26) { const t = sstep(WR - 26, WR - 6, d); r = lerp(r, 0.42, t); gg = lerp(gg, 0.42, t); b = lerp(b, 0.47, t); if (h > 26) { r = gg = b = 0.86; } }
@@ -194,7 +194,7 @@ const GFX = (function () {
     for (let i = 0; i < G_.N; i++) {
       let dx = (G_.ox[i] - px) % GL; if (dx < -H) dx += GL; else if (dx >= H) dx -= GL; let dz = (G_.oz[i] - pz) % GL; if (dz < -H) dz += GL; else if (dz >= H) dz -= GL;
       const x = px + dx, z = pz + dz, d0 = Math.hypot(x, z), w = biomeW(x, z), dens = w[0] + w[1] * 0.8 + w[3] * 0.05; let s = 0;
-      if (G_.hh[i] < dens && d0 > VR - 7 && d0 < WR - 30 && !(d0 < 76 && (Math.abs(x) < 2.5 || Math.abs(z) < 2.5)) && !isWater(x, z, 0.4)) s = (0.75 + G_.hh[i] * 0.9) * sstep(H, H - 9, Math.max(Math.abs(dx), Math.abs(dz)));
+      if (G_.hh[i] < dens && d0 > VR - 7 && d0 < WR - 30 && !(d0 > 100 && villageAt(x, z, -2)) && !(d0 < 76 && (Math.abs(x) < 2.5 || Math.abs(z) < 2.5)) && !isWater(x, z, 0.4)) s = (0.75 + G_.hh[i] * 0.9) * sstep(H, H - 9, Math.max(Math.abs(dx), Math.abs(dz)));
       if (s <= 0) { _m4.makeScale(0, 0, 0); im.setMatrixAt(i, _m4); continue; }
       _v.set(x, terrainH(x, z) - 0.02, z); _e.set(0, G_.rr[i], 0); _q.setFromEuler(_e); _s.set(s, s * (0.8 + w[0] * 0.5), s); _m4.compose(_v, _q, _s); im.setMatrixAt(i, _m4);
       const dry = vnoise(x * 0.028 + 70, z * 0.028 + 9), f = 0.82 + (i % 7) * 0.05; _c.copy(G_.cm).lerp(G_.cf, clamp(w[1] * 1.3, 0, 1)).lerp(G_.cd, clamp((dry - 0.55) * 2, 0, 0.8)).multiplyScalar(f); im.setColorAt(i, _c);
@@ -327,6 +327,8 @@ const GFX = (function () {
       case 'dagger': P(g, 'box', blade, 0.09, 0.5, 0.03, 0, 0.36, 0); P(g, 'cone4', blade, 0.064, 0.16, 0.022, 0, 0.69, 0); P(g, 'box', gold, 0.24, 0.05, 0.07, 0, 0.1, 0); P(g, 'cyl6', wd, 0.035, 0.2, 0.035, 0, 0, 0); break;
       case 'axe': P(g, 'cyl6', wd, 0.05, 1.5, 0.05, 0, 0.5, 0); P(g, 'cyl', blade, 0.42, 0.06, 0.42, 0.18, 1.08, 0, Math.PI / 2); P(g, 'cyl', blade, 0.3, 0.06, 0.3, -0.16, 1.08, 0, Math.PI / 2); P(g, 'box', gold, 0.14, 0.2, 0.1, 0, 1.08, 0); break;
       case 'hammer': P(g, 'cyl6', wd, 0.055, 1.2, 0.055, 0, 0.4, 0); P(g, 'box', blade, 0.62, 0.36, 0.36, 0, 1.05, 0); P(g, 'box', gold, 0.66, 0.1, 0.4, 0, 1.05, 0); break;
+      case 'spear': g.rotation.x = -0.5; P(g, 'cyl6', wd, 0.04, 2.5, 0.04, 0, 0.7, 0); P(g, 'cone4', blade, 0.1, 0.5, 0.035, 0, 2.18, 0); P(g, 'cyl', gold, 0.07, 0.08, 0.07, 0, 1.9, 0); break;
+      case 'pistol': P(g, 'box', wd, 0.08, 0.26, 0.1, 0, 0.02, 0); P(g, 'cyl6', blade, 0.045, 0.5, 0.045, 0, 0.32, 0.03); P(g, 'cyl', gold, 0.06, 0.05, 0.06, 0, 0.56, 0.03); break;
       case 'staff': g.rotation.x = -0.35; P(g, 'cyl6', wd, 0.045, 2.0, 0.045, 0, 0.6, 0); P(g, 'sph', orb, 0.17, 0.17, 0.17, 0, 1.72, 0).castShadow = false; P(g, 'tor', gold, 0.2, 0.2, 0.2, 0, 1.72, 0, Math.PI / 2); break;
       case 'wand': P(g, 'cyl6', mat(0xf4ead8), 0.03, 0.6, 0.03, 0, 0.3, 0); P(g, 'ico', orb, 0.13, 0.13, 0.13, 0, 0.68, 0).castShadow = false; break;
       case 'scythe': g.rotation.x = -0.35; P(g, 'cyl6', mat(0x2a2030), 0.045, 2.2, 0.045, 0, 0.6, 0); P(g, 'arc', blade, 0.7, 0.7, 2.6, 0.0, 1.0, 0.68, 0, Math.PI / 2, 0); break;
@@ -363,7 +365,7 @@ const GFX = (function () {
     if (L.whiskers) { P(hd, 'sph', mat(L.belly || 0xffffff), hr * 0.42, hr * 0.3, hr * 0.3, 0, -hr * 0.3, hr * 0.78); P(hd, 'sph', mat(0xff8a9a), 0.045, 0.035, 0.03, 0, -hr * 0.18, hr * 1.05); }
     if (L.tusks) for (const sx of [-1, 1]) P(hd, 'cone', mat(0xf4ead8), 0.045, 0.18, 0.045, sx * 0.14, -hr * 0.5, hr * 0.78);
     if (L.mask) P(hd, 'hsph', mat(L.mask), hr * 1.04, hr * 1.02, hr * 1.04, 0, hr * 0.0, 0, Math.PI);
-    if (!L.rocky && !L.snout && !L.hood && L.hat !== 'helmet') {
+    if (!L.rocky && !L.snout && !L.hood && !L.bald && L.hat !== 'helmet') {
       P(hd, 'hsph', hair, hr * 1.06, hr * 1.04, hr * 1.06, 0, hr * 0.06, -hr * 0.04, -0.25);
       if (L.longhair) P(hd, 'sph', hair, hr * 0.92, hr * 1.25, hr * 0.5, 0, -hr * 0.5, -hr * 0.62);
       if (L.slick) P(hd, 'cone', hair, hr * 0.3, hr * 0.5, hr * 0.2, 0, hr * 0.62, hr * 0.72, Math.PI);
@@ -379,6 +381,9 @@ const GFX = (function () {
     if (L.hat === 'wizard') { P(hd, 'cyl', cb, hr * 1.7, 0.05, hr * 1.7, 0, hr * 0.6, 0); P(hd, 'cone', cb, hr * 0.98, hr * 2.4, hr * 0.98, 0, hr * 1.78, -0.03, -0.14); P(hd, 'cyl', ca, hr * 1.0, 0.09, hr * 1.0, 0, hr * 0.7, 0); }
     if (L.hat === 'crown') { P(hd, 'cyl', mat(0xbfe6ff, { e: 0x6ac8ff, ei: 0.5, r: 0.2 }), hr * 0.72, 0.12, hr * 0.72, 0, hr * 0.92, 0); for (let k = 0; k < 5; k++) P(hd, 'cone4', mat(0xbfe6ff, { e: 0x6ac8ff, ei: 0.6, r: 0.2 }), 0.06, 0.24, 0.06, Math.cos(k * 1.256) * hr * 0.66, hr * 1.08, Math.sin(k * 1.256) * hr * 0.66); }
     if (L.hat === 'horned') { P(hd, 'hsph', mat(0x9aa0a8, { m: 0.85, r: 0.35 }), hr * 1.1, hr * 1.0, hr * 1.1, 0, hr * 0.1, 0); for (const sx of [-1, 1]) P(hd, 'cone', mat(0xf4ead8), 0.08, 0.4, 0.08, sx * hr * 1.0, hr * 0.9, 0, 0, 0, -sx * 0.9); }
+    if (L.hat === 'tricorn') { P(hd, 'cyl', mat(0x1a1a22), hr * 1.5, 0.06, hr * 1.5, 0, hr * 0.62, 0); P(hd, 'hsph', mat(0x1a1a22), hr * 0.95, hr * 0.7, hr * 0.95, 0, hr * 0.6, 0); P(hd, 'cyl', ca, hr * 0.97, 0.07, hr * 0.97, 0, hr * 0.7, 0); P(hd, 'sph', mat(0xf4f4f4), 0.07, 0.07, 0.03, 0, hr * 0.95, hr * 0.9); }
+    if (L.hat === 'feathers') { P(hd, 'cyl', ca, hr * 1.02, 0.1, hr * 1.02, 0, hr * 0.5, 0); [0xe8452c, 0xffd24a, 0x4ad0c0, 0xffffff, 0xe8452c].forEach((c, k) => P(hd, 'cone4', mat(c), 0.07, 0.5, 0.03, (k - 2) * 0.13, hr * 1.05 + 0.1 - Math.abs(k - 2) * 0.05, -hr * 0.55, -0.35, 0, -(k - 2) * 0.22)); }
+    if (L.bald) { P(tor, 'tor', mat(L.acc), 0.3, 0.3, 0.5, 0, 1.5, 0, Math.PI / 2); }
     if (L.hood) { P(hd, 'hsph', mat(L.hood, { r: 0.9 }), hr * 1.16, hr * 1.18, hr * 1.16, 0, hr * 0.0, -hr * 0.06, -0.2); P(hd, 'sph', mat(L.hood, { r: 0.9 }), hr * 1.0, hr * 0.9, hr * 0.6, 0, -hr * 0.3, -hr * 0.6); }
     // крылья и хвост
     if (L.wings) {
@@ -386,7 +391,7 @@ const GFX = (function () {
       for (const sx of [-1, 1]) {
         const w = G(wb, sx * 0.1, 0, 0); w.userData.sx = sx;
         if (L.wings === 'fairy') { const m = mat(0xbff0ff, { e: 0x8fe0ff, ei: 0.7, o: 0.62, ds: 1, r: 0.2 }); P(w, 'sph', m, 0.55, 0.9, 0.03, sx * 0.5, 0.42, 0, 0, 0, -sx * 0.5).castShadow = false; P(w, 'sph', m, 0.36, 0.6, 0.03, sx * 0.38, -0.3, 0, 0, 0, sx * 0.5).castShadow = false; }
-        else { const big = L.wings === 'dragon' ? 1.25 : 0.9, m = mat(L.wings === 'dragon' ? shade(L.body, 0.8) : 0x3a1418, { ds: 1, r: 0.8 }), t = new T.Mesh(geo('tri'), m); t.scale.set(sx * big, big, 1); t.position.set(0, 0.1, 0); t.castShadow = true; w.add(t); }
+        else { const big = L.wings === 'dragon' ? 1.25 : 0.9, m = mat(L.wingc || (L.wings === 'dragon' ? shade(L.body, 0.8) : 0x3a1418), { ds: 1, r: 0.8 }), t = new T.Mesh(geo('tri'), m); t.scale.set(sx * big, big, 1); t.position.set(0, 0.1, 0); t.castShadow = true; w.add(t); }
         u.wings.push(w);
       }
     }
@@ -421,8 +426,8 @@ const GFX = (function () {
     skel: { skin: 0xe9e4d2, body: 0xd8d2c0, acc: 0x8a8272, hair: 0xe9e4d2, w: 0.8, weapon: 'sword', eyes: 0x3affc0, rocky: 0 },
     demon: { skin: 0xb0202a, body: 0x2a1014, acc: 0xffa030, hair: 0x1a0808, h: 1.1, w: 1.1, horns: 0x1a0808, wings: 'bat', tail: 1, weapon: 'sword', eyes: 0xffd24a }
   };
-  function mkMob(kind) {
-    const K = MOBS[kind], g = new T.Group(), s = K.s || 1, c1 = mat(K.c1, { r: 0.75 }), c2 = mat(K.c2, { r: 0.75 }), eye = mat(0xffffff, { r: 0.3 }), pup = mat(0x14101a), red = mat(0xff3a2a, { e: 0xff2a10, ei: 1 });
+  function mkMob(kind, KO) {
+    const K = KO || MOBS[kind], g = new T.Group(), s = K.s || 1, c1 = mat(K.c1, { r: 0.75 }), c2 = mat(K.c2, { r: 0.75 }), eye = mat(0xffffff, { r: 0.3 }), pup = mat(0x14101a), red = mat(0xff3a2a, { e: 0xff2a10, ei: 1 });
     const u = g.userData = { kind: K.b, legs: [], arms: [], wings: [] }; let b;
     if (K.b === 'human') { const m = mkHero(MLOOK[K.look], kind === 'demon' ? 9 : 2); m.scale.multiplyScalar(s); m.userData.mobHuman = 1; m.userData.kind = 'human'; return m; }
     b = G(g); u.body = b;
@@ -490,6 +495,9 @@ const GFX = (function () {
     smith: { skin: 0xe8b890, body: 0x8a4a2a, acc: 0x3a3a40, hair: 0x3a2a20, w: 1.2, beard: 0x3a2a20, bigbeard: 1, weapon: 'hammer' },
     alch: { skin: 0xf6d6b8, body: 0x7a3ab0, acc: 0xffd24a, hair: 0xc0392b, hat: 'wizard', robe: 1, weapon: 'wand', longhair: 1 },
     mentor: { skin: 0xe8c8a0, body: 0xf0ead8, acc: 0xc0392b, hair: 0xf4f4f4, beard: 0xf4f4f4, bigbeard: 1, robe: 1, weapon: 'staff' },
+    trade: { skin: 0xd8a070, body: 0x2f7a6a, acc: 0xffd24a, hair: 0x1a1410, w: 1.25, hat: 'tricorn', beard: 0x1a1410, weapon: 'none', robe: 1 },
+    beast: { skin: 0xe8c0a0, body: 0x6a8a3a, acc: 0x8a5a2a, hair: 0x8a4a1a, hood: 0x4a6a2a, weapon: 'staff', longhair: 1, leafy: 1 },
+    mage: { skin: 0xf6dcc8, body: 0x3a2a8a, acc: 0x9fe8ff, hair: 0xd8c8ff, hat: 'wizard', robe: 1, weapon: 'wand', longhair: 1 },
     guard: { skin: 0xf0c8a0, body: 0x9aa0a8, acc: 0xc0392b, hair: 0x3a2a20, hat: 'helmet', metal: 1, weapon: 'sword', shield: 1, cape: 0xc0392b }
   };
   function mkNpc(look, icon) { const m = mkHero(NLOOK[look], 4); const s = sprite(tex(96, 96, (c) => { c.font = '64px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(icon, 48, 52); }), 0.9, 0.9); s.position.y = 3.9; m.add(s); m.userData.icon = s; return m; }
@@ -500,6 +508,38 @@ const GFX = (function () {
     m.traverse(o => { if (o.isMesh && !o.material.transparent) list.push(o); });
     for (const o of list) { o.renderOrder = 2; const g = new T.Mesh(o.geometry, gm); g.renderOrder = 1; o.add(g); }
   }
+  function mkChest() {
+    const g = new T.Group(), wd = mat(0x7a4a22, { r: 0.8 }), gd = mat(0xffd24a, { m: 0.85, r: 0.3 });
+    P(g, 'box', wd, 1.1, 0.6, 0.75, 0, 0.3, 0); P(g, 'box', gd, 1.16, 0.1, 0.8, 0, 0.56, 0); for (const sx of [-1, 1]) P(g, 'box', gd, 0.1, 0.62, 0.8, sx * 0.4, 0.3, 0);
+    const lid = G(g, 0, 0.6, -0.37); P(lid, 'cyl', wd, 0.375, 1.1, 0.375, 0, 0, 0.37, 0, 0, Math.PI / 2).scale.y = 1.1; for (const sx of [-1, 1]) P(lid, 'cyl', gd, 0.39, 0.1, 0.39, sx * 0.4, 0, 0.37, 0, 0, Math.PI / 2); P(lid, 'box', gd, 0.16, 0.2, 0.06, 0, 0.0, 0.76);
+    const glow = P(g, 'sph', mat(0xffe06a, { e: 0xffd24a, ei: 2.5 }), 0.3, 0.16, 0.2, 0, 0.62, 0); glow.castShadow = false; g.userData = { lid, glow }; return g;
+  }
+  function mkWaystone() {
+    const g = new T.Group(), st = mat(0x6a6a78, { r: 0.9, f: 1 }), cr = mat(0x9fe8ff, { e: 0x4ac8ff, ei: 2.2, r: 0.1, f: 1 });
+    P(g, 'cyl6', st, 0.9, 0.3, 0.9, 0, 0.15, 0); P(g, 'cyl6', st, 0.42, 1.6, 0.42, 0, 1.0, 0); const c = P(g, 'ico', cr, 0.34, 0.6, 0.34, 0, 2.5, 0); c.castShadow = false;
+    const r = new T.Mesh(geo('ring'), new T.MeshBasicMaterial({ color: 0x4ac8ff, transparent: true, opacity: 0.7, depthWrite: false })); r.scale.setScalar(1.3); r.position.y = 0.34; g.add(r); g.userData = { cr: c, ring: r }; return g;
+  }
+  // малые деревни в каждой земле
+  function buildOutposts() {
+    const pal = [null, { w: 0x7a5a3a, r: 0x3f6a34, t: 0x4a3220 }, { w: 0xe8d8b0, r: 0xc0582a, t: 0x8a6a4a }, { w: 0x5a4030, r: 0xeef4f8, t: 0x3a2a20 }, { w: 0x4a4448, r: 0x7a2a1a, t: 0x241c1e }];
+    const stone = mat(0x8a8a8a, { r: 0.95, f: 1 }), flame = mat(0xffb02a, { e: 0xff6a10, ei: 3 }), lamp = lampMat;
+    for (const h of OHOUSES) {
+      const c = pal[h.b], g = G(scene, h.x, terrainH(h.x, h.z), h.z), wall = mat(c.w, { r: 0.95 }), roof = mat(c.r, { r: 0.8, f: 1 }), trim = mat(c.t, { r: 0.9 }); g.rotation.y = h.rot;
+      if (h.b === 2) { P(g, 'cone6', wall, h.w * 0.62, h.h * 1.5, h.w * 0.62, 0, h.h * 0.75, 0); P(g, 'cone6', roof, h.w * 0.4, h.h * 0.7, h.w * 0.4, 0, h.h * 1.3, 0); P(g, 'box', trim, 0.9, 1.5, 0.1, 0, 0.75, h.w * 0.44, -0.42); P(g, 'cyl6', trim, 0.05, 0.9, 0.05, 0, h.h * 1.8, 0); }
+      else { P(g, 'box', stone, h.w + 0.3, 0.4, h.d + 0.3, 0, 0.2, 0); P(g, 'box', wall, h.w, h.h, h.d, 0, h.h / 2 + 0.2, 0); P(g, 'cone4', roof, h.w * 0.92, h.h * 0.95, h.d * 0.92, 0, h.h + 0.2 + h.h * 0.46, 0); for (const sx of [-1, 1]) for (const sz of [-1, 1]) P(g, 'box', trim, 0.24, h.h, 0.24, sx * h.w / 2, h.h / 2 + 0.2, sz * h.d / 2); P(g, 'box', trim, 0.95, 1.6, 0.12, 0, 1.0, h.d / 2 + 0.04); P(g, 'box', winMat, 0.7, 0.7, 0.1, h.w * 0.3, h.h * 0.62, h.d / 2 + 0.03); if (h.b === 4) P(g, 'box', flame, 0.5, 0.5, 0.1, -h.w * 0.3, h.h * 0.55, h.d / 2 + 0.04); P(g, 'box', stone, 0.55, 1.2, 0.55, h.w * 0.25, h.h + 0.2 + h.h * 0.5, -h.d * 0.15); }
+      g.traverse(o => { if (o.isMesh) o.receiveShadow = true; });
+    }
+    for (const v of VILLAGES) {
+      if (!v.b) continue; const y = terrainH(v.x, v.z), g = G(scene, v.x, y, v.z);
+      for (let k = 0; k < 8; k++) P(g, 'ico', stone, 0.22, 0.16, 0.22, Math.cos(k * 0.785) * 0.75, 0.1, Math.sin(k * 0.785) * 0.75);
+      for (let k = 0; k < 3; k++) P(g, 'cyl6', mat(0x4a3220), 0.07, 0.9, 0.07, 0, 0.2, 0, 1.2, k * 2.1, 0); P(g, 'cone6', flame, 0.3, 0.9, 0.3, 0, 0.6, 0).castShadow = false; P(g, 'cone6', mat(0xffe88a, { e: 0xffd24a, ei: 3 }), 0.16, 0.5, 0.16, 0, 0.5, 0).castShadow = false;
+      for (const a of [1.57, 3.6, 5.8]) { const x = Math.cos(a) * 11.5, z = Math.sin(a) * 11.5; P(g, 'cyl6', mat(0x2a2a30, { m: 0.8, r: 0.4 }), 0.07, 2.6, 0.07, x, 1.3, z); P(g, 'sph', lamp, 0.2, 0.26, 0.2, x, 2.7, z).castShadow = false; }
+      const tx = 6.3, tz = 2.2; P(g, 'box', mat(0x8a5e3a), 0.8, 0.8, 0.8, tx, 0.4, tz, 0, 0.3); P(g, 'box', mat(0x7a4e2a), 0.6, 0.6, 0.6, tx + 0.2, 1.1, tz + 0.1, 0, 0.8); P(g, 'cyl', mat(0x6a4a2a), 0.36, 0.9, 0.36, tx - 1.0, 0.45, tz + 0.6);
+      P(g, 'box', mat(0x2a2a30, { m: 0.85, r: 0.35 }), 0.7, 0.3, 0.35, -6.2, 0.75, 2.4); P(g, 'cyl6', mat(0x5a4030), 0.3, 0.6, 0.3, -6.2, 0.3, 2.4);
+      const pole = P(g, 'cyl6', mat(0x5a4030), 0.09, 5, 0.09, 0, 2.5, -7.5); P(g, 'box', mat([0, 0x3f8a4a, 0xe8a02a, 0x8fd0ff, 0xc0392b][v.b], { ds: 1 }), 1.3, 0.8, 0.04, 0.7, 4.4, -7.5);
+    }
+  }
+
   /* ================= подписи ================= */
   function sprite(t, w, h) { const s = new T.Sprite(new T.SpriteMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false })); s.scale.set(w, h, 1); return s; }
   function mkTag(name, color) {
@@ -590,6 +630,6 @@ const GFX = (function () {
     x.putImageData(im, 0, 0); return c;
   }
   function dispose(o) { o.traverse(m => { if (m.isSprite && m.material.map) { m.material.map.dispose(); m.material.dispose(); } }); if (o.parent) o.parent.remove(o); }
-  return { init, resize, camFix, updateEnv, updateFx, ambient, cam, camOrbit, toScreen, pickGround, mapImage, mkHero, animHero, mkMob, animMob, mkNpc, ghost, mkTag, setTag, mkProj, rmProj, burst, ringBurst, ring, slash, pillar, meteor, part, dispose,
+  return { init, resize, camFix, updateEnv, updateFx, ambient, cam, camOrbit, toScreen, pickGround, mapImage, mkHero, animHero, mkMob, animMob, mkNpc, mkChest, mkWaystone, ghost, mkTag, setTag, mkProj, rmProj, burst, ringBurst, ring, slash, pillar, meteor, part, dispose,
     add: o => scene.add(o), render, shake: v => { shake = Math.max(shake, v); }, get dayF() { return dayF; }, get q() { return qn; }, get scene() { return scene; }, setTod: v => { todFix = v; } };
 })();
