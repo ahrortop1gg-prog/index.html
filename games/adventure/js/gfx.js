@@ -119,27 +119,27 @@ const GFX = (function () {
     clouds.mat = cm;
   }
   const C1 = new T.Color(), C2 = new T.Color(), C3 = new T.Color();
-  const BTINT = [null, 0x9fc8a0, 0xf2d8a0, 0xeaf4ff, 0x6a3a34, 0xffc4dc, 0x5a3f8a];
+  const BTINT = [null, 0x9fc8a0, 0xf2d8a0, 0xeaf4ff, 0x6a3a34, 0xffc4dc, 0x5a3f8a, 0x2a8a80, 0xbcd8ff, 0x6a1a48];
   let dayF = 1;
   let todFix = null;
   function envPhase() { if (todFix != null) return todFix; const p = (Date.now() / 1000 % 600) / 600; return p < 0.72 ? Math.PI * p / 0.72 : Math.PI + Math.PI * (p - 0.72) / 0.28; }
   function updateEnv(dt, px, pz, time) {
     const ang = envPhase(), sh = Math.sin(ang);
-    for (const o of SPIN) o.rotation.z += dt * o.userData.sp;
+    for (const o of SPIN) { if (o.userData.ay) o.rotation.y += dt * o.userData.sp; else o.rotation.z += dt * o.userData.sp; }
     dayF = sstep(-0.1, 0.22, sh); const dusk = clamp(1 - Math.abs(sh) / 0.3, 0, 1) * 0.7;
     C1.setHex(0x060a22).lerp(C2.setHex(0x2f7fe0), dayF).lerp(C2.setHex(0x4a4a90), dusk * 0.6);
     skyMat.uniforms.top.value.copy(C1);
     C1.setHex(0x16224a).lerp(C2.setHex(0xc4e4ff), dayF).lerp(C2.setHex(0xff9a5a), dusk);
     const w = biomeW(px, pz); let far = Q.far;
-    const w6 = w[6] || 0, w5 = w[5] || 0;
-    for (let i = 1; i < w.length; i++) if (w[i] > 0.02) { C3.setHex(BTINT[i]).multiplyScalar(i === 6 ? 0.75 : 0.3 + 0.7 * dayF); C1.lerp(C3, w[i] * (i === 6 ? 0.85 : 0.5)); }
+    const w6 = (w[6] || 0) + (w[9] || 0) + (w[7] || 0) * 0.7, w5 = w[5] || 0, dkb = w[6] || w[7] || w[9];
+    for (let i = 1; i < w.length; i++) if (w[i] > 0.02) { C3.setHex(BTINT[i]).multiplyScalar(i === 6 || i === 7 || i === 9 ? 0.75 : 0.3 + 0.7 * dayF); C1.lerp(C3, w[i] * (i === 6 || i === 7 || i === 9 ? 0.85 : 0.5)); }
     far *= 1 - 0.3 * w[4] - 0.16 * w[1] - 0.3 * w6;
     skyMat.uniforms.hor.value.copy(C1); if (post) scene.fog.color.copy(C1); else disp(C1, scene.fog.color); scene.fog.far = far * 1.15; scene.fog.near = far * 0.42;
     const sy = Math.max(0.3, Math.abs(sh)), sx = Math.cos(ang) * 0.8;
     skyMat.uniforms.sunDir.value.set(sx, sh > -0.05 ? sh : -sh, 0.45).normalize();
     skyMat.uniforms.sunCol.value.setHex(sh > -0.05 ? 0xfff0b8 : 0xb8c8ff).multiplyScalar(sh > -0.05 ? 1 : 0.5);
-    sun.color.setHex(0x9fb0ff).lerp(C2.setHex(0xfff0d4), dayF).lerp(C2.setHex(0xffa050), dusk * 0.6); sun.intensity = (0.62 + 0.66 * Math.max(dayF, 0.6 * w6)) * (1 - 0.15 * w6); if (w6) sun.color.lerp(C2.setHex(0xb49aff), 0.55); if (w5) sun.color.lerp(C2.setHex(0xffd8e8), 0.25 * dayF);
-    hemi.intensity = ((Q.env ? 0.3 : 0.7) - 0.06 * dayF) * (1 + 0.5 * w6); hemi.color.setHex(0x8f9fe0).lerp(C2.setHex(0xe6f2ff), dayF); if (w6) hemi.color.lerp(C2.setHex(0xa88ae8), 0.5);
+    sun.color.setHex(0x9fb0ff).lerp(C2.setHex(0xfff0d4), dayF).lerp(C2.setHex(0xffa050), dusk * 0.6); sun.intensity = (0.62 + 0.66 * Math.max(dayF, 0.6 * w6)) * (1 - 0.15 * w6); if (w6) sun.color.lerp(C2.setHex(w[7] ? 0x9affe0 : w[9] ? 0xff9ac8 : 0xb49aff), 0.55); if (w5) sun.color.lerp(C2.setHex(0xffd8e8), 0.25 * dayF);
+    hemi.intensity = ((Q.env ? 0.3 : 0.7) - 0.06 * dayF) * (1 + 0.5 * w6); hemi.color.setHex(0x8f9fe0).lerp(C2.setHex(0xe6f2ff), dayF); if (w6) hemi.color.lerp(C2.setHex(w[7] ? 0x7ae8d0 : w[9] ? 0xe88ab0 : 0xa88ae8), 0.5);
     sun.position.set(px + sx * 50, sy * 70, pz + 32); sun.target.position.set(px, 0, pz);
     stars.material.opacity = (1 - dayF) * 0.9; stars.position.set(px, 0, pz); sky.position.set(px, 0, pz);
     clouds.mat.color.setHex(0x3a4468).lerp(C2.setHex(0xffffff), dayF).lerp(C2.setHex(0xffb890), dusk * 0.7); clouds.mat.emissive.copy(clouds.mat.color);
@@ -175,6 +175,7 @@ const GFX = (function () {
     const det = grayTex(256, 6, 0.66, 1.08, strokes(700, 9, 1.6)), nm = normTex(256, 6, 5.5); det.repeat.set(S / 8, S / 8); nm.repeat.set(S / 8, S / 8); det.anisotropy = nm.anisotropy = 4;
     const tm = std({ vertexColors: true, roughness: 0.94, metalness: 0, map: det, normalMap: Q.env ? nm : null, normalScale: new T.Vector2(0.85, 0.85) }); tm.userData.ek = 0.55;
     const m = new T.Mesh(g, tm); m.receiveShadow = true; scene.add(m);
+    const WCOL = { 5: { p: [0.86, 0.6, 0.7, 0.6], r: [0.62, 0.54, 0.42], e: [0.5, 0.46, 0.5] }, 6: { p: [0.5, 0.2, 0.6, 1], r: [0.46, 0.42, 0.5], e: [0.24, 0.2, 0.3] }, 7: { p: [0.2, 0.62, 0.5, 0.8], r: [0.36, 0.4, 0.36], e: [0.12, 0.22, 0.24] }, 8: { p: [0.86, 0.74, 0.42, 0.6], r: [0.74, 0.66, 0.46], e: [0.36, 0.5, 0.8] }, 9: { p: [0.5, 0.1, 0.28, 0.6], r: [0.4, 0.3, 0.38], e: [0.14, 0.06, 0.12] } };
     for (const W of WORLDS) { if (!W.b) continue;
       const S2 = (W.R + 30) * 2, N2 = Math.round(N * 0.72), g2 = new T.PlaneGeometry(S2, S2, N2, N2); g2.rotateX(-Math.PI / 2); g2.translate(W.cx, 0, W.cz);
       const p2 = g2.attributes.position, c2 = new Float32Array(p2.count * 3), base = BIOMES[W.b].col;
@@ -182,11 +183,10 @@ const GFX = (function () {
         const x = p2.getX(i), z = p2.getZ(i), lx = x - W.cx, lz = z - W.cz, h = terrainH(x, z), d = Math.hypot(lx, lz); p2.setY(i, h);
         const n = 0.84 + vnoise(x * 0.35, z * 0.35) * 0.18 + vnoise(x * 0.05 + 40, z * 0.05) * 0.18; let r = base[0] * n, gg = base[1] * n, b = base[2] * n;
         const pt = vnoise(x * 0.03 + 9, z * 0.03 + 3);
-        if (W.b === 5) { if (pt > 0.55) { const t = Math.min(1, (pt - 0.55) * 3); r = lerp(r, 0.86, t * 0.6); gg = lerp(gg, 0.6, t * 0.6); b = lerp(b, 0.7, t * 0.6); } }
-        else { if (pt > 0.6) { const t = Math.min(1, (pt - 0.6) * 3); r = lerp(r, 0.5, t); gg = lerp(gg, 0.2, t); b = lerp(b, 0.6, t); } else if (pt < 0.3) { r *= 0.82; gg *= 0.82; b *= 0.86; } }
+        { const pc = WCOL[W.b].p; if (pt > 0.56) { const t = Math.min(1, (pt - 0.56) * 3) * pc[3]; r = lerp(r, pc[0], t); gg = lerp(gg, pc[1], t); b = lerp(b, pc[2], t); } else if (pt < 0.3 && W.b !== 5 && W.b !== 8) { r *= 0.82; gg *= 0.82; b *= 0.86; } }
         const road = Math.max(sstep(3, 1.4, Math.abs(lx)) * (lz > -2 && lz < 34 ? 1 : 0), sstep(15, 9, d));
-        if (road > 0) { const t = road * 0.85, q = 0.9 + vnoise(x * 1.3, z * 1.3) * 0.2, dc = W.b === 5 ? [0.62, 0.54, 0.42] : [0.46, 0.42, 0.5]; r = lerp(r, dc[0] * q, t); gg = lerp(gg, dc[1] * q, t); b = lerp(b, dc[2] * q, t); }
-        if (d > W.R - 26) { const t = sstep(W.R - 26, W.R - 6, d), rc = W.b === 5 ? [0.5, 0.46, 0.5] : [0.24, 0.2, 0.3]; r = lerp(r, rc[0], t); gg = lerp(gg, rc[1], t); b = lerp(b, rc[2], t); if (h > 26 && W.b === 5) { r = gg = b = 0.9; } }
+        if (road > 0) { const t = road * 0.85, q = 0.9 + vnoise(x * 1.3, z * 1.3) * 0.2, dc = WCOL[W.b].r; r = lerp(r, dc[0] * q, t); gg = lerp(gg, dc[1] * q, t); b = lerp(b, dc[2] * q, t); }
+        if (d > W.R - 26) { const t = sstep(W.R - 26, W.R - 6, d), rc = WCOL[W.b].e; r = lerp(r, rc[0], t); gg = lerp(gg, rc[1], t); b = lerp(b, rc[2], t); if (h > 26 && W.b === 5) { r = gg = b = 0.9; } }
         c2[i * 3] = Math.pow(clamp(r, 0, 1), 2.2); c2[i * 3 + 1] = Math.pow(clamp(gg, 0, 1), 2.2); c2[i * 3 + 2] = Math.pow(clamp(b, 0, 1), 2.2);
       }
       g2.setAttribute('color', new T.BufferAttribute(c2, 3)); g2.computeVertexNormals(); const m2 = new T.Mesh(g2, tm); m2.receiveShadow = true; scene.add(m2);
@@ -209,18 +209,18 @@ const GFX = (function () {
     const im = new T.InstancedMesh(g, m, N); im.frustumCulled = false; im.receiveShadow = true; im.castShadow = false; im.renderOrder = 3; scene.add(im);
     const r = mkRng(99), ox = new Float32Array(N), oz = new Float32Array(N), hh = new Float32Array(N), rr = new Float32Array(N);
     for (let i = 0; i < N; i++) { ox[i] = r() * GL; oz[i] = r() * GL; hh[i] = r(); rr[i] = r() * 6.283; im.setColorAt(i, _c.setRGB(1, 1, 1)); }
-    grass = { im, N, ox, oz, hh, rr, cm: new T.Color(0x4f9030), cf: new T.Color(0x2f6626), cd: new T.Color(0x8f9040), c5: new T.Color(0x7fb04a), c6: new T.Color(0x5a4a8a) };
+    grass = { im, N, ox, oz, hh, rr, cm: new T.Color(0x4f9030), cf: new T.Color(0x2f6626), cd: new T.Color(0x8f9040), c5: new T.Color(0x7fb04a), c6: new T.Color(0x5a4a8a), c7: new T.Color(0x2ac8a8), c8: new T.Color(0xe8e4b0) };
   }
   function updGrass(px, pz) {
     if (!grass || Math.hypot(px - gx, pz - gz) < 1.4) return; gx = px; gz = pz; const G_ = grass, im = G_.im, H = GL / 2;
     for (let i = 0; i < G_.N; i++) {
       let dx = (G_.ox[i] - px) % GL; if (dx < -H) dx += GL; else if (dx >= H) dx -= GL; let dz = (G_.oz[i] - pz) % GL; if (dz < -H) dz += GL; else if (dz >= H) dz -= GL;
-      const x = px + dx, z = pz + dz, w = biomeW(x, z), ow = x < -500 ? worldAt(x, z) : null, d0 = ow ? Math.hypot(x - ow.cx, z - ow.cz) : Math.hypot(x, z), dens = w[0] + w[1] * 0.8 + w[3] * 0.05 + (w[5] || 0) * 0.9 + (w[6] || 0) * 0.3; let s = 0;
+      const x = px + dx, z = pz + dz, w = biomeW(x, z), ow = x < -500 ? worldAt(x, z) : null, d0 = ow ? Math.hypot(x - ow.cx, z - ow.cz) : Math.hypot(x, z), dens = w[0] + w[1] * 0.8 + w[3] * 0.05 + (w[5] || 0) * 0.9 + (w[6] || 0) * 0.3 + (w[7] || 0) * 0.7 + (w[8] || 0) * 0.25; let s = 0;
       if (ow ? (G_.hh[i] < dens && d0 > 15 && d0 < ow.R - 30 && !(Math.abs(x - ow.cx) < 3 && z > ow.cz && z < ow.cz + 34)) : G_.hh[i] < dens && d0 > VR - 7 && d0 < WR - 30 && !(d0 > 100 && villageAt(x, z, -2)) && !(d0 < 76 && (Math.abs(x) < 2.5 || Math.abs(z) < 2.5)) && !isWater(x, z, 0.4)) s = (0.75 + G_.hh[i] * 0.9) * sstep(H, H - 9, Math.max(Math.abs(dx), Math.abs(dz)));
       if (s > 0 && (landmarkAt(x, z, -1.5) || (ow && Math.hypot(x - ow.cx, z - ow.cz - 30) < 6.5))) s = 0;
       if (s <= 0) { _m4.makeScale(0, 0, 0); im.setMatrixAt(i, _m4); continue; }
       _v.set(x, terrainH(x, z) - 0.02, z); _e.set(0, G_.rr[i], 0); _q.setFromEuler(_e); _s.set(s, s * (0.8 + w[0] * 0.5), s); _m4.compose(_v, _q, _s); im.setMatrixAt(i, _m4);
-      const dry = vnoise(x * 0.028 + 70, z * 0.028 + 9), f = 0.82 + (i % 7) * 0.05; _c.copy(G_.cm).lerp(G_.cf, clamp(w[1] * 1.3, 0, 1)).lerp(G_.cd, clamp((dry - 0.55) * 2, 0, 0.8)); if (w[5]) _c.lerp(G_.c5, 0.55 + (i % 5) * 0.08); else if (w[6]) _c.lerp(G_.c6, 0.9); _c.multiplyScalar(f); im.setColorAt(i, _c);
+      const dry = vnoise(x * 0.028 + 70, z * 0.028 + 9), f = 0.82 + (i % 7) * 0.05; _c.copy(G_.cm).lerp(G_.cf, clamp(w[1] * 1.3, 0, 1)).lerp(G_.cd, clamp((dry - 0.55) * 2, 0, 0.8)); if (w[5]) _c.lerp(G_.c5, 0.55 + (i % 5) * 0.08); else if (w[6]) _c.lerp(G_.c6, 0.9); else if (w[7]) _c.lerp(G_.c7, 0.9); else if (w[8]) _c.lerp(G_.c8, 0.9); _c.multiplyScalar(f); im.setColorAt(i, _c);
     }
     im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true;
   }
@@ -272,6 +272,17 @@ const GFX = (function () {
     inst(L.lantern, 'cyl6', lst, { sx: 0.2, sy: 1.1, sz: 0.2, y: 0.55 }); inst(L.lantern, 'box', lst, { sx: 0.6, sy: 0.12, sz: 0.6, y: 1.15 }); inst(L.lantern, 'box', lampMat || mat(0xffe9a8, { e: 0xffb84a, ei: 1.5 }), { sx: 0.34, sy: 0.34, sz: 0.34, y: 1.4 }, null, false); inst(L.lantern, 'cone4', lst, { sx: 0.5, sy: 0.3, sz: 0.5, y: 1.72, ry: 0.785 });
     const gst = std({ color: 0x5a5866, roughness: 0.95, map: stoneT });
     inst(L.grave, 'box', gst, { sx: 0.7, sy: 1.0, sz: 0.16, y: 0.5, rx: -0.08 }); inst(L.grave, 'cyl', gst, { sx: 0.35, sy: 0.16, sz: 0.35, y: 1.0, rx: Math.PI / 2 - 0.08 }); inst(L.grave, 'box', std({ color: 0x2a2630, roughness: 1 }), { sx: 0.9, sy: 0.12, sz: 1.5, y: 0.04, z: 0.8 }, null, false);
+    const gcap = mat(0x4ad0c0, { e: 0x2ad0b0, ei: 1.5, r: 0.4 }), gcap2 = mat(0xb06aff, { e: 0x8a3ae0, ei: 1.4, r: 0.4 }), gstem = std({ color: 0xd8e8e0, roughness: 0.8 });
+    const gA = L.gshroom.filter((o, i) => i % 2 === 0), gB = L.gshroom.filter((o, i) => i % 2 === 1);
+    for (const [ls, cm] of [[gA, gcap], [gB, gcap2]]) { inst(ls, 'cyl', gstem, { sx: 0.22, sy: 2.8, sz: 0.22, y: 1.4 }); inst(ls, 'hsph', cm, { sx: 1.5, sy: 0.9, sz: 1.5, y: 2.7 }); inst(ls, 'cyl', gstem, { sx: 0.12, sy: 1.3, sz: 0.12, y: 0.65, x: 0.9, z: 0.3 }); inst(ls, 'hsph', cm, { sx: 0.7, sy: 0.45, sz: 0.7, y: 1.3, x: 0.9, z: 0.3 }); }
+    const marb = std({ color: 0xf2efe6, roughness: 0.5, map: stoneT });
+    inst(L.column, 'cyl', marb, { sx: 0.4, sy: 3.6, sz: 0.4, y: 1.8 }); inst(L.column, 'box', marb, { sx: 1.1, sy: 0.3, sz: 1.1, y: 0.15 }); inst(L.column, 'box', marb, { sx: 1.0, sy: 0.3, sz: 1.0, y: 3.75 }); inst(L.column, 'cyl', mat(0xffd24a, { m: 0.8, r: 0.3 }), { sx: 0.43, sy: 0.14, sz: 0.43, y: 3.5 });
+    const cl = std({ color: 0xffffff, roughness: 1, emissive: new T.Color(0x8a9ab8), emissiveIntensity: 0.25 });
+    inst(L.cloud, blobS, cl, { sx: 1.5, sy: 0.7, sz: 1.3, y: 0.35 }, null, false); inst(L.cloud, blobS, cl, { sx: 1.0, sy: 0.55, sz: 0.9, y: 0.4, x: 1.2, z: 0.3, ry: 1 }, null, false); inst(L.cloud, blobS, cl, { sx: 0.8, sy: 0.45, sz: 0.8, y: 0.3, x: -1.1, z: -0.3, ry: 2 }, null, false);
+    const thn = mat(0x1a0a14, { r: 0.7, f: 1 }), tgl = mat(0xff2a6a, { e: 0xff2a6a, ei: 2.2 });
+    inst(L.thorn, 'cone6', thn, { sx: 0.34, sy: 3.4, sz: 0.34, y: 1.7, rz: 0.12 }); inst(L.thorn, 'cone6', thn, { sx: 0.24, sy: 2.2, sz: 0.24, y: 1.0, x: 0.6, rz: -0.5 }); inst(L.thorn, 'cone6', thn, { sx: 0.2, sy: 1.8, sz: 0.2, y: 0.8, x: -0.5, z: 0.3, rz: 0.6 }); inst(L.thorn, 'ico', tgl, { sx: 0.14, sy: 0.14, sz: 0.14, y: 3.3, x: -0.4 }, null, false);
+    const oA = L.orb.filter(o => biomeAt(o.x, o.z) === 7), oB = L.orb.filter(o => biomeAt(o.x, o.z) !== 7);
+    inst(oA, 'sph', mat(0xd8ff8a, { e: 0x9aff6a, ei: 2.4 }), { sx: 0.16, sy: 0.16, sz: 0.16, y: 1.6 }, null, false); inst(oB, 'sph', tgl, { sx: 0.3, sy: 0.3, sz: 0.3, y: 2.2 }, null, false); inst(oB, 'sph', mat(0x14101c), { sx: 0.14, sy: 0.14, sz: 0.1, y: 2.2, z: 0.24 }, null, false);
     const cac = std({ color: 0x4f9a4a, roughness: 0.7, map: needT });
     inst(L.cactus, 'cyl', cac, { sx: 0.32, sy: 2.2, sz: 0.32, y: 1.1 }); inst(L.cactus, 'sph', cac, { sx: 0.32, sy: 0.32, sz: 0.32, y: 2.2 });
     inst(L.cactus, 'cyl', cac, { sx: 0.2, sy: 0.9, sz: 0.2, y: 1.5, x: 0.62 }); inst(L.cactus, 'sph', cac, { sx: 0.2, sy: 0.2, sz: 0.2, y: 1.95, x: 0.62 }); inst(L.cactus, 'cyl', cac, { sx: 0.2, sy: 0.6, sz: 0.2, y: 1.15, x: 0.42, rz: Math.PI / 2 });
@@ -283,10 +294,10 @@ const GFX = (function () {
     const dw = std({ color: 0x3a3034, roughness: 1, map: barkT });
     inst(L.dead, trunk, dw, { sx: 0.22, sy: 2.4, sz: 0.22, y: 1.2 }); inst(L.dead, trunk, dw, { sx: 0.09, sy: 1.3, sz: 0.09, y: 2.0, x: 0.42, rz: -0.9 }); inst(L.dead, trunk, dw, { sx: 0.08, sy: 1.0, sz: 0.08, y: 1.6, x: -0.34, rz: 1.0 }); inst(L.dead, trunk, dw, { sx: 0.06, sy: 0.8, sz: 0.06, y: 2.5, x: 0.1, z: 0.3, rx: 0.8 });
     const rk = std({ color: W, roughness: 0.95, map: stoneT, flatShading: true }); rk.userData.ek = 0.6;
-    const rkc = (c, o) => { const b = biomeAt(o.x, o.z); c.setHex([0x8a8f88, 0x6a7468, 0xc4a070, 0xb8cad8, 0x3a3238, 0x9a9a9c, 0x3a3644][b]).multiplyScalar(0.8 + hash2(o.x * 3, o.z * 3) * 0.4); };
+    const rkc = (c, o) => { const b = biomeAt(o.x, o.z); c.setHex([0x8a8f88, 0x6a7468, 0xc4a070, 0xb8cad8, 0x3a3238, 0x9a9a9c, 0x3a3644, 0x3a5a58, 0xe8e4dc, 0x2a1420][b]).multiplyScalar(0.8 + hash2(o.x * 3, o.z * 3) * 0.4); };
     inst(L.rock, rockG, rk, { sx: 1.05, sy: 0.8, sz: 0.95, y: 0.3 }, rkc); inst(L.rock, rockG, rk, { sx: 0.55, sy: 0.42, sz: 0.5, y: 0.14, x: 0.95, z: 0.3, ry: 2 }, rkc); inst(L.rock, rockG, rk, { sx: 0.34, sy: 0.26, sz: 0.36, y: 0.08, x: -0.7, z: 0.75, ry: 4 }, rkc);
-    const cs = L.crystal.filter(o => biomeAt(o.x, o.z) === 3), ca = L.crystal.filter(o => { const b = biomeAt(o.x, o.z); return b !== 3 && b !== 6; }), cv = L.crystal.filter(o => biomeAt(o.x, o.z) === 6);
-    for (const [ls, m] of [[cs, mat(0x9fe8ff, { e: 0x3fb0ff, ei: 1.6, r: 0.1, f: 1, m: 0.3 })], [ca, mat(0xff7a4a, { e: 0xff3a10, ei: 2, r: 0.15, f: 1 })], [cv, mat(0xb04aff, { e: 0x8a2ae0, ei: 2.2, r: 0.15, f: 1 })]]) {
+    const cs = L.crystal.filter(o => biomeAt(o.x, o.z) === 3), ca = L.crystal.filter(o => { const b = biomeAt(o.x, o.z); return b !== 3 && b < 6; }), cv = L.crystal.filter(o => biomeAt(o.x, o.z) === 6), cg = L.crystal.filter(o => biomeAt(o.x, o.z) === 8), cr9 = L.crystal.filter(o => biomeAt(o.x, o.z) === 9);
+    for (const [ls, m] of [[cs, mat(0x9fe8ff, { e: 0x3fb0ff, ei: 1.6, r: 0.1, f: 1, m: 0.3 })], [ca, mat(0xff7a4a, { e: 0xff3a10, ei: 2, r: 0.15, f: 1 })], [cv, mat(0xb04aff, { e: 0x8a2ae0, ei: 2.2, r: 0.15, f: 1 })], [cg, mat(0xffe9a0, { e: 0xffc84a, ei: 1.8, r: 0.15, f: 1 })], [cr9, mat(0xff2a6a, { e: 0xd01a4a, ei: 2.2, r: 0.15, f: 1 })]]) {
       inst(ls, 'cone6', m, { sx: 0.34, sy: 1.8, sz: 0.34, y: 0.8 }); inst(ls, 'cone6', m, { sx: 0.22, sy: 1.1, sz: 0.22, y: 0.5, x: 0.4, rz: -0.4 }); inst(ls, 'cone6', m, { sx: 0.2, sy: 0.9, sz: 0.2, y: 0.4, x: -0.36, z: 0.2, rz: 0.45 });
     }
     inst(L.bush, blobS, leaf, { sx: 0.9, sy: 0.62, sz: 0.9, y: 0.42 }, vary(0x3f8a34, 0.18)); inst(L.bush, blobS, leaf, { sx: 0.55, sy: 0.45, sz: 0.55, y: 0.36, x: 0.7, ry: 2 }, vary(0x58a844, 0.18)); inst(L.bush, blobS, leaf, { sx: 0.5, sy: 0.4, sz: 0.5, y: 0.3, x: -0.55, z: 0.4, ry: 4 }, vary(0x4a9a3c, 0.18));
@@ -443,6 +454,7 @@ const GFX = (function () {
     }
     if (L.beard) H(L.bigbeard ? 'bigbeard' : 'beard');
     if (L.horns) H(L.wings === 'bat' && !L.hover ? 'horns_big' : 'horns'); if (L.antlers) H('antlers');
+    if (L.neon) for (const it of o) if (/^(bracers|belt|buckle|hem|scarf|collar|crest|hatband|headband|skullbadge|crown|horns|horns_big|antlers|helm_horns|brows|brows_f)(_[mf])?$/.test(it[0])) { it[1] = 27; it[2] = 2; }
     return { bt, o, worn, nobody: 0 };
   }
   const _hc = new T.Color();
@@ -451,7 +463,7 @@ const GFX = (function () {
     const sk = lin(L.skin), red = lin(0xa03030), ey = lin(L.eyes || 0xffd24a, 1.7);
     return [sk, lin(L.body), lin(L.body, 0.5), lin(0x3a2a20), lin(L.acc), lin(L.hair), lin(0xf4f0ea), lin(L.iris || 0x2a1c14, L.iris ? 0.55 : 1), [sk[0] * 0.72 + red[0] * 0.28, sk[1] * 0.72 + red[1] * 0.28, sk[2] * 0.72 + red[2] * 0.28],
       lin(L.body), lin(0xd8b040), lin(0x2a201a), lin(0xf4ead8), lin(L.acc), ey, lin(L.belly || 0xffffff), lin(L.mohawk || 0), lin(L.beard || 0), lin(L.hood || L.mask || 0), lin(L.horns > 1 ? L.horns : 0x8a6a4a),
-      lin(0xbfe6ff), lin(0x1a1a22), lin(L.acc), lin(L.body, 0.72), lin(L.scarf || 0), lin(L.cape || 0x8a1420), lin(0x4f9a3a)];
+      lin(0xbfe6ff), lin(0x1a1a22), lin(L.acc), lin(L.body, 0.72), lin(L.scarf || 0), lin(L.cape || 0x8a1420), lin(0x4f9a3a), lin(L.neon || 0xffffff, 1.25)];
   }
   function heroGeo(L) {
     const key = JSON.stringify(L); if (HGEO[key]) return HGEO[key];
@@ -460,7 +472,7 @@ const GFX = (function () {
     let nv = 0; for (const it of list) nv += MD.parts[it[0]][1];
     const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), si = new Uint16Array(nv * 4), sw = new Float32Array(nv * 4), tri = [[], [], []]; let vo = 0;
     for (const it of list) {
-      const p = MD.parts[it[0]], c = pal[it[1] != null ? it[1] : p[4]] || pal[0], grp = (p[5] & 2) ? 2 : (it[2] != null ? it[2] : (p[5] & 1)), hd = it[3];
+      const p = MD.parts[it[0]], c = pal[it[1] != null ? it[1] : p[4]] || pal[0], grp = it[2] === 2 || (p[5] & 2) ? 2 : (it[2] != null ? it[2] : (p[5] & 1)), hd = it[3];
       for (let i = 0; i < p[1]; i++) {
         const b = p[0] + i * 16, o3 = (vo + i) * 3, o4 = (vo + i) * 4; let x = dv.getInt16(b, true) * k, y = dv.getInt16(b + 2, true) * k, z = dv.getInt16(b + 4, true) * k, nx = dv.getInt8(b + 6), ny = dv.getInt8(b + 7), nz = dv.getInt8(b + 8);
         if (hd) { x = (x - hj[0]) * hs + hj[0] * W; y = (y - hj[1]) * hs + hj[1]; z = (z - hj[2]) * hs + hj[2] * WZ; } else { x *= W; z *= WZ; nx /= W; nz /= WZ; }
@@ -510,10 +522,20 @@ const GFX = (function () {
         u.wings.push(w);
       }
     }
+    if (L.snakes) { const sm = mat(0x3aa04a, { r: 0.55 }), sm2 = mat(0x226a34, { r: 0.55 }), se = mat(0xffe04a, { e: 0xffe04a, ei: 2.5 }); for (let k = 0; k < 12; k++) { const a = k * 2.4, el = 0.15 + (k % 4) * 0.3, cx = Math.cos(a) * Math.cos(el), cz = Math.sin(a) * Math.cos(el) - 0.03, mt = k % 2 ? sm : sm2; let q = G(bn.head, cx * 0.1, 0.17 + Math.sin(el) * 0.1, cz * 0.1); q.rotation.set(cz * 1.25, 0, -cx * 1.25); for (let j = 0; j < 3; j++) { P(q, 'cyl6', mt, 0.042 - j * 0.006, 0.13, 0.042 - j * 0.006, 0, 0.065, 0); const n2 = G(q, 0, 0.125, 0); n2.rotation.set((j % 2 ? -0.7 : 0.7) * (k % 3 ? 1 : -1), 0, (k % 2 ? 0.5 : -0.5)); q = n2; } P(q, 'sph', mt, 0.05, 0.036, 0.066, 0, 0.03, 0.02); for (const sx of [-1, 1]) P(q, 'sph', se, 0.013, 0.013, 0.013, sx * 0.028, 0.05, 0.06).castShadow = false; } }
     if (L.tail) { const tl = G(bn.hips, 0, -0.03, -0.11 * WZ); if (L.tail === 2) { P(tl, 'cone', skin, 0.16, 1.0, 0.16, 0, -0.1, -0.46, -1.9); } else if (L.tail === 3) { P(tl, 'cyl6', skin, 0.05, 0.6, 0.05, 0, 0.05, -0.3, -1.1); P(tl, 'cyl6', skin, 0.05, 0.45, 0.05, 0, 0.36, -0.58, -0.3); } else { P(tl, 'cyl6', skin, 0.03, 0.7, 0.03, 0, 0.0, -0.34, -1.3); P(tl, 'cone4', skin, 0.09, 0.2, 0.05, 0, 0.14, -0.72, -1.3); } u.tail = tl; }
+    if (L.neon) { const nc = new T.Color(L.neon), hs = nc.getHSL({ h: 0, s: 0, l: 0 }); nc.setHSL(hs.h, 1, 0.56); const nm = new T.MeshBasicMaterial({ color: nc, toneMapped: false }), rk = L.rocky ? 1.5 : 1, R = (b, r, y, t) => { const m = new T.Mesh(geo_('cyl'), nm); m.scale.set(r * W * rk, t || 0.022, r * WZ * rk); m.position.y = y; b.add(m); };
+      for (const sd of ['L', 'R']) { R(bn['uarm' + sd], 0.074, -0.1); R(bn['farm' + sd], 0.062, -0.07); R(bn['farm' + sd], 0.058, -0.16); R(bn['thigh' + sd], 0.108, -0.14); R(bn['thigh' + sd], 0.1, -0.24); R(bn['shin' + sd], 0.082, -0.1); R(bn['shin' + sd], 0.074, -0.24); }
+      R(bn.spine, 0.19, 0.03, 0.028); for (const sx of [-1, 1]) { const m = new T.Mesh(geo_('box'), nm); m.scale.set(0.028, 0.3, 0.02); m.position.set(sx * 0.075 * W, 0.08, (L.fem ? 0.135 : 0.125) * WZ * rk); m.rotation.z = sx * 0.42; bn.chest.add(m); const m2 = new T.Mesh(geo_('box'), nm); m2.scale.set(0.026, 0.34, 0.02); m2.position.set(sx * 0.07 * W, 0.04, -0.125 * WZ * rk); m2.rotation.z = -sx * 0.3; bn.chest.add(m2); } }
     g.scale.setScalar(H * 1.08); optimize(g);
     if (!Q.sh) { const s = new T.Mesh(geo_('disc'), new T.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.28, depthWrite: false })); s.scale.set(0.45 * W, 1, 0.45 * W); s.position.y = 0.05; g.add(s); }
     return g;
+  }
+  let STONE = null;
+  function stone(m, on) {
+    const u = m && m.userData; if (!u) return; u.stone = !!on; if (!u.mesh) return;
+    if (on) { if (!u.mat0) u.mat0 = u.mesh.material; if (!STONE) { const a = std({ color: 0x8e8e88, roughness: 1, metalness: 0, skinning: true }); STONE = [a, a, a]; } u.mesh.material = STONE; }
+    else if (u.mat0) { u.mesh.material = u.mat0; u.mat0 = null; }
   }
   function mkHero(L, tier) { return MD ? mkHeroB(L, tier) : mkHeroP(L, tier); }
   function mkHeroP(L, tier) {
@@ -625,7 +647,7 @@ const GFX = (function () {
 
   /* ================= помещения: таверны, ателье, дома ================= */
   function buildRooms() {
-    const WALL = { tavern: 0xd8b888, tailor: 0xd8c0e0, home: 0xe8dcc0 }, FLOOR = { tavern: 0x7a5232, tailor: 0x8a6a4a, home: 0x86603c };
+    const WALL = { tavern: 0xd8b888, tailor: 0xd8c0e0, home: 0xe8dcc0, tower: 0x56567a }, FLOOR = { tavern: 0x7a5232, tailor: 0x8a6a4a, home: 0x86603c, tower: 0x3c3650 };
     const wood = mat(0x6a4526, { r: 0.85 }), dark = mat(0x3e2a18, { r: 0.9 }), stone = mat(0x8a8a8a, { r: 0.95, f: 1 }), fire = mat(0xffb02a, { e: 0xff6a10, ei: 3 }), cloth = [0xc0392b, 0x2e5bd6, 0x2f8a4a, 0xd8b040, 0x6a2a8a, 0xf0ead8], win = std({ color: 0xffe0a0, emissive: 0xffb050, emissiveIntensity: 0.9, roughness: 0.3 }), base = mat(0x1a1612, { r: 1 });
     for (const R of ROOMS) {
       const g = G(scene, R.x, 0, R.z), w = R.w, d = R.d, wl = mat(WALL[R.t], { r: 0.95 }), H = 3.4, nc = [];
@@ -650,6 +672,10 @@ const GFX = (function () {
         else if (k === 'cloth') { P(q, 'box', dark, 3.0, 2.4, 0.5, 0, 1.2, 0); for (let i = 0; i < 12; i++) P(q, 'cyl', mat(cloth[i % 6], { r: 0.95 }), 0.14, 0.44, 0.14, -1.2 + (i % 6) * 0.48, 0.9 + Math.floor(i / 6) * 0.9, 0.1, Math.PI / 2); }
         else if (k === 'mirror') { P(q, 'box', mat(0xd8b040, { m: 0.8, r: 0.3 }), 1.3, 2.3, 0.1, 0, 1.4, 0); N(P(q, 'box', std({ color: 0xcfe4ff, roughness: 0.05, metalness: 0.95 }), 1.1, 2.1, 0.06, 0, 1.4, 0.05)); }
         else if (k === 'bed') { P(q, 'box', wood, 1.5, 0.45, 2.3, 0, 0.3, 0); P(q, 'box', mat(0xf4ead8, { r: 1 }), 1.4, 0.2, 2.2, 0, 0.6, 0); P(q, 'box', mat(cloth[R.id % 6], { r: 1 }), 1.42, 0.22, 1.4, 0, 0.62, 0.4); P(q, 'box', mat(0xffffff, { r: 1 }), 0.9, 0.16, 0.5, 0, 0.76, -0.8); P(q, 'box', dark, 1.6, 1.1, 0.14, 0, 0.6, -1.2); }
+        else if (k === 'ped') { const sm = mat(0x6a6a88, { r: 0.9, f: 1 }), gw = mat(0x4ad0ff, { e: 0x4ad0ff, ei: 2.4 }); P(q, 'cyl', sm, 0.9, 0.3, 0.9, 0, 0.15, 0); P(q, 'cyl6', sm, 0.4, 1.0, 0.4, 0, 0.8, 0); P(q, 'box', sm, 1.1, 0.14, 0.9, 0, 1.37, 0, -0.3); P(q, 'box', mat(0x2a1a4a, { r: 0.7 }), 0.86, 0.12, 0.62, 0, 1.5, 0.02, -0.3); N(P(q, 'box', mat(0xf4ead8, { e: 0x9fe8ff, ei: 0.8 }), 0.8, 0.06, 0.56, 0, 1.57, 0.04, -0.3)); N(P(q, 'ico', gw, 0.14, 0.2, 0.14, 0, 2.4, 0)); for (const sx of [-1, 1]) { P(q, 'cyl6', dark, 0.06, 1.9, 0.06, sx * 1.6, 0.95, 0.2); N(P(q, 'cone6', gw, 0.12, 0.3, 0.12, sx * 1.6, 2.05, 0.2)); } }
+        else if (k === 'bookc') { P(q, 'box', dark, 3.4, 2.9, 0.5, 0, 1.45, 0); for (let r2 = 0; r2 < 3; r2++) for (let i = 0; i < 9; i++) P(q, 'box', mat([0x8a2a2a, 0x2a4a8a, 0x2a6a3a, 0xd8b040, 0x5a2a7a][(i + r2 * 2) % 5], { r: 0.9 }), 0.22, 0.6 - (i % 3) * 0.08, 0.3, -1.3 + i * 0.32, 0.55 + r2 * 0.9, 0.16); }
+        else if (k === 'globe') { P(q, 'cyl6', dark, 0.08, 1.1, 0.08, 0, 0.55, 0); P(q, 'cyl', dark, 0.4, 0.06, 0.4, 0, 0.03, 0); N(P(q, 'sph', mat(0x2a6ad8, { e: 0x4ad0ff, ei: 0.9, r: 0.3 }), 0.5, 0.5, 0.5, 0, 1.6, 0)); P(q, 'tor', mat(0xd8b040, { m: 0.8, r: 0.3 }), 0.62, 0.62, 0.4, 0, 1.6, 0, 0.5, 0, 0.3); }
+        else if (k === 'cauld') { P(q, 'sph', mat(0x1a1a20, { m: 0.6, r: 0.5 }), 0.7, 0.55, 0.7, 0, 0.6, 0); N(P(q, 'cyl', mat(0xb04aff, { e: 0xb04aff, ei: 2 }), 0.56, 0.04, 0.56, 0, 0.98, 0)); for (let i = 0; i < 3; i++) P(q, 'cyl6', dark, 0.06, 0.4, 0.06, Math.cos(i * 2.09) * 0.5, 0.2, Math.sin(i * 2.09) * 0.5); }
         else if (k === 'ward') { P(q, 'box', wood, 1.5, 2.5, 0.7, 0, 1.25, 0); P(q, 'box', dark, 0.04, 2.3, 0.02, 0, 1.25, 0.36); for (const sx of [-1, 1]) P(q, 'sph', mat(0xd8b040, { m: 0.8, r: 0.3 }), 0.05, 0.05, 0.05, sx * 0.12, 1.3, 0.38); }
       }
       optimize(g);
@@ -658,10 +684,10 @@ const GFX = (function () {
   /* ================= врата между мирами ================= */
   function buildGates() {
     for (const gt of GATES) {
-      const g = G(scene, gt.x, terrainH(gt.x, gt.z), gt.z), sak = gt.w === 5 || gt.back === 5, c = sak ? 0xff8fc0 : 0x9a4aff;
-      const st = new T.Mesh(geo('disc'), mat(sak ? 0xc8c2b4 : 0x545068, { r: 0.95 })); st.scale.set(6.5, 1, 6.5); st.position.y = 0.07; st.receiveShadow = true; st.userData.keep = 1; g.add(st);
+      const g = G(scene, gt.x, terrainH(gt.x, gt.z), gt.z), gb = gt.w || gt.back, sak = gb === 5, c = [0, 0, 0, 0, 0, 0xff8fc0, 0x9a4aff, 0x2ad0b0, 0xffe08a, 0xff2a6a][gb];
+      const st = new T.Mesh(geo('disc'), mat([0, 0, 0, 0, 0, 0xc8c2b4, 0x545068, 0x3a5a58, 0xe8e4dc, 0x3a2030][gb], { r: 0.95 })); st.scale.set(6.5, 1, 6.5); st.position.y = 0.07; st.receiveShadow = true; st.userData.keep = 1; g.add(st);
       if (sak) { const red = mat(0xb02a22, { r: 0.75 }), blk = mat(0x1a1a20, { r: 0.7 }); for (const sx of [-1, 1]) { P(g, 'cyl', red, 0.4, 7.4, 0.4, sx * 3.2, 3.7, 0); P(g, 'cyl', blk, 0.5, 0.7, 0.5, sx * 3.2, 0.35, 0); } P(g, 'box', red, 8.2, 0.5, 0.7, 0, 6.0, 0); P(g, 'box', red, 9.8, 0.6, 0.8, 0, 7.4, 0); P(g, 'box', blk, 10.4, 0.3, 1.0, 0, 7.85, 0); P(g, 'box', red, 0.5, 1.1, 0.5, 0, 6.7, 0); }
-      else { const bk = mat(0x4a4660, { r: 0.85, f: 1 }); for (const sx of [-1, 1]) { P(g, 'box', bk, 1.3, 8, 1.3, sx * 3.2, 4, 0); P(g, 'cone4', bk, 1.0, 3, 1.0, sx * 3.2, 9.5, 0, 0, 0.785, 0); P(g, 'cone6', mat(c, { e: c, ei: 2.4 }), 0.3, 0.9, 0.3, sx * 3.2, 11.3, 0).castShadow = false; } P(g, 'box', bk, 7.6, 1.2, 1.3, 0, 7.6, 0); P(g, 'cone4', bk, 1.3, 2.4, 1.0, 0, 9.4, 0, 0, 0.785, 0); }
+      else { const bk = mat([0, 0, 0, 0, 0, 0, 0x4a4660, 0x3a5a58, 0xf2efe6, 0x2a1420][gb], { r: 0.85, f: gb !== 8 }); for (const sx of [-1, 1]) { P(g, 'box', bk, 1.3, 8, 1.3, sx * 3.2, 4, 0); P(g, 'cone4', bk, 1.0, 3, 1.0, sx * 3.2, 9.5, 0, 0, 0.785, 0); P(g, 'cone6', mat(c, { e: c, ei: 2.4 }), 0.3, 0.9, 0.3, sx * 3.2, 11.3, 0).castShadow = false; } P(g, 'box', bk, 7.6, 1.2, 1.3, 0, 7.6, 0); P(g, 'cone4', bk, 1.3, 2.4, 1.0, 0, 9.4, 0, 0, 0.785, 0); }
       const pm = new T.Mesh(new T.CircleGeometry(1, 28), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(1.5), transparent: true, opacity: 0.8, side: T.DoubleSide, depthWrite: false })); pm.scale.set(2.7, sak ? 2.9 : 3.5, 1); pm.position.set(0, sak ? 2.9 : 3.6, 0); pm.userData.keep = 1; g.add(pm);
       const arms = G(g, 0, sak ? 2.9 : 3.6, 0.1); arms.userData.sp = 0.9; for (let i = 0; i < 4; i++) { const a = i * 1.571; P(arms, 'box', mat(0xffffff, { e: 0xffffff, ei: 2 }), 0.18, 2.0, 0.04, Math.cos(a) * 1.1, Math.sin(a) * 1.1, 0, 0, 0, a + 0.9).castShadow = false; } SPIN.push(arms);
       optimize(g);
@@ -755,6 +781,27 @@ const GFX = (function () {
           ring(g, 6, 7, (x, z, a) => P(g, 'box', vio, 0.2, 0.06, R * 0.8, x * 0.5, 0.1, z * 0.5, 0, -a + 1.57, 0).castShadow = false, 0.2);
         }
       }
+      else if (L.gen) {
+        const TH = { sporepit: [0x2a5a58, 0x4ad0c0, 0x8a4ab0, 'hsph', 'pool'], serpent: [0x24484a, 0xd8ff8a, 0x1a6a5a, 'cone6', 'pool'], elder: [0x2a4a48, 0x7dffb0, 0x6a4a8a, 'hsph', 'tree'], aviary: [0xc8c0a4, 0xffd24a, 0xb89a5a, 'cyl', 'nest'], stormspire: [0xa8b0c8, 0x9fe8ff, 0x7a8ab8, 'cone6', 'spire'], sanctum: [0xcfc8b4, 0xffd24a, 0xf2efe6, 'cyl', 'altar'], nightthrone: [0x4a2038, 0xff2a6a, 0x3a1830, 'cone6', 'throne'], hellgate: [0x3a2420, 0xff5a1a, 0x1e1416, 'cone6', 'hgate'], wtower: [0x3e3e5e, 0x4ad0ff, 0x4a4a72, 'cone6', 'tower'], coven: [0x2a3a2c, 0x7be06a, 0x3a2a4a, 'hsph', 'cauldron'], gorgon: [0xc8c2ae, 0xd8ff5a, 0xe8e4d8, 'cyl', 'statues'] }[L.id];
+        const fl = new T.Mesh(geo('disc'), mat(TH[0], { r: 0.95 })); fl.scale.set(R - 1.5, 1, R - 1.5); fl.position.y = 0.06; fl.receiveShadow = true; fl.userData.keep = 1; g.add(fl);
+        const pm = mat(TH[2], { r: 0.85, f: TH[3] !== 'cyl' }), gl = em(TH[1], 2.4), shp = TH[3];
+        ring(g, 12, R - 2.5, (x, z, a, i) => { if (Math.abs(a - 1.57) < 0.32 || (L.id === 'sanctum' && Math.abs(a + 1.57) < 0.5)) return; const h = 5 + (i % 3) * 2.2;
+          if (shp === 'hsph') { P(g, 'cyl', mat(0xd8e8e0, { r: 0.8 }), 0.4, h, 0.4, x, h / 2, z); P(g, 'hsph', i % 2 ? gl : pm, 2.2 + (i % 3) * 0.5, 1.3, 2.2 + (i % 3) * 0.5, x, h - 0.2, z).castShadow = i % 2 === 0; }
+          else if (shp === 'cyl') { P(g, 'cyl', pm, 0.7, h + 2, 0.7, x, (h + 2) / 2, z); P(g, 'box', pm, 1.9, 0.5, 1.9, x, h + 2.2, z); P(g, 'ico', gl, 0.5, 0.5, 0.5, x, h + 3.1, z).castShadow = false; }
+          else { P(g, 'cone6', pm, 1.2, h + 2, 1.2, x, (h + 2) / 2, z, (i % 3 - 1) * 0.12, a, (i % 2 - 0.5) * 0.25); P(g, 'ico', gl, 0.34, 0.34, 0.34, x, h + 2.3, z).castShadow = false; } });
+        { const gl2 = new T.MeshBasicMaterial({ color: new T.Color(TH[1]).multiplyScalar(0.8), transparent: true, opacity: 0.5, depthWrite: false }); for (const rr of [R * 0.34, R * 0.62]) { const t = new T.Mesh(new T.RingGeometry(rr - 0.14, rr + 0.14, 48), gl2); t.rotation.x = -Math.PI / 2; t.position.y = 0.1; t.userData.keep = 1; g.add(t); } }
+        const ct = TH[4];
+        if (ct === 'pool') { for (let i = 0; i < 7; i++) { const m = new T.Mesh(geo('disc'), std({ color: TH[1], roughness: 0.08, transparent: true, opacity: 0.6, depthWrite: false, emissive: new T.Color(TH[1]), emissiveIntensity: 0.6 })); m.scale.set(2 + (i % 3), 1, 1.6 + (i % 2) * 1.3); m.position.set(Math.cos(i * 0.9) * (3 + (i % 4) * 2.6), 0.09, Math.sin(i * 0.9) * (3 + (i % 4) * 2.6)); m.userData.keep = 1; g.add(m); } }
+        else if (ct === 'tree') { P(g, 'cyl', mat(0xd8e8e0, { r: 0.8 }), 1.6, 12, 2.2, 0, 6, -11); P(g, 'hsph', gl, 9, 4.5, 9, 0, 11, -11).castShadow = false; P(g, 'hsph', pm, 9.6, 4.9, 9.6, 0, 11.2, -11); for (let i = 0; i < 6; i++) P(g, 'sph', gl, 0.5, 0.5, 0.5, Math.cos(i) * 7, 9.4, -11 + Math.sin(i) * 7).castShadow = false; }
+        else if (ct === 'nest') { ring(g, 26, 6.5, (x, z, a, i) => P(g, 'cyl6', mat(0x8a6a3a, { r: 1 }), 0.3, 5.5, 0.3, x, 0.7 + (i % 3) * 0.3, z - 9, 0.2, a, 1.35)); for (let i = 0; i < 3; i++) P(g, 'sph', mat(0xfff4d8, { r: 0.5 }), 1.0, 1.35, 1.0, -1.6 + i * 1.6, 1.4, -9 + (i % 2) * 0.8); }
+        else if (ct === 'spire') { for (let i = 0; i < 5; i++) P(g, 'cyl', pm, 3.4 - i * 0.6, 5, 3.4 - i * 0.6, 0, 2.5 + i * 5, -13); P(g, 'cone', pm, 1.4, 6, 1.4, 0, 28, -13); P(g, 'sph', gl, 1.3, 1.3, 1.3, 0, 32, -13).castShadow = false; for (let i = 0; i < 4; i++) P(g, 'box', gl, 0.14, 9, 0.14, Math.cos(i * 1.57) * 3, 12, -13 + Math.sin(i * 1.57) * 3, 0, 0, (i % 2 - 0.5) * 0.5).castShadow = false; }
+        else if (ct === 'altar') { for (let i = 0; i < 3; i++) P(g, 'box', pm, 10 - i * 2, 0.5, 6 - i * 1.2, 0, 0.25 + i * 0.5, -5); for (const sx of [-1, 1]) { P(g, 'cyl', pm, 0.5, 6, 0.5, sx * 4.2, 3, -3); P(g, 'sph', gl, 0.6, 0.6, 0.6, sx * 4.2, 6.5, -3).castShadow = false; } }
+        else if (ct === 'hgate') { for (const sx of [-1, 1]) { P(g, 'box', pm, 2, 11, 2, sx * 4.4, 5.5, -12); P(g, 'cone4', pm, 1.7, 4, 1.7, sx * 4.4, 13, -12, 0, 0.785, 0); P(g, 'ico', gl, 0.5, 0.5, 0.5, sx * 4.4, 15.4, -12).castShadow = false; } P(g, 'box', pm, 11, 2, 2, 0, 11, -12); const pt = new T.Mesh(new T.CircleGeometry(1, 24), new T.MeshBasicMaterial({ color: 0xff5a1a, transparent: true, opacity: 0.85, side: T.DoubleSide, depthWrite: false })); pt.scale.set(3.4, 5, 1); pt.position.set(0, 5, -12); pt.userData.keep = 1; g.add(pt); for (let i = 0; i < 6; i++) { const m = new T.Mesh(geo('disc'), mat(0xff6a1a, { e: 0xff4a10, ei: 1.6, r: 0.3 })); m.scale.set(1.6 + (i % 3) * 0.8, 1, 1.2 + (i % 2)); m.position.set(Math.cos(i * 1.05 + 0.4) * (9 + (i % 3) * 2.2), 0.09, Math.sin(i * 1.05 + 0.4) * (8 + (i % 2) * 3)); m.userData.keep = 1; g.add(m); } for (let i = 0; i < 5; i++) P(g, 'cyl6', mat(0x2a2a30, { m: 0.7, r: 0.4 }), 0.12, 5, 0.12, -4 + i * 2, 2.5, -11.2); }
+        else if (ct === 'tower') { const st = mat(0x9a9ab8, { r: 0.9, f: 1 }), rf = mat(0x2a4ac8, { r: 0.7 }), wn = em(0x4ad0ff, 2.2); P(g, 'cyl', st, 3.9, 1.2, 3.9, 0, 0.6, -11); P(g, 'cyl', st, 3.2, 17, 3.2, 0, 8.5, -11); P(g, 'cyl', st, 3.9, 1.4, 3.9, 0, 17.4, -11); for (let i = 0; i < 10; i++) P(g, 'box', st, 0.9, 1.1, 0.9, Math.cos(i * 0.628) * 3.6, 18.6, -11 + Math.sin(i * 0.628) * 3.6); P(g, 'cone', rf, 3.3, 7, 3.3, 0, 21.6, -11); P(g, 'sph', wn, 0.6, 0.6, 0.6, 0, 25.6, -11).castShadow = false; for (let k = 0; k < 4; k++) P(g, 'box', wn, 0.7, 1.3, 0.1, Math.sin(k * 0.5 - 0.75) * 3.2, 6 + k * 3, -11 + Math.cos(k * 0.5 - 0.75) * 3.2, 0, k * 0.5 - 0.75, 0).castShadow = false; P(g, 'box', mat(0x2a1a12, { r: 0.9 }), 1.7, 2.8, 0.3, 0, 1.4, -7.75); P(g, 'box', st, 2.3, 0.4, 0.6, 0, 3.0, -7.75); for (const sx of [-1, 1]) { P(g, 'box', st, 0.4, 3, 0.6, sx * 1.05, 1.5, -7.75); P(g, 'cyl6', mat(0x2a2a30, { m: 0.7, r: 0.4 }), 0.08, 2.6, 0.08, sx * 2.6, 1.3, -6.4); P(g, 'ico', wn, 0.26, 0.26, 0.26, sx * 2.6, 2.9, -6.4).castShadow = false; } const orb = G(g, 0, 12, -11); orb.userData.sp = 0.5; orb.userData.ay = 1; for (let i = 0; i < 5; i++) P(orb, 'ico', wn, 0.34, 0.5, 0.34, Math.cos(i * 1.257) * 5.2, Math.sin(i * 2) * 2, Math.sin(i * 1.257) * 5.2).castShadow = false; SPIN.push(orb); }
+        else if (ct === 'cauldron') { const ir = mat(0x1a1a20, { m: 0.6, r: 0.5 }); P(g, 'sph', ir, 2.6, 2.0, 2.6, 0, 1.9, -9); P(g, 'tor', ir, 2.3, 2.3, 1.6, 0, 3.2, -9, Math.PI / 2, 0, 0); const br = new T.Mesh(geo('disc'), em(0x7be06a, 2.2)); br.scale.set(2.2, 1, 2.2); br.position.set(0, 3.25, -9); br.userData.keep = 1; g.add(br); for (let i = 0; i < 3; i++) P(g, 'cyl6', ir, 0.2, 1.2, 0.2, Math.cos(i * 2.09) * 1.8, 0.5, -9 + Math.sin(i * 2.09) * 1.8); for (let i = 0; i < 4; i++) P(g, 'cone6', mat(0xff8a2a, { e: 0xff5a10, ei: 2.4 }), 0.4, 0.9, 0.4, Math.cos(i * 1.57) * 1.2, 0.45, -9 + Math.sin(i * 1.57) * 1.2).castShadow = false; for (const hx of [-9, 9]) { const hw = mat(0x3a2a22, { r: 0.95 }); P(g, 'cyl6', hw, 2.2, 3, 2.2, hx, 1.5, -10, 0, 0, hx * 0.008); P(g, 'cone6', mat(0x2a3a2a, { r: 1 }), 3.1, 4.6, 3.1, hx * 1.02, 5.2, -10, 0, 0, hx * 0.016); P(g, 'box', em(0xffb050, 1.6), 0.6, 0.7, 0.1, hx, 1.7, -7.85).castShadow = false; } for (let i = 0; i < 5; i++) { P(g, 'cyl6', mat(0x3a2a22, { r: 1 }), 0.07, 2.6, 0.07, -6 + i * 3, 1.3, 7 + (i % 2) * 2, 0, 0, (i % 2 - 0.5) * 0.3); P(g, 'sph', mat(0xe8e0d0, { r: 0.8 }), 0.22, 0.26, 0.24, -6 + i * 3 - (i % 2 - 0.5) * 0.8, 2.7, 7 + (i % 2) * 2); } }
+        else if (ct === 'statues') { const sg = mat(0x9a9a94, { r: 1 }); for (let i = 0; i < 3; i++) P(g, 'box', pm, 14 - i * 2, 0.45, 5 - i, 0, 0.22 + i * 0.45, -11.5); for (let i = 0; i < 5; i++) P(g, 'cyl', pm, 0.55, 7, 0.55, -5 + i * 2.5, 4.8, -12.5); P(g, 'box', pm, 13, 0.9, 2.2, 0, 8.8, -12.5); P(g, 'cone4', pm, 9.2, 2.6, 1.6, 0, 10.5, -12.5, 0, 0.785, 0).scale.set(9.2, 2.6, 1.6); for (let i = 0; i < 9; i++) { const a = i * 0.7 + 0.5, d = 6 + (i % 3) * 3.2, q = G(g, Math.cos(a) * d, 0, Math.sin(a) * d * 0.8 + 1); q.rotation.y = i * 1.9; q.rotation.z = i % 4 === 3 ? 0.5 : 0; P(q, 'cyl', sg, 0.3, 1.0, 0.24, 0, 1.45, 0); P(q, 'sph', sg, 0.2, 0.22, 0.2, 0, 2.15, 0); for (const sx of [-1, 1]) { P(q, 'cyl6', sg, 0.11, 0.95, 0.11, sx * 0.14, 0.48, 0); P(q, 'cyl6', sg, 0.08, 0.75, 0.08, sx * 0.38, 1.6 + (i % 2 && sx > 0 ? 0.45 : 0), 0.1, i % 2 && sx > 0 ? -2.2 : -0.5, 0, sx * 0.3); } if (i % 3 === 0) P(q, 'box', sg, 0.06, 1.1, 0.12, 0.42, 1.5, 0.5, 1.2); } }
+        else { P(g, 'box', pm, 9, 1, 7, 0, 0.5, -12); P(g, 'box', pm, 6, 1, 5, 0, 1.5, -12.5); P(g, 'box', pm, 3.4, 9, 1, 0, 6.5, -14); for (const sx of [-1, 1]) { P(g, 'cone6', pm, 0.8, 7, 0.8, sx * 2.4, 12.5, -14); P(g, 'cone6', pm, 1.4, 14, 1.4, sx * 7, 7, -13, 0, 0, sx * -0.15); P(g, 'sph', gl, 0.5, 0.5, 0.5, sx * 7, 14.6, -13).castShadow = false; } P(g, 'box', mat(0x5a0a2a, { r: 0.6 }), 2.4, 1.2, 2, 0, 2.6, -12.6); const eye = G(g, 0, 16, -14); P(eye, 'sph', gl, 2.2, 2.2, 0.6, 0, 0, 0).castShadow = false; P(eye, 'sph', mat(0x0a0408), 0.8, 1.6, 0.4, 0, 0, 0.45).castShadow = false; }
+      }
       else if (L.leg) {
         const col = { titan: [0x8a6a3a, 0xffb02a, 0x6a5a48], hydra: [0x1a5a4a, 0x7dffb0, 0x2a4a44], lich: [0x2a2040, 0x7be06a, 0x3a3050] }[L.id], st = mat(col[0], { r: 0.9, f: 1 }), gl = em(col[1], 2.6), fl = new T.Mesh(geo('disc'), mat(col[2], { r: 0.95 })); fl.scale.set(R - 1, 1, R - 1); fl.position.y = 0.06; fl.userData.keep = 1; g.add(fl);
         ring(g, 12, R - 2, (x, z, a, i) => { if (Math.abs(a - 1.57) < 0.3) return; const h = 7 + (i % 3) * 3; P(g, L.id === 'hydra' ? 'cone6' : 'box', st, 1.6, h, 1.6, x, h / 2, z, (i % 3 - 1) * 0.08, a, (i % 2 - 0.5) * 0.14); P(g, 'ico', gl, 0.5, 0.6, 0.5, x, h + 0.7, z).castShadow = false; });
@@ -781,6 +828,17 @@ const GFX = (function () {
     ghoul: { skin: 0x8aa890, body: 0x3a3a34, acc: 0x2a2a26, hair: 0x1a1a1a, bald: 1, bare: 1, weapon: 'bare', eyes: 0xff3a2a, w: 0.95 },
     vampq: { skin: 0xe8e0e8, body: 0x5a0a1a, acc: 0xd8b040, hair: 0x101014, fem: 1, longhair: 1, robe: 1, wings: 'bat', hover: 0.45, weapon: 'wand', collar: 1, cape: 0x2a0a12, iris: 0xff3a55, hat: 'crown' },
     darkking: { skin: 0x9a90a8, body: 0x14141c, acc: 0xb04aff, hair: 0x101014, metal: 1, hat: 'crown', cape: 0x2a1040, weapon: 'sword', shield: 0, eyes: 0xb04aff, w: 1.18 },
+    myco: { skin: 0x7ac8a0, body: 0x3a5a58, acc: 0x7dffb0, hair: 0x8a4ab0, hood: 0x8a4ab0, robe: 1, weapon: 'staff', eyes: 0x7dffb0 },
+    harpy: { skin: 0xf0d8c0, body: 0xf4ead8, acc: 0xd8b040, hair: 0xd8b040, fem: 1, longhair: 1, bare: 1, wings: 'dragon', wingc: 0xf4ead8, weapon: 'bare', hover: 0.5 },
+    skyknight: { skin: 0xf0d8c0, body: 0xf4f0e0, acc: 0xd8b040, hair: 0xd8b040, metal: 1, hat: 'helmet', weapon: 'spear', wings: 'dragon', wingc: 0xffffff, cape: 0xd8b040 },
+    mirror: { skin: 0x3a3440, body: 0x14141c, acc: 0xff2a6a, hair: 0x101014, metal: 1, hat: 'helmet', weapon: 'sword', eyes: 0xff2a6a, neon: 0xff2a6a, cape: 0x14141c },
+    stormlord: { skin: 0xc8d8f0, body: 0x3a5ad8, acc: 0x9fe8ff, hair: 0xf4fbff, robe: 1, hat: 'crown', beard: 0xf4fbff, bigbeard: 1, weapon: 'staff', eyes: 0x9fe8ff, hover: 0.5, cape: 0x1e2a6a },
+    seraph: { skin: 0xf6e8d0, body: 0xf4f0e0, acc: 0xffd24a, hair: 0xffe08a, metal: 1, hat: 'crown', longhair: 1, weapon: 'sword', shield: 1, wings: 'dragon', wingc: 0xfff8e0, eyes: 0xffe08a, cape: 0xffd24a, hover: 0.4, w: 1.1 },
+    nightlord: { skin: 0x3a2a3a, body: 0x0e0c14, acc: 0xff2a6a, hair: 0x0a0a0e, metal: 1, hat: 'crown', horns: 0x1a0a14, wings: 'bat', wingc: 0x2a0a1a, tail: 1, weapon: 'scythe', eyes: 0xff2a6a, neon: 0xff2a6a, cape: 0x1a0a14, hover: 0.5, w: 1.2 },
+    gorgon: { skin: 0x8ac87a, body: 0x2a5a3a, acc: 0xd8b040, hair: 0x2a7a3a, fem: 1, bald: 1, snakes: 1, robe: 1, weapon: 'bow', eyes: 0xd8ff5a, iris: 0xd8ff5a, cape: 0x1a3a2a },
+    witchq: { skin: 0xb8e0a8, body: 0x2a1a3a, acc: 0x7be06a, hair: 0x1a1a22, fem: 1, longhair: 1, robe: 1, hat: 'wizard', weapon: 'staff', eyes: 0x7be06a, cape: 0x1a1026, hover: 0.4, neon: 0x7be06a },
+    warlock: { skin: 0xc8c0d0, body: 0x101a3a, acc: 0x4ad0ff, hair: 0xd8d8e0, hood: 0x0a1026, robe: 1, beard: 0xd8d8e0, bigbeard: 1, weapon: 'staff', eyes: 0x4ad0ff, cape: 0x0a1026, hover: 0.5, neon: 0x4ad0ff, w: 1.1 },
+    acolyte: { skin: 0xc8c0d0, body: 0x1a2a4a, acc: 0x4ad0ff, hair: 0x101014, hood: 0x101a30, robe: 1, weapon: 'staff', eyes: 0x4ad0ff },
     witch: { skin: 0xcfe4ff, body: 0x3a4ab8, acc: 0xbfe8ff, hair: 0xf4fbff, hat: 'crown', robe: 1, fem: 1, longhair: 1, weapon: 'staff', iris: 0x6ad8ff, hover: 0.45 },
     demon: { skin: 0xb0202a, body: 0x2a1014, acc: 0xffa030, hair: 0x1a0808, h: 1.1, w: 1.1, horns: 0x1a0808, wings: 'bat', tail: 1, weapon: 'sword', eyes: 0xffd24a }
   };
@@ -797,9 +855,10 @@ const GFX = (function () {
       if (K.crown) { const gd = mat(0xffd24a, { m: 0.85, r: 0.25 }); P(b, 'cyl', gd, 0.34, 0.12, 0.34, 0, 1.14, 0); for (let k = 0; k < 5; k++) P(b, 'cone4', gd, 0.08, 0.26, 0.08, Math.cos(k * 1.256) * 0.3, 1.3, Math.sin(k * 1.256) * 0.3); P(b, 'sph', mat(0xff3a5a, { e: 0xff2a4a, ei: 1.5 }), 0.07, 0.07, 0.07, 0, 1.16, 0.34); }
     } else if (K.b === 'quad') {
       const boar = kind === 'boar';
-      P(b, 'sph', c1, boar ? 0.56 : 0.44, boar ? 0.52 : 0.42, 0.9, 0, 0.82, 0); const hd = G(b, 0, boar ? 0.86 : 1.02, 0.86); u.head = hd;
+      P(b, 'sph', c1, boar ? 0.56 : 0.44, boar ? 0.52 : 0.42, 0.9, 0, 0.82, 0);
+      for (const ho of (K.heads === 3 ? [[0, 0.12, 0, 0.1], [-0.42, 0, -0.55, 0], [0.42, 0, 0.55, 0]] : [[0, 0, 0, 0]])) { const hd = G(b, ho[0], (boar ? 0.86 : 1.02) + ho[1], 0.86 - Math.abs(ho[0]) * 0.3 + ho[3]); hd.rotation.y = ho[2]; if (!ho[0]) u.head = hd;
       P(hd, 'sph', c1, 0.36, 0.34, 0.38, 0, 0, 0); P(hd, boar ? 'cyl' : 'cone', c2, boar ? 0.17 : 0.16, 0.36, boar ? 0.17 : 0.16, 0, -0.08, 0.38, Math.PI / 2); P(hd, 'sph', pup, 0.06, 0.06, 0.06, 0, -0.06, 0.58);
-      for (const sx of [-1, 1]) { P(hd, 'cone4', c2, 0.1, 0.26, 0.07, sx * 0.2, 0.34, -0.06); P(hd, 'sph', kind === 'icewolf' ? mat(0x6ad8ff, { e: 0x3ab8ff, ei: 1 }) : eye, 0.06, 0.07, 0.04, sx * 0.17, 0.08, 0.31).castShadow = false; P(hd, 'sph', pup, 0.035, 0.04, 0.03, sx * 0.17, 0.08, 0.345).castShadow = false; if (boar) P(hd, 'cone', mat(0xf4ead8), 0.04, 0.2, 0.04, sx * 0.16, -0.1, 0.42, -0.4); }
+      for (const sx of [-1, 1]) { P(hd, 'cone4', c2, 0.1, 0.26, 0.07, sx * 0.2, 0.34, -0.06); P(hd, 'sph', kind === 'icewolf' ? mat(0x6ad8ff, { e: 0x3ab8ff, ei: 1 }) : eye, 0.06, 0.07, 0.04, sx * 0.17, 0.08, 0.31).castShadow = false; P(hd, 'sph', pup, 0.035, 0.04, 0.03, sx * 0.17, 0.08, 0.345).castShadow = false; if (boar) P(hd, 'cone', mat(0xf4ead8), 0.04, 0.2, 0.04, sx * 0.16, -0.1, 0.42, -0.4); if (K.heads === 3) P(hd, 'cone', mat(0xf4ead8), 0.03, 0.14, 0.03, sx * 0.09, -0.2, 0.46, Math.PI); } }
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const l = G(b, sx * 0.26, 0.62, sz * 0.5); P(l, 'cyl6', c2, 0.09, 0.62, 0.09, 0, -0.31, 0); u.legs.push(l); }
       const tl = G(b, 0, 0.98, -0.82); P(tl, boar ? 'cyl6' : 'cone', c2, boar ? 0.03 : 0.12, boar ? 0.3 : 0.7, boar ? 0.03 : 0.12, 0, 0.1, -0.24, -2.0); u.tail = tl;
       if (!boar) P(b, 'sph', c2, 0.3, 0.2, 0.7, 0, 1.1, -0.05);
@@ -869,6 +928,21 @@ const GFX = (function () {
     mage: { skin: 0xf6dcc8, body: 0x3a2a8a, acc: 0x9fe8ff, hair: 0xd8c8ff, hat: 'wizard', robe: 1, weapon: 'wand', longhair: 1, fem: 1 },
     guard: { skin: 0xf0c8a0, body: 0x9aa0a8, acc: 0xc0392b, hair: 0x3a2a20, hat: 'helmet', metal: 1, weapon: 'sword', shield: 1, cape: 0xc0392b }
   };
+  function mkKwami(K) {
+    const g = new T.Group(), b = G(g), c = K.col, base = mat(shade(c, 0.55), { r: 0.5 }), lite = mat(c, { e: c, ei: 1.3, r: 0.3 }), wht = mat(0xffffff, { r: 0.3 }), drk = mat(0x14101a, { r: 0.3 });
+    P(b, 'sph', base, 0.3, 0.27, 0.28, 0, 0.34, 0); P(b, 'sph', base, 0.17, 0.2, 0.15, 0, 0.02, 0); P(b, 'sph', lite, 0.1, 0.12, 0.06, 0, 0.02, 0.11).castShadow = false;
+    for (const sx of [-1, 1]) { P(b, 'sph', wht, 0.1, 0.12, 0.05, sx * 0.12, 0.36, 0.24).castShadow = false; P(b, 'sph', drk, 0.055, 0.075, 0.03, sx * 0.12, 0.35, 0.275).castShadow = false; P(b, 'sph', base, 0.05, 0.1, 0.05, sx * 0.19, 0.04, 0.02, 0, 0, sx * 0.6); P(b, 'sph', base, 0.055, 0.07, 0.08, sx * 0.08, -0.17, 0.03); }
+    P(b, 'sph', lite, 0.05, 0.02, 0.02, 0, 0.26, 0.27).castShadow = false; P(b, 'cone', lite, 0.06, 0.3, 0.06, 0, -0.05, -0.2, -2.2).castShadow = false;
+    const f = K.f;
+    if (f === 'ear') for (const sx of [-1, 1]) P(b, 'cone4', base, 0.1, 0.28, 0.05, sx * 0.18, 0.66, 0, 0, 0, -sx * 0.3);
+    else if (f === 'horn') for (const sx of [-1, 1]) P(b, 'cone', lite, 0.05, 0.22, 0.05, sx * 0.16, 0.62, 0.02, 0, 0, -sx * 0.5).castShadow = false;
+    else if (f === 'flame') { P(b, 'cone', lite, 0.12, 0.34, 0.12, 0, 0.72, 0).castShadow = false; P(b, 'cone', lite, 0.07, 0.2, 0.07, 0.1, 0.64, 0, 0, 0, -0.5).castShadow = false; }
+    else if (f === 'leaf') { P(b, 'sph', lite, 0.05, 0.2, 0.1, 0, 0.72, 0, 0.4).castShadow = false; P(b, 'sph', lite, 0.04, 0.14, 0.08, 0.06, 0.66, -0.05, -0.5, 0, -0.6).castShadow = false; }
+    else if (f === 'ice') for (let k = 0; k < 3; k++) P(b, 'cone6', lite, 0.05, 0.24 - Math.abs(k - 1) * 0.06, 0.05, (k - 1) * 0.12, 0.68, 0, 0, 0, -(k - 1) * 0.4).castShadow = false;
+    else if (f === 'star') P(b, 'ico', lite, 0.1, 0.1, 0.1, 0, 0.74, 0).castShadow = false;
+    if (f === 'wing' || f === 'star' || f === 'flame') for (const sx of [-1, 1]) P(b, 'sph', mat(c, { e: c, ei: 0.9, o: 0.7, ds: 1 }), 0.2, 0.26, 0.02, sx * 0.24, 0.16, -0.12, 0, 0, -sx * 0.6).castShadow = false;
+    b.scale.setScalar(0.55); optimize(g); g.userData.body = b; return g;
+  }
   function mkVillager(i) { return mkHero(NLOOK['v' + (i % 8)], 0); }
   function mkDoor(icon, out) { const g = new T.Group(), r = new T.Mesh(geo('ring'), new T.MeshBasicMaterial({ color: out ? 0x9fe8ff : 0xffe06a, transparent: true, opacity: 0.6, depthWrite: false })); r.scale.setScalar(0.9); r.position.y = 0.09; g.add(r); const sp = sprite(tex(96, 96, (c) => { c.font = '64px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(icon, 48, 52); }), 0.95, 0.95); sp.position.y = out ? 1.5 : 3.3; g.add(sp); g.userData.icon = sp; g.userData.ring = r; return g; }
   function mkNpc(look, icon) { const m = mkHero(NLOOK[look] || NLOOK.v0, 4); const s = sprite(tex(96, 96, (c) => { c.font = '64px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(icon, 48, 52); }), 0.9, 0.9); s.position.y = 3.9; m.add(s); m.userData.icon = s; return m; }
@@ -893,13 +967,16 @@ const GFX = (function () {
   }
   // малые деревни в каждой земле
   function buildOutposts() {
-    const pal = [null, { w: 0x7a5a3a, r: 0x3f6a34, t: 0x4a3220 }, { w: 0xe8d8b0, r: 0xc0582a, t: 0x8a6a4a }, { w: 0x5a4030, r: 0xeef4f8, t: 0x3a2a20 }, { w: 0x4a4448, r: 0x7a2a1a, t: 0x241c1e }, { w: 0xf2ead8, r: 0x8a2a2a, t: 0x4a2a22 }, { w: 0x6a6480, r: 0x3a2e58, t: 0x2a2438 }];
+    const pal = [null, { w: 0x7a5a3a, r: 0x3f6a34, t: 0x4a3220 }, { w: 0xe8d8b0, r: 0xc0582a, t: 0x8a6a4a }, { w: 0x5a4030, r: 0xeef4f8, t: 0x3a2a20 }, { w: 0x4a4448, r: 0x7a2a1a, t: 0x241c1e }, { w: 0xf2ead8, r: 0x8a2a2a, t: 0x4a2a22 }, { w: 0x6a6480, r: 0x3a2e58, t: 0x2a2438 }, { w: 0xd8e8e0, r: 0x2aa890, t: 0x2a4a48 }, { w: 0xf6f2e6, r: 0xd8b040, t: 0xb8a070 }, { w: 0x4a3044, r: 0x8a1a3a, t: 0x1a0a14 }];
     const stone = mat(0x8a8a8a, { r: 0.95, f: 1 }), flame = mat(0xffb02a, { e: 0xff6a10, ei: 3 }), lamp = lampMat;
     for (const h of OHOUSES) {
       const c = pal[h.b], g = G(scene, h.x, terrainH(h.x, h.z), h.z), wall = mat(c.w, { r: 0.95 }), roof = mat(c.r, { r: 0.8, f: 1 }), trim = mat(c.t, { r: 0.9 }); g.rotation.y = h.rot;
       if (h.t === 'tavern') { const sg = sprite(tex(128, 128, (cx) => { cx.fillStyle = '#5a3a1e'; cx.beginPath(); cx.arc(64, 64, 60, 0, 7); cx.fill(); cx.fillStyle = '#f4e4b8'; cx.beginPath(); cx.arc(64, 64, 50, 0, 7); cx.fill(); cx.font = '64px serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText('🍖', 64, 68); }), 1.4, 1.4); sg.position.set(1.3, 2.9, h.d / 2 + 0.9); g.add(sg); }
       if (h.b === 2) { P(g, 'cone6', wall, h.w * 0.62, h.h * 1.5, h.w * 0.62, 0, h.h * 0.75, 0); P(g, 'cone6', roof, h.w * 0.4, h.h * 0.7, h.w * 0.4, 0, h.h * 1.3, 0); P(g, 'box', trim, 0.9, 1.5, 0.1, 0, 0.75, h.w * 0.44, -0.42); P(g, 'cyl6', trim, 0.05, 0.9, 0.05, 0, h.h * 1.8, 0); }
       else if (h.b === 5) { P(g, 'box', stone, h.w + 0.6, 0.5, h.d + 0.6, 0, 0.25, 0); P(g, 'box', wall, h.w, h.h, h.d, 0, h.h / 2 + 0.4, 0); P(g, 'cone4', roof, h.w * 1.05, h.h * 0.55, h.d * 1.05, 0, h.h + 0.4 + h.h * 0.26, 0, 0, 0.785, 0); P(g, 'box', wall, h.w * 0.55, h.h * 0.5, h.d * 0.55, 0, h.h * 1.45 + 0.4, 0); P(g, 'cone4', roof, h.w * 0.62, h.h * 0.5, h.d * 0.62, 0, h.h * 1.95 + 0.4, 0, 0, 0.785, 0); for (const sx of [-1, 1]) for (const sz of [-1, 1]) P(g, 'cyl6', mat(0xa02020, { r: 0.8 }), 0.14, h.h, 0.14, sx * (h.w / 2 + 0.1), h.h / 2 + 0.4, sz * (h.d / 2 + 0.1)); P(g, 'box', trim, 1.0, 1.6, 0.12, 0, 1.2, h.d / 2 + 0.04); P(g, 'box', winMat, 0.7, 0.7, 0.1, h.w * 0.3, h.h * 0.62, h.d / 2 + 0.03); P(g, 'box', winMat, 0.7, 0.7, 0.1, -h.w * 0.3, h.h * 0.62, h.d / 2 + 0.03); }
+      else if (h.b === 7) { P(g, 'cyl', wall, h.w * 0.42, h.h * 1.5, h.w * 0.42, 0, h.h * 0.75, 0); P(g, 'hsph', mat(c.r, { e: c.r, ei: 0.9, r: 0.4 }), h.w * 0.85, h.h * 0.9, h.w * 0.85, 0, h.h * 1.4, 0); for (let k = 0; k < 5; k++) P(g, 'sph', mat(0xf2fff8, { e: 0x7dffb0, ei: 1.2 }), 0.22, 0.12, 0.22, Math.cos(k * 1.3) * h.w * 0.5, h.h * 1.4 + 0.75 * h.h * 0.6, Math.sin(k * 1.3) * h.w * 0.5).castShadow = false; P(g, 'box', trim, 0.95, 1.6, 0.12, 0, 0.9, h.w * 0.42); P(g, 'sph', winMat, 0.36, 0.36, 0.08, h.w * 0.24, h.h * 0.9, h.w * 0.37); }
+      else if (h.b === 8) { P(g, 'box', stone, h.w + 0.8, 0.5, h.d + 0.8, 0, 0.25, 0); P(g, 'box', wall, h.w * 0.8, h.h, h.d * 0.8, 0, h.h / 2 + 0.5, 0); for (const sx of [-1, 1]) for (const sz of [-1, 1]) P(g, 'cyl', wall, 0.2, h.h + 0.2, 0.2, sx * h.w * 0.46, h.h / 2 + 0.5, sz * h.d * 0.46); P(g, 'box', wall, h.w + 0.3, 0.3, h.d + 0.3, 0, h.h + 0.75, 0); P(g, 'cone4', roof, h.w * 0.8, h.h * 0.5, h.d * 0.8, 0, h.h + 0.9 + h.h * 0.25, 0, 0, 0.785, 0); P(g, 'box', trim, 1.0, 1.6, 0.12, 0, 1.3, h.d * 0.4 + 0.04); P(g, 'box', winMat, 0.6, 0.8, 0.1, h.w * 0.24, h.h * 0.62 + 0.3, h.d * 0.4 + 0.03); }
+      else if (h.b === 9) { P(g, 'box', stone, h.w + 0.3, 0.4, h.d + 0.3, 0, 0.2, 0); P(g, 'box', wall, h.w, h.h, h.d, 0, h.h / 2 + 0.2, 0, 0, 0, 0.04); P(g, 'cone4', roof, h.w * 0.9, h.h * 1.3, h.d * 0.9, 0.2, h.h + 0.2 + h.h * 0.62, 0, 0, 0.785, 0.1); P(g, 'box', trim, 1.0, 1.7, 0.12, 0, 1.05, h.d / 2 + 0.04); for (const sx of [-1, 1]) P(g, 'sph', mat(0xff2a6a, { e: 0xff2a6a, ei: 1.8 }), 0.3, 0.3, 0.06, sx * h.w * 0.28, h.h * 0.7, h.d / 2 + 0.04).castShadow = false; }
       else if (h.b === 6) { P(g, 'box', stone, h.w + 0.3, 0.4, h.d + 0.3, 0, 0.2, 0); P(g, 'box', wall, h.w, h.h * 1.2, h.d, 0, h.h * 0.6 + 0.2, 0); P(g, 'cone4', roof, h.w * 0.8, h.h * 1.9, h.d * 0.8, 0, h.h * 1.2 + 0.2 + h.h * 0.95, 0, 0, 0.785, 0); for (const sx of [-1, 1]) P(g, 'cone4', roof, 0.5, 2.2, 0.5, sx * h.w * 0.42, h.h * 1.2 + 1.2, h.d * 0.3, 0, 0.785, 0); P(g, 'box', trim, 1.0, 1.8, 0.12, 0, 1.1, h.d / 2 + 0.04); P(g, 'box', mat(0xb04aff, { e: 0x8a2ae0, ei: 1.6 }), 0.5, 0.9, 0.1, h.w * 0.3, h.h * 0.75, h.d / 2 + 0.03); P(g, 'box', mat(0xb04aff, { e: 0x8a2ae0, ei: 1.6 }), 0.5, 0.9, 0.1, -h.w * 0.3, h.h * 0.75, h.d / 2 + 0.03); }
       else { P(g, 'box', stone, h.w + 0.3, 0.4, h.d + 0.3, 0, 0.2, 0); P(g, 'box', wall, h.w, h.h, h.d, 0, h.h / 2 + 0.2, 0); P(g, 'cone4', roof, h.w * 0.92, h.h * 0.95, h.d * 0.92, 0, h.h + 0.2 + h.h * 0.46, 0); for (const sx of [-1, 1]) for (const sz of [-1, 1]) P(g, 'box', trim, 0.24, h.h, 0.24, sx * h.w / 2, h.h / 2 + 0.2, sz * h.d / 2); P(g, 'box', trim, 0.95, 1.6, 0.12, 0, 1.0, h.d / 2 + 0.04); P(g, 'box', winMat, 0.7, 0.7, 0.1, h.w * 0.3, h.h * 0.62, h.d / 2 + 0.03); if (h.b === 4) P(g, 'box', flame, 0.5, 0.5, 0.1, -h.w * 0.3, h.h * 0.55, h.d / 2 + 0.04); P(g, 'box', stone, 0.55, 1.2, 0.55, h.w * 0.25, h.h + 0.2 + h.h * 0.5, -h.d * 0.15); }
       g.traverse(o => { if (o.isMesh) o.receiveShadow = true; });
@@ -911,7 +988,7 @@ const GFX = (function () {
       for (const a of [1.57, 3.6, 5.8]) { const x = Math.cos(a) * 11.5, z = Math.sin(a) * 11.5; P(g, 'cyl6', mat(0x2a2a30, { m: 0.8, r: 0.4 }), 0.07, 2.6, 0.07, x, 1.3, z); P(g, 'sph', lamp, 0.2, 0.26, 0.2, x, 2.7, z).castShadow = false; }
       const tx = 6.3, tz = 2.2; P(g, 'box', mat(0x8a5e3a), 0.8, 0.8, 0.8, tx, 0.4, tz, 0, 0.3); P(g, 'box', mat(0x7a4e2a), 0.6, 0.6, 0.6, tx + 0.2, 1.1, tz + 0.1, 0, 0.8); P(g, 'cyl', mat(0x6a4a2a), 0.36, 0.9, 0.36, tx - 1.0, 0.45, tz + 0.6);
       P(g, 'box', mat(0x2a2a30, { m: 0.85, r: 0.35 }), 0.7, 0.3, 0.35, -6.2, 0.75, 2.4); P(g, 'cyl6', mat(0x5a4030), 0.3, 0.6, 0.3, -6.2, 0.3, 2.4);
-      const pole = P(g, 'cyl6', mat(0x5a4030), 0.09, 5, 0.09, 0, 2.5, -7.5); P(g, 'box', mat([0, 0x3f8a4a, 0xe8a02a, 0x8fd0ff, 0xc0392b, 0xff8fc0, 0x6a2ae0][v.b], { ds: 1 }), 1.3, 0.8, 0.04, 0.7, 4.4, -7.5);
+      const pole = P(g, 'cyl6', mat(0x5a4030), 0.09, 5, 0.09, 0, 2.5, -7.5); P(g, 'box', mat([0, 0x3f8a4a, 0xe8a02a, 0x8fd0ff, 0xc0392b, 0xff8fc0, 0x6a2ae0, 0x2ad0b0, 0xffd24a, 0xff2a6a][v.b], { ds: 1 }), 1.3, 0.8, 0.04, 0.7, 4.4, -7.5);
     }
   }
 
@@ -974,6 +1051,9 @@ const GFX = (function () {
   function ambient(dt, px, py, pz) {
     ambT -= dt; if (ambT > 0) return; ambT = 0.12; const b = biomeAt(px, pz), a = Math.random() * 6.283, d = 4 + Math.random() * 16, x = px + Math.cos(a) * d, z = pz + Math.sin(a) * d, y = terrainH(x, z);
     if (b === 5) { part(x, y + 7 + Math.random() * 3, z, 0.9, -1.3, 0.4, Math.random() < 0.5 ? 0xffb7d5 : 0xffd8e8, 0.2, 4.6, 0); if (Math.random() < 0.5) part(px + (Math.random() - 0.5) * 18, y + 8, pz + (Math.random() - 0.5) * 14, 0.9, -1.3, 0.4, 0xffc4dc, 0.18, 4.6, 0); }
+    else if (b === 7) part(x, y + 0.3, z, (Math.random() - 0.5) * 0.5, 0.7, (Math.random() - 0.5) * 0.5, Math.random() < 0.5 ? 0x7dffb0 : 0x4ad0ff, 0.24, 3.4, 0);
+    else if (b === 8) part(x, y + 6 + Math.random() * 3, z, 0.5, -0.9, 0.2, Math.random() < 0.5 ? 0xfff0b8 : 0xffffff, 0.2, 4.4, 0);
+    else if (b === 9) part(x, y + 0.4, z, (Math.random() - 0.5) * 1.2, 1.3, (Math.random() - 0.5) * 1.2, Math.random() < 0.6 ? 0xff2a6a : 0x8a2ae0, 0.24, 2.8, 0);
     else if (b === 6) part(x, y + 0.3, z, (Math.random() - 0.5) * 0.4, 0.9, 0, Math.random() < 0.5 ? 0xb04aff : 0x7be06a, 0.22, 3, 0);
     else if (b === 3) part(x, y + 8, z, 0.6, -2.2, 0.3, 0xffffff, 0.22, 3.4, 0);
     else if (b === 4) part(x, y + 0.2, z, 0, 1.6, 0, 0xff7a2a, 0.24, 2.2, -0.4);
@@ -1010,6 +1090,6 @@ const GFX = (function () {
     x.putImageData(im, 0, 0); return c;
   }
   function dispose(o) { o.traverse(m => { if (m.isSprite && m.material.map) { m.material.map.dispose(); m.material.dispose(); } else if (m.isSkinnedMesh) { if (m.skeleton && m.skeleton.boneTexture) m.skeleton.boneTexture.dispose(); } else if (m.isMesh && m.userData.own) m.geometry.dispose(); }); if (o.parent) o.parent.remove(o); }
-  return { init, resize, zoom, mkDoor, mkVillager, camFix, updateEnv, updateFx, ambient, cam, camOrbit, toScreen, pickGround, mapImage, mkHero, animHero, mkMob, animMob, mkNpc, mkChest, mkWaystone, ghost, mkTag, setTag, mkProj, rmProj, burst, ringBurst, ring, slash, pillar, meteor, part, dispose,
+  return { init, resize, zoom, mkDoor, mkVillager, mkKwami, stone, camFix, updateEnv, updateFx, ambient, cam, camOrbit, toScreen, pickGround, mapImage, mkHero, animHero, mkMob, animMob, mkNpc, mkChest, mkWaystone, ghost, mkTag, setTag, mkProj, rmProj, burst, ringBurst, ring, slash, pillar, meteor, part, dispose,
     add: o => scene.add(o), render, shake: v => { shake = Math.max(shake, v); }, get dayF() { return dayF; }, get q() { return qn; }, get scene() { return scene; }, setTod: v => { todFix = v; } };
 })();

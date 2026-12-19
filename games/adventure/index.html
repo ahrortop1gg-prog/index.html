@@ -91,6 +91,11 @@ html.fr #quest{top:calc(128px + env(safe-area-inset-top))}
 #bU{width:60px;height:60px;right:166px;bottom:0;font-size:27px;background:radial-gradient(circle at 35% 30%,#ffe06a,#b0621a);border-color:#fff2c0}
 #bU.rdy{box-shadow:0 0 0 3px rgba(255,224,106,.55),0 0 22px 4px rgba(255,190,60,.8)}
 #bPet{width:46px;height:46px;right:154px;bottom:118px;font-size:21px;background:radial-gradient(circle at 35% 30%,#7be06a,#1a5a3a)}
+#bKw{width:50px;height:50px;right:210px;bottom:62px;font-size:23px;background:radial-gradient(circle at 35% 30%,#ff9ae8,#5a1a8a);border-color:#ffd8ff}
+#bKw small{font-size:9px}
+#bKw.rdy{box-shadow:0 0 0 3px rgba(255,154,232,.6),0 0 22px 4px rgba(200,100,255,.85)}
+#bKw.on{box-shadow:0 0 0 3px rgba(120,255,220,.7),0 0 26px 6px rgba(80,255,200,.9)}
+#bG{width:48px;height:48px;right:232px;bottom:4px;font-size:22px;background:radial-gradient(circle at 35% 30%,#7ae0ff,#1a2a8a);border-color:#cfeaff}
 #bPot{width:48px;height:48px;right:154px;bottom:62px;font-size:21px;background:radial-gradient(circle at 35% 30%,#ff7a9a,#8a1a3a)}
 #bAct{right:0;bottom:170px;width:auto;height:38px;border-radius:19px;padding:0 14px;font-size:14px;white-space:nowrap}
 #bAct::after{display:none}
@@ -174,10 +179,10 @@ body.menu #ymv-btn{display:none!important}
   <div id="btns">
     <button class="ab" id="bAct"></button>
     <button class="ab" id="bPot">🧪<small id="potN">0</small></button>
-    <button class="ab" id="bU"></button><button class="ab hidden" id="bPet"></button><button class="ab hidden" id="bA4"></button><button class="ab" id="bA3"></button><button class="ab" id="bA2"></button><button class="ab" id="bA1"></button>
+    <button class="ab" id="bU"></button><button class="ab hidden" id="bKw">🧿<small></small></button><button class="ab hidden" id="bG">📖<small></small></button><button class="ab hidden" id="bPet"></button><button class="ab hidden" id="bA4"></button><button class="ab" id="bA3"></button><button class="ab" id="bA2"></button><button class="ab" id="bA1"></button>
     <button class="ab" id="bAtk">⚔️</button>
   </div>
-  <div id="kb" class="hidden">WASD — идти · мышь или Пробел — атака · 1 2 3 — способности · 4 — руна · 5 — суперсила · 6 — питомец · F — зелье · B — рюкзак · E — говорить</div>
+  <div id="kb" class="hidden">WASD — идти · мышь или Пробел — атака · 1 2 3 — способности · 4 — руна · 5 — суперсила · 6 — питомец · 7 — квами · 8 — гримуар · F — зелье · B — рюкзак · E — говорить</div>
   <div id="banner"></div>
   <div id="dead" class="hidden"><div>Ты пал в бою</div><small id="deadT"></small></div>
 </div>
@@ -189,11 +194,11 @@ body.menu #ymv-btn{display:none!important}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="../mq.js"></script>
-<script src="js/data.js?v=5"></script>
-<script src="js/models.js?v=5"></script>
-<script src="js/gfx.js?v=5"></script>
-<script src="js/net.js?v=5"></script>
-<script src="js/game.js?v=5"></script>
+<script src="js/data.js?v=6"></script>
+<script src="js/models.js?v=6"></script>
+<script src="js/gfx.js?v=6"></script>
+<script src="js/net.js?v=6"></script>
+<script src="js/game.js?v=6"></script>
 <script src="../voice.js"></script>
 <script>try{YMVoice.init({prefix:'legends',getRoom:function(){return 'WORLD'}})}catch(e){}</script>
 </body>

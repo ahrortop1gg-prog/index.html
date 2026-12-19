@@ -97,9 +97,9 @@
   function petB(kind) { const p = S.save && S.save.pet; if (!p || !PETS[p.k]) return 0; const P = PETS[p.k]; return (P.bonus === kind || (P.bonus === 'both' && (kind === 'gold' || kind === 'xp'))) ? P.v * p.l : 0; }
   function foodB(kind) { const f = S.save && S.save.fb; if (!f || Date.now() > f.u) return 0; return f.k === kind || (f.k === 'all' && kind !== 'regen' && kind !== 'spd') ? f.v : 0; }
   function hungerSt() { const f = S.save.food; return f >= 50 ? 1 : f <= 0 ? 3 : f < 20 ? 2 : 0; }
-  function myFit() { const s = S.save; return { o: s.fit.o, h: s.fit.h, a: s.art }; }
+  function myFit() { const s = S.save; return { o: s.fit.o, h: s.fit.h, a: s.art, k: kwActive(s) }; }
   function eat(id) { const s = S.save, F = FOODS[id]; s.food = Math.min(100, s.food + F.sat); if (F.heal) healMe(ME.mhp * F.heal); if (F.buff) { s.fb = { k: F.buff[0], v: F.buff[1], u: Date.now() + F.buff[2] * 1000 }; } SFX.heal(); toast(F.ic + ' ' + F.n + ': ' + F.d); recalc(); }
-  function recalc() { const s = S.save, hs = hungerSt(), A = ARTS[s.art]; ME.hst = hs; ME.mhp = maxHp(s); ME.mmp = Math.round(maxMp(s) * (1 + petB('mp'))); ME.pw = power(s) * (1 + petB('atk') + foodB('atk') + (A ? A.dmg : 0)) * (hs === 1 ? 1.05 : hs === 2 ? 0.9 : hs === 3 ? 0.8 : 1); ME.def = Math.min(0.8, defense(s) + petB('def') + foodB('def')); ME.hp = Math.min(ME.hp, ME.mhp); ME.mp = Math.min(ME.mp, ME.mmp); }
+  function recalc() { const s = S.save, hs = hungerSt(), A = ARTS[s.art], kon = kwActive(s); ME.kwOn = kon; ME.hst = hs; ME.mhp = Math.round(maxHp(s) * (kon ? 1.3 : 1)); ME.mmp = Math.round(maxMp(s) * (1 + petB('mp')) * (kon ? 1.3 : 1)); ME.pw = power(s) * (1 + petB('atk') + foodB('atk') + (A ? A.dmg : 0)) * (hs === 1 ? 1.05 : hs === 2 ? 0.9 : hs === 3 ? 0.8 : 1) * (kon ? 1.5 : 1); ME.def = Math.min(0.85, defense(s) + petB('def') + foodB('def') + (kon ? 0.15 : 0)); ME.hp = Math.min(ME.hp, ME.mhp); ME.mp = Math.min(ME.mp, ME.mmp); }
   function updPet(o, k, dt) {
     if (o.petK !== k) { if (o.petM) { GFX.dispose(o.petM); o.petM = null; } o.petK = k; if (k && PETS[k]) { const P = PETS[k], B = MOBS[P.base]; o.petM = GFX.mkMob(P.base, Object.assign({}, B, { s: P.s, c1: P.c1 || B.c1, c2: P.c2 || B.c2, boss: 0 })); GFX.add(o.petM); o.px = o.x; o.pz = o.z; o.prot = 0; o.pa = -1; } }
     const m = o.petM; if (!m) return;
@@ -109,6 +109,26 @@
     GFX.animMob(m, { t: S.time + 5, mv, atk: o.pa, cast: -1, dead: false });
   }
   function dropPet(o) { if (o.petM) { GFX.dispose(o.petM); o.petM = null; } o.petK = undefined; }
+  /* ---------- квами ---------- */
+  function kwState() { const s = S.save, k = s.kw, now = Date.now(); if (s.lv < KW_LV) return 'lock'; if (k.a > now) return 'on'; if (k.h) return 'hungry'; if (k.c > now) return 'cd'; return 'ready'; }
+  function useKwami() {
+    if (!ME || ME.dead || S.phase !== 'play') return; const s = S.save, st = kwState(), K = KWAMI[s.cls];
+    if (st === 'lock') { toast('Квами пробудится, когда герой достигнет ' + KW_LV + ' уровня'); return; }
+    if (st === 'on') { toast(K.n + ' с тобой ещё ' + Math.ceil((s.kw.a - Date.now()) / 60000) + ' мин.'); return; }
+    if (st === 'hungry') { toast(K.n + ' проголодался. Покорми его едой из рюкзака'); openPanel('bag'); return; }
+    if (st === 'cd') { toast(K.n + ' отдыхает ещё ' + Math.ceil((s.kw.c - Date.now()) / 1000) + ' с'); return; }
+    const now = Date.now(); s.kw.a = now + KW_DUR * 1000; s.kw.c = s.kw.a + KW_CD * 1000; s.kw.h = 1;
+    recalc(); ME.hp = ME.mhp; ME.mp = ME.mmp; buildMyModel(); ME.cast = 0;
+    GFX.pillar(ME.x, ME.y, ME.z, K.col, 16, 2); GFX.ringBurst(ME.x, ME.y + 0.3, ME.z, K.col, 50, 8); GFX.burst(ME.x, ME.y + 1.2, ME.z, K.col, 70, 9, 0.8, 1.1); GFX.shake(0.6); SFX.lvl(); SFX.boom();
+    banner(K.n + ', превращение!', 'Ты сильнее на 10 минут'); markDirty(true);
+  }
+  function updKw(o, cls, show, on, dt) {
+    if (!show || !KWAMI[cls]) { if (o.kwM) { GFX.dispose(o.kwM); o.kwM = null; } return; }
+    if (!o.kwM || o.kwC !== cls) { if (o.kwM) GFX.dispose(o.kwM); o.kwM = GFX.mkKwami(KWAMI[cls]); o.kwC = cls; GFX.add(o.kwM); }
+    const t = S.time * (on ? 3.2 : 1.1) + (o === ME ? 0 : 2), r = on ? 1.15 : 0.85, m = o.kwM, x = o.x + Math.cos(t) * r, z = o.z + Math.sin(t) * r * 0.7 - 0.3, y = terrainH(o.x, o.z) + (o.th || 2.5) * 0.78 + Math.sin(S.time * 2.6) * 0.14;
+    m.position.set(x, y, z); m.rotation.y = on ? t + 1.6 : lerpAng(m.rotation.y, o.rot || 0, Math.min(1, dt * 4)); m.visible = !o.inv && !o.dead; m.scale.setScalar(on ? 1.25 : 1);
+    if (on && Math.random() < dt * 14) { const c = KWAMI[cls].col; GFX.part(o.x + (Math.random() - 0.5) * 1.2, terrainH(o.x, o.z) + 0.2 + Math.random() * 2.2, o.z + (Math.random() - 0.5) * 1.2, 0, 1.4, 0, c, 0.22, 0.8, 0); }
+  }
   /* ---------- сюжет ---------- */
   const DIRS = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'];
   function storyStep() { return S.save ? STORY[S.save.story] || null : null; }
@@ -124,6 +144,7 @@
   function storyAdvance() {
     const s = S.save, i = s.story, st = STORY[i]; if (!st) return; const r = storyReward(i); s.story++; s.sk = 0; s.gold += r.gold; SFX.lvl();
     toast('Сюжет: +' + fmt(r.gold) + ' 💰 и +' + fmt(r.xp) + ' опыта'); GFX.pillar(ME.x, ME.y, ME.z, 0xffe06a, 8, 1.2);
+    if (st.key) { s.key = 1; toast('🗝️ Получен Ключ снов! Врата тёмных снов теперь откроются'); }
     const nx = STORY[s.story];
     if (st.done) storyCard(st.ch, st.done + (nx ? ' Дальше: ' + nx.o + '.' : ''), 14000); else if (nx) storyCard(nx.ch, nx.o + '.', 8000);
     if (!nx) banner('Легенда завершена!', 'Ты спас Земли Легенд');
@@ -147,7 +168,7 @@
   async function startPlay() {
     const s = S.save; document.body.classList.remove('menu'); $('pick').classList.add('hidden'); $('hud').classList.remove('hidden');
     if (preview) { GFX.dispose(preview); preview = null; }
-    ME = { artN: 0, hst: 0, id: Net.id, x: 0, z: 6, y: 0, rot: Math.PI, vx: 0, vz: 0, hp: 1e9, mp: 1e9, dead: false, respT: 0, cds: [0, 0, 0, 0, 0, 0, 0], potCd: 0, atk: -1, cast: -1, atkDur: 0.3, buffs: [], atkM: 1, defA: 0, inv: false, slowT: 0, slowM: 1, stunT: 0, dots: [], hurtT: -9, faceT: 0, dash: null, kx: 0, kz: 0, mv: 0, model: null, tag: null, th: 2.5 };
+    ME = { artN: 0, hst: 0, kwOn: false, id: Net.id, x: 0, z: 6, y: 0, rot: Math.PI, vx: 0, vz: 0, hp: 1e9, mp: 1e9, dead: false, respT: 0, cds: [0, 0, 0, 0, 0, 0, 0, 0], potCd: 0, atk: -1, cast: -1, atkDur: 0.3, buffs: [], atkM: 1, defA: 0, inv: false, slowT: 0, slowM: 1, stunT: 0, stoneT: 0, stoneImm: 0, silT: 0, dots: [], hurtT: -9, faceT: 0, dash: null, kx: 0, kz: 0, mv: 0, model: null, tag: null, th: 2.5 };
     { const v = VIL[s.home] || VILLAGES[0]; ME.x = v.x; ME.z = v.z + (v.b ? 3 : 6); }
     recalc(); ME.hp = ME.mhp; ME.mp = ME.mmp; buildMyModel(); setupButtons(); if (!s.q) s.q = newQuest(s.lv, Math.random);
     S.phase = 'play'; GFX.cam(ME.x, terrainH(ME.x, ME.z), ME.z, 0, true); musStart();
@@ -161,9 +182,14 @@
     if (up) { recalc(); ME.hp = ME.mhp; ME.mp = ME.mmp; SFX.lvl(); GFX.pillar(ME.x, ME.y, ME.z, 0xffe06a, 10, 1.3); GFX.burst(ME.x, ME.y + 1, ME.z, 0xffe06a, 40, 7, 0.6, 1); banner('Уровень ' + s.lv + '!', 'Здоровье и сила выросли'); markDirty(true); }
   }
   function healMe(v) { if (ME.dead || v <= 0) return; const b = ME.hp; ME.hp = Math.min(ME.mhp, ME.hp + v); if (ME.hp - b >= 1) floatText(ME.x, ME.y + 2.6, ME.z, '+' + Math.round(ME.hp - b), '#7dff8a'); }
+  function petrify(t) {
+    if (ME.dead || S.rt < ME.stoneImm) return; ME.stoneT = t; ME.stoneImm = S.rt + t + 5; ME.stunT = Math.max(ME.stunT, t); ME.dash = null; ME.atk = ME.cast = -1;
+    GFX.stone(ME.model, true); banner('Ты окаменел!', 'Камень спадёт через ' + t + ' секунды'); SFX.err(); GFX.burst(ME.x, ME.y + 1.2, ME.z, 0x9a9a94, 26, 5, 0.5, 0.8);
+  }
   function hurtMe(dmg, src) {
     if (!ME || ME.dead) return; if (src.pvp && inSafe(ME)) return;
-    dmg = dmg * (1 - Math.min(0.85, ME.def + ME.defA)); if (src.pvp) dmg *= 0.6; dmg = Math.max(1, Math.round(dmg));
+    dmg = dmg * (1 - Math.min(0.85, ME.def + ME.defA)); if (src.pvp) dmg *= 0.6; if (ME.stoneT > 0) dmg *= 0.5; dmg = Math.max(1, Math.round(dmg));
+    if (src.fx === 'p') petrify(3); else if (src.fx === 's' && ME.silT <= 0) { ME.silT = 4; toast('Порча! Заклинания недоступны 4 секунды'); SFX.err(); }
     ME.hp -= dmg; ME.hurtT = S.time; floatText(ME.x, ME.y + 2.4, ME.z, '-' + dmg, '#ff6a7a');
     if (!src.dot) { GFX.shake(0.3); SFX.hurt(); GFX.burst(ME.x, ME.y + 1.2, ME.z, 0xff4050, 8, 4, 0.4, 0.4); }
     const ab = src.ab;
@@ -176,7 +202,7 @@
     if (ME.hp <= 0) die(src);
   }
   function die(src) {
-    const s = S.save; ME.dead = true; ME.hp = 0; ME.respT = 5; ME.buffs = []; ME.dots = []; ME.dash = null; ME.stunT = 0; SFX.die(); GFX.burst(ME.x, ME.y + 1, ME.z, 0xff4050, 30, 6, 0.6, 0.9);
+    const s = S.save; ME.dead = true; ME.hp = 0; ME.respT = 5; ME.buffs = []; ME.dots = []; ME.dash = null; ME.silT = 0; if (ME.stoneT > 0) { ME.stoneT = 0; GFX.stone(ME.model, false); } ME.stunT = 0; SFX.die(); GFX.burst(ME.x, ME.y + 1, ME.z, 0xff4050, 30, 6, 0.6, 0.9);
     if (src.by) { const g = s.gold; s.gold = 0; Net.ev(['pk', ME.id, src.by, Math.floor(g / 2), Store.login]); const o = others.get(src.by); toast('Тебя победил игрок ' + (o ? o.name : '') + '. Всё золото потеряно: ' + g + ' 💰'); }
     else { const g = s.gold; s.gold = 0; toast('Ты пал в бою. Всё золото потеряно: ' + g + ' 💰. Трофеи остались при тебе'); }
     $('dead').classList.remove('hidden'); markDirty(true);
@@ -202,22 +228,25 @@
   function tryCast(idx, useMouse) {
     if (!ME || S.phase !== 'play' || ME.dead || ME.stunT > 0 || S.panel || ME.dash) return;
     const s = S.save, h = HERO[s.cls], pt = s.pet && PETS[s.pet.k] ? s.pet : null;
+    if (idx === 7 && !s.grim) { toast('Эту способность даёт Гримуар колдуна. Он спрятан в его башне в Тёмном царстве'); return; }
+    if (idx && idx !== 6 && ME.silT > 0) { toast('Порча: заклинания вернутся через ' + Math.ceil(ME.silT) + ' с'); return; }
     if (idx === 6 && !pt) { toast('Сначала заведи питомца у зверолова в Тихой Гавани'); return; }
     if (idx === 5 && s.lv < ULT_LV) { toast('Суперспособность откроется на ' + ULT_LV + ' уровне'); SFX.err(); return; }
-    const ab = idx === 6 ? PETS[pt.k].sup : idx === 5 ? h.ult : idx === 4 ? RUNES[s.rune] : idx ? h.ab[idx - 1] : h.basic, lvl = idx === 6 ? pt.l : idx === 5 ? 1 + Math.floor(s.lv / 5) : idx === 4 ? (s.runes[s.rune] || 0) : idx ? s.ab[idx - 1] : 1;
+    const ab = idx === 7 ? GRIM : idx === 6 ? PETS[pt.k].sup : idx === 5 ? h.ult : idx === 4 ? RUNES[s.rune] : idx ? h.ab[idx - 1] : h.basic, lvl = idx === 6 ? pt.l : idx === 5 || idx === 7 ? 1 + Math.floor(s.lv / 5) : idx === 4 ? (s.runes[s.rune] || 0) : idx ? s.ab[idx - 1] : 1;
     if (idx === 4 && !ab) { toast('Руну можно изучить у чародейки в Тихой Гавани'); return; }
     if (idx && lvl < 1) { toast('«' + ab.n + '» ещё не открыта — загляни к наставнику в деревне'); SFX.err(); return; }
+    const kon = !!ME.kwOn && idx !== 6; const ab0 = ab;
     const cost = ab.mpP ? Math.round(ME.mmp * ab.mpP) : (ab.mp || 0);
-    if (ME.cds[idx] > 0) { if (idx >= 5) toast((idx === 5 ? 'Суперспособность' : 'Сила питомца') + ' будет готова через ' + Math.ceil(ME.cds[idx]) + ' с'); return; } if (idx && ME.mp < cost) { toast(idx === 5 ? 'Нужна половина маны' : 'Не хватает маны'); return; }
-    const a = aim(abRange(ab), useMouse);
-    ME.cds[idx] = ab.cd; if (idx) ME.mp -= cost; ME.rot = Math.atan2(a.dx, a.dz); ME.faceT = 0.4;
+    if (ME.cds[idx] > 0) { if (idx >= 5) toast((idx === 5 ? 'Суперспособность' : idx === 7 ? 'Чёрная звезда' : 'Сила питомца') + ' будет готова через ' + Math.ceil(ME.cds[idx]) + ' с'); return; } if (idx && ME.mp < cost) { toast(idx === 5 ? 'Нужна половина маны' : 'Не хватает маны'); return; }
+    const a = aim(abRange(kon ? kwAb(ab0) : ab0), useMouse);
+    ME.cds[idx] = ab.cd * (kon ? 0.7 : 1); if (idx) ME.mp -= cost; ME.rot = Math.atan2(a.dx, a.dz); ME.faceT = 0.4;
     if (idx === 5) { banner(ab.ic + ' ' + ab.n + '!', 'Суперспособность'); GFX.shake(0.5); } else if (idx === 6) toast(ab.ic + ' ' + PETS[pt.k].n + ': ' + ab.n + '!');
     if (idx >= 5 || ab.t === 'buff' || ab.t === 'aoe' || (idx && ab.t === 'proj')) ME.cast = 0; else { ME.atk = 0; ME.atkDur = Math.min(0.45, Math.max(0.24, ab.cd * 0.75)); }
     if (!ab.inv) for (const b of ME.buffs) if (b.inv) b.t = 0;
     const pw = ME.pw * ME.atkM;
-    const ck = idx === 6 ? '#' + pt.k : idx === 5 ? '!' + s.cls : idx === 4 ? '@' + s.rune : s.cls;
-    Net.ev(['c', ME.id, ck, idx, lvl, r1(ME.x), r1(ME.z), r2(a.dx), r2(a.dz), r1(a.tx), r1(a.tz), Math.round(pw)]);
-    doCast({ id: ME.id, local: true, pw }, ck, idx, lvl, ME.x, ME.z, a.dx, a.dz, a.tx, a.tz);
+    const ck = idx === 7 ? '$g' : idx === 6 ? '#' + pt.k : idx === 5 ? '!' + s.cls : idx === 4 ? '@' + s.rune : s.cls;
+    Net.ev(['c', ME.id, ck, idx, lvl, r1(ME.x), r1(ME.z), r2(a.dx), r2(a.dz), r1(a.tx), r1(a.tz), Math.round(pw), kon ? 1 : 0]);
+    doCast({ id: ME.id, local: true, pw, kw: kon }, ck, idx, lvl, ME.x, ME.z, a.dx, a.dz, a.tx, a.tz);
   }
   function inArea(cx, cz, dx, dz, arc, rad, x, z, r) { const ax = x - cx, az = z - cz, d = Math.hypot(ax, az); if (d > rad + r) return false; if (arc >= 3 || d < 1.3) return true; return Math.abs(angDiff(Math.atan2(ax, az), Math.atan2(dx, dz))) <= arc + 0.15; }
   function hitMob(m, c, mult, ab, fx, fz) {
@@ -233,7 +262,7 @@
     if (c.local) {
       let tot = 0; for (const m of mobs) if (m.st !== 3 && m.model && inArea(cx, cz, dx, dz, arc, rad, m.x, m.z, m.rad)) tot += hitMob(m, c, mult, ab, cx, cz);
       if (ab.leech && tot > 0) healMe(tot * ab.leech);
-    } else if (c.mob) { if (!ME.dead && inArea(cx, cz, dx, dz, arc, rad, ME.x, ME.z, 0.5)) hurtMe(c.dmg, { mob: 1 }); }
+    } else if (c.mob) { if (!ME.dead && inArea(cx, cz, dx, dz, arc, rad, ME.x, ME.z, 0.5)) hurtMe(c.dmg, { mob: 1, fx: c.fx }); }
     else if (pvpOk(others.get(c.id)) && inArea(cx, cz, dx, dz, arc, rad, ME.x, ME.z, 0.5)) hurtMe(c.pw * mult * (0.9 + Math.random() * 0.2), { pvp: 1, by: c.id, ab, pw: c.pw, fx: cx, fz: cz });
   }
   function boomFx(x, z, rad, hex) { const y = terrainH(x, z); GFX.ring(x, z, rad, hex, 0.45); GFX.ringBurst(x, y + 0.4, z, hex, 18, rad); GFX.burst(x, y + 0.8, z, hex, 22, rad * 1.6, 0.6, 0.6); }
@@ -244,7 +273,8 @@
   }
   function doCast(c, cls, idx, lvl, x, z, dx, dz, tx, tz) {
     const c0 = String(cls)[0], cn = String(cls).slice(1);
-    const ab = c0 === '@' ? RUNES[cn] : c0 === '#' ? (PETS[cn] && PETS[cn].sup) : c0 === '!' ? (HERO[cn] && HERO[cn].ult) : HERO[cls] ? (idx ? HERO[cls].ab[idx - 1] : HERO[cls].basic) : null; if (!ab) return;
+    let ab = c0 === '$' ? GRIM : c0 === '@' ? RUNES[cn] : c0 === '#' ? (PETS[cn] && PETS[cn].sup) : c0 === '!' ? (HERO[cn] && HERO[cn].ult) : HERO[cls] ? (idx ? HERO[cls].ab[idx - 1] : HERO[cls].basic) : null; if (!ab) return;
+    if (c.kw && !ab.pet && ab.t !== 'recall') ab = kwAb(ab);
     if (ab.ult || ab.pet) { const yy = terrainH(x, z), cc = EL[ab.el] || 0xffffff; GFX.pillar(x, yy, z, cc, ab.ult ? 14 : 8, ab.ult ? 1.6 : 1.1); GFX.ringBurst(x, yy + 0.3, z, cc, ab.ult ? 40 : 22, ab.ult ? 7 : 4); GFX.burst(x, yy + 1.2, z, cc, ab.ult ? 50 : 24, 8, 0.7, 0.9); if (Math.hypot(x - ME.x, z - ME.z) < 40) SFX.boom(); }
     if (ab.t === 'recall') { GFX.pillar(x, terrainH(x, z), z, 0x9fe8ff, 9, 1); if (c.local) { const v = VIL[S.save.home] || VILLAGES[0]; ME.x = v.x; ME.z = v.z + (v.b ? 3 : 6); ME.vx = ME.vz = 0; GFX.cam(ME.x, terrainH(ME.x, ME.z), ME.z, 0, true); GFX.pillar(ME.x, terrainH(ME.x, ME.z), ME.z, 0x9fe8ff, 9, 1); SFX.cast(); toast('Ты вернулся в деревню: ' + v.n); } return; }
     const mult = (ab.m || 0) * (idx ? abMult(lvl) : 1), col = EL[ab.el] || 0xffffff, y = terrainH(x, z), near = Math.hypot(x - ME.x, z - ME.z) < 40;
@@ -301,12 +331,16 @@
     for (let i = ME.buffs.length - 1; i >= 0; i--) { const b = ME.buffs[i]; b.t -= dt; if (b.t <= 0) { ME.buffs.splice(i, 1); continue; } atkM += b.atk || 0; defA += b.def || 0; spdM += b.spd || 0; regen += b.regen || 0; if (b.inv) inv = true; }
     ME.atkM = atkM; ME.defA = defA; ME.inv = inv;
     if (ME.dead) { ME.respT -= S.rdt || dt; $('deadT').textContent = 'Возрождение в деревне через ' + Math.max(1, Math.ceil(ME.respT)) + '…'; if (ME.respT <= 0) respawn(); GFX.animHero(m, { t: S.time, mv: 0, atk: -1, cast: -1, dead: ME.dead }); ME.tag.visible = false; return; }
-    ME.stunT = Math.max(0, ME.stunT - dt); ME.slowT = Math.max(0, ME.slowT - dt);
+    ME.stunT = Math.max(0, ME.stunT - dt); ME.slowT = Math.max(0, ME.slowT - dt); ME.silT = Math.max(0, ME.silT - dt);
+    if (ME.stoneT > 0) { ME.stoneT -= dt; if (ME.stoneT <= 0) { ME.stoneT = 0; GFX.stone(ME.model, false); GFX.burst(ME.x, ME.y + 1.2, ME.z, 0x9a9a94, 22, 5, 0.5, 0.7); toast('Камень спал'); } }
+    if (ME.silT > 0 && Math.random() < dt * 8) GFX.part(ME.x + (Math.random() - 0.5), ME.y + 2.5, ME.z + (Math.random() - 0.5), 0, 0.5, 0, 0xb04aff, 0.3, 0.5, 0);
     for (let i = ME.dots.length - 1; i >= 0; i--) { const d = ME.dots[i]; d.t -= dt; d.acc += dt; if (d.acc >= 0.5) { d.acc -= 0.5; hurtMe(d.dps * 0.5, { dot: 1, pvp: 1, by: d.by }); if (ME.dead) return; } if (d.t <= 0) ME.dots.splice(i, 1); }
     const safe = inSafe(ME), calm = S.time - ME.hurtT > 5;
     s.food = Math.max(0, s.food - dt * (safe ? 0.02 : 0.055)); { const hs = hungerSt(); if (hs !== ME.hst) { if (hs === 2) toast('🍖 Ты проголодался: урон снижен. Поешь в таверне или из рюкзака'); else if (hs === 3) toast('🍖 Ты очень голоден: урон сильно снижен, здоровье само не восстанавливается'); recalc(); } }
     if (s.fb && Date.now() > s.fb.u) { s.fb = null; toast('Действие еды закончилось'); recalc(); }
-    spdM += foodB('spd'); regen += foodB('regen');
+    spdM += foodB('spd') + (ME.kwOn ? 0.15 : 0); regen += foodB('regen');
+    if (ME.kwOn && !kwActive(s)) { recalc(); buildMyModel(); toast(KWAMI[s.cls].n + ' устал: превращение закончилось. Покорми его — после отдыха он снова поможет'); GFX.burst(ME.x, ME.y + 1.2, ME.z, KWAMI[s.cls].col, 30, 5, 0.5, 0.8); markDirty(true); }
+    if (s.lv >= KW_LV && !s.kw.u) { s.kw.u = 1; storyCard('Квами пробудился!', 'Это ' + KWAMI[s.cls].n + ', дух твоего героя. Нажми на кнопку квами: на 10 минут ты станешь сильнее и изменишься. Потом квами отдыхает 5 минут, и его нужно покормить едой из рюкзака.', 16000); SFX.lvl(); markDirty(true); }
     ME.hp = Math.min(ME.mhp, ME.hp + ME.mhp * ((calm && ME.hst !== 3 ? (ME.hst === 1 ? 0.03 : 0.02) : 0) + regen + petB('regen') + (safe ? 0.08 : 0)) * dt); ME.mp = Math.min(ME.mmp, ME.mp + ME.mmp * (0.019 + 0.003 * s.st[2] + (safe ? 0.05 : 0)) * dt);
     let ix = joy.x + K.right - K.left, iz = joy.y + K.down - K.up; const l = Math.hypot(ix, iz); if (l > 1) { ix /= l; iz /= l; }
     if (ME.stunT > 0 || S.panel) { ix = 0; iz = 0; }
@@ -327,8 +361,8 @@
     if (held.atk) tryCast(0, held.mouse);
     if (ME.atk >= 0) { ME.atk += dt / ME.atkDur; if (ME.atk >= 1) ME.atk = -1; } if (ME.cast >= 0) { ME.cast += dt / 0.45; if (ME.cast >= 1) ME.cast = -1; }
     m.position.set(ME.x, ME.y, ME.z); m.rotation.y = ME.rot; m.visible = !inv || (Math.floor(S.time * 12) % 2 === 0);
-    GFX.animHero(m, { t: S.time, mv: ME.mv, atk: ME.atk, cast: ME.cast, dead: false, hit: clamp(1 - (S.time - ME.hurtT) / 0.25, 0, 1) });
-    const pt = s.pet; updPet(ME, pt ? pt.k : null, dt);
+    if (ME.stoneT <= 0) GFX.animHero(m, { t: S.time, mv: ME.mv, atk: ME.atk, cast: ME.cast, dead: false, hit: clamp(1 - (S.time - ME.hurtT) / 0.25, 0, 1) });
+    const pt = s.pet; updPet(ME, pt ? pt.k : null, dt); updKw(ME, s.cls, s.lv >= KW_LV, ME.kwOn, dt);
     if (pt && ME.petM) { ME.petT = (ME.petT || 1) - dt; if (ME.petT <= 0) { ME.petT = 0.5; let best = null, bd = 7; for (const mb of mobs) if (mb.st !== 3 && mb.model && (mb.st === 1 || mb.st === 2 || mb.hp < mb.mhp)) { const d = Math.hypot(mb.x - ME.px, mb.z - ME.pz) - mb.rad; if (d < bd) { bd = d; best = mb; } }
       if (best) { const P = PETS[pt.k]; ME.petT = 2.2; ME.pa = 0; ME.prot = Math.atan2(best.x - ME.px, best.z - ME.pz); GFX.part(ME.px, terrainH(ME.px, ME.pz) + 0.8, ME.pz, (best.x - ME.px) * 3, 1, (best.z - ME.pz) * 3, P.bonus === 'bite' || P.bite ? 0xff7a2a : 0xffffff, 0.8, 0.3, 0); hitMob(best, { pw: ME.pw * 0.18 * (1 + 0.12 * (pt.l - 1)) * (P.bite || 1) * (P.bonus === 'bite' ? 1.5 + P.v * pt.l : 1) }, 1, { el: P.bonus === 'bite' || P.bite ? 'fire' : 'phys' }, ME.px, ME.pz); } } }
     ME.tag.visible = true; ME.tag.position.set(ME.x, ME.y + ME.th, ME.z); GFX.setTag(ME.tag, Store.login + ' · ' + s.lv, ME.hp / ME.mhp);
@@ -341,9 +375,9 @@
     if (!p) { p = { id, x: +o[2], z: +o[3], rot: +o[4] || 0, model: null, tag: null, atk: -1, cast: -1, mv: 0 }; others.set(id, p); if (S.phase === 'play') toast('В мир вошёл ' + String(o[11] || 'игрок').slice(0, 16)); }
     p.tx = +o[2] || 0; p.tz = +o[3] || 0; p.trot = +o[4] || 0; p.hp = +o[5] || 0; p.mhp = +o[6] || 1; p.lv = +o[7] || 1;
     const fc = String(o[13] || '').slice(0, 40); if (p.cls !== o[8] || p.wt !== o[9] || p.fit !== fc) { p.cls = o[8]; p.wt = +o[9] || 0; p.fit = fc; p.rebuild = true; }
-    p.pvp = !!(o[10] & 1); p.dead = !!(o[10] & 2); p.inv = !!(o[10] & 4); p.name = String(o[11] || 'Игрок').slice(0, 16); p.last = S.rt; p.petWant = PETS[o[12]] ? o[12] : null;
+    p.pvp = !!(o[10] & 1); p.dead = !!(o[10] & 2); p.inv = !!(o[10] & 4); p.stone = !!(o[10] & 8); p.name = String(o[11] || 'Игрок').slice(0, 16); p.last = S.rt; p.petWant = PETS[o[12]] ? o[12] : null;
   }
-  function dropOther(p) { if (p.model) GFX.dispose(p.model); if (p.tag) GFX.dispose(p.tag); dropPet(p); others.delete(p.id); }
+  function dropOther(p) { if (p.model) GFX.dispose(p.model); if (p.tag) GFX.dispose(p.tag); if (p.kwM) GFX.dispose(p.kwM); dropPet(p); others.delete(p.id); }
   function updOthers(dt) {
     for (const p of others.values()) {
       if (S.rt - p.last > 7) { dropOther(p); continue; }
@@ -354,8 +388,8 @@
       const v = Math.hypot(p.x - ox, p.z - oz) / Math.max(dt, 0.001); p.mv = lerp(p.mv, Math.min(1, v / 5), 0.3);
       if (p.atk >= 0) { p.atk += dt / 0.32; if (p.atk >= 1) p.atk = -1; } if (p.cast >= 0) { p.cast += dt / 0.45; if (p.cast >= 1) p.cast = -1; }
       const y = isWater(p.x, p.z) ? Math.max(terrainH(p.x, p.z), WL - 0.85) : terrainH(p.x, p.z);
-      p.model.position.set(p.x, y, p.z); p.model.rotation.y = p.rot; p.model.visible = !p.inv; GFX.animHero(p.model, { t: S.time + 3, mv: p.mv, atk: p.atk, cast: p.cast, dead: p.dead });
-      updPet(p, p.petWant, dt);
+      p.model.position.set(p.x, y, p.z); p.model.rotation.y = p.rot; p.model.visible = !p.inv; if (!!p.model.userData.stone !== !!p.stone) GFX.stone(p.model, p.stone); if (!p.stone) GFX.animHero(p.model, { t: S.time + 3, mv: p.mv, atk: p.atk, cast: p.cast, dead: p.dead });
+      updPet(p, p.petWant, dt); updKw(p, p.cls, p.lv >= KW_LV, !!p.fit && p.fit.split('|')[3] === '1', dt);
       p.tag.visible = !p.inv && !p.dead; p.tag.position.set(p.x, y + p.th, p.z); GFX.setTag(p.tag, (p.pvp ? '⚔ ' : '') + p.name + ' · ' + p.lv, p.hp / p.mhp, p.pvp && S.save.pvp ? '#ffb0a0' : '#bfe8ff');
     }
   }
@@ -379,6 +413,7 @@
       if (m.K.drop && (m.K.boss || Math.random() < 0.24)) addItem(m.K.drop, m.x, y + 3.8, m.z); if (Math.random() < 0.035) addItem('coin', m.x, y + 4.5, m.z); if (Math.random() < (m.K.boss ? 0.4 : 0.006)) addItem('idol', m.x, y + 5.2, m.z);
       if (!s.pq.done && m.l >= 5 && s.pq.have < PETQ) { s.pq.have++; if (s.pq.have >= PETQ) toast('Задание зверолова выполнено! Загляни к ней в Тихой Гавани за питомцем'); }
       s.gold += g; s.kills++; floatText(m.x, y + 2.2, m.z, '+' + g + ' 💰', '#ffd24a'); floatText(m.x, y + 3, m.z, '+' + xp + ' опыта', '#b8a8ff'); SFX.coin(); GFX.burst(m.x, y + 1, m.z, 0xffd24a, 10, 4, 0.4, 0.7);
+      if (m.k === 'warlock' && !s.wk) { s.wk = 1; storyCard('Печать спала', 'Колдун повержен, дверь его башни открыта. Зайди внутрь: там спрятан гримуар с ещё одной способностью.', 14000); }
       if (m.K.boss) { banner('Босс повержен!', m.K.n); const p = 2 + Math.floor(Math.random() * 3); s.pot = Math.min(20, s.pot + p); toast('Трофеи босса: +' + g + ' 💰 и ' + p + ' зелья'); }
       if (s.q && s.q.k === m.k) { s.q.have++; if (s.q.have >= s.q.need) { s.gold += s.q.gold; toast('Задание выполнено! +' + s.q.gold + ' 💰 и +' + s.q.xp + ' опыта'); SFX.lvl(); const qx = s.q.xp; s.q = newQuest(s.lv, Math.random); gainXp(qx); } }
       { const ak = ART_OF[m.k], sx = storyStep(); if (ak && !s.arts[ak] && (Math.random() < (m.K.leg ? 0.35 : 0.4) || (sx && sx.t === 'boss' && sx.k === m.k))) giveArt(ak, m.x, y + 5.6, m.z); }
@@ -389,12 +424,16 @@
   function mobAttack(m, t) {
     m.atkCd = m.K.cd; m.n++; const dmg = Math.round(mobDmg(m.k, m.l) * (0.9 + Math.random() * 0.2)); let ev;
     if (m.K.boss && m.n % 3 === 0) {
-      const sp = m.K.sp, evs = [], rage = m.hp < m.mhp * 0.5, Z = (x, z, r, k, tm) => evs.push(['mz', ME.id, m.id, r1(x), r1(z), r, Math.round(dmg * k), tm]);
+      const sp = m.K.sp, evs = [], rage = m.hp < m.mhp * 0.5, Z = (x, z, r, k, tm, fx) => evs.push(['mz', ME.id, m.id, r1(x), r1(z), r, Math.round(dmg * k), tm, fx || 0]);
       const vol = n => { const b = Math.atan2(t.x - m.x, t.z - m.z); for (let i = 0; i < n; i++) { const a = b + (i - (n - 1) / 2) * 0.3; evs.push(['mp', ME.id, m.id, r1(m.x), r1(m.z), r2(Math.sin(a)), r2(Math.cos(a)), dmg]); } };
       const rain = n => { Z(t.x, t.z, 4.6, 1.4, 1.1); for (let i = 1; i < n; i++) { const a = Math.random() * 6.28, d = 4 + Math.random() * 6; Z(t.x + Math.cos(a) * d, t.z + Math.sin(a) * d, 4.2, 1.3, 1.1 + i * 0.22); } };
       if (sp === 'nova') Z(m.x, m.z, rage ? 10 : 8, 1.6, 1.5);
       else if (sp === 'volley') vol(rage ? 5 : 3);
       else if (sp === 'rain') rain(rage ? 5 : 3);
+      else if (sp === 'tri') { const b = Math.atan2(t.x - m.x, t.z - m.z); for (let i = -1; i <= 1; i++) Z(m.x + Math.sin(b + i * 0.62) * 6.5, m.z + Math.cos(b + i * 0.62) * 6.5, 3.8, 1.45, 1.0 + (i + 1) * 0.18); if (rage) vol(3); if (m.n % 6 === 0) Z(m.x, m.z, 9, 1.5, 1.7); }
+      else if (sp === 'gaze') { Z(t.x, t.z, 5.4, 0.7, 1.35, 'p'); vol(rage ? 5 : 3); if (rage) { const a = Math.random() * 6.28; Z(t.x + Math.cos(a) * 7, t.z + Math.sin(a) * 7, 4.6, 0.7, 1.9, 'p'); } }
+      else if (sp === 'hex') { rain(rage ? 5 : 3); Z(t.x, t.z, 5, 0.9, 1.6, 's'); if (rage && m.n % 6 === 0) Z(m.x, m.z, 10, 1.6, 1.7); }
+      else if (sp === 'arcane') { if (m.n % 6 === 0) { Z(m.x, m.z, 11, 1.7, 1.7); vol(7); } else { rain(rage ? 6 : 4); Z(t.x, t.z, 4.6, 0.9, 1.7, 's'); } if (rage && m.n % 2 === 0) { const a = Math.random() * 6.28; GFX.burst(m.x, terrainH(m.x, m.z) + 1.5, m.z, 0x4ad0ff, 30, 6, 0.5, 0.7); m.x = m.hx + Math.cos(a) * 7; m.z = m.hz + 2 + Math.sin(a) * 7; } }
       else if (sp === 'void') { if (m.n % 6 === 0) { Z(m.x, m.z, 11, 1.7, 1.7); vol(7); } else rain(rage ? 6 : 4); }
       else { Z(t.x, t.z, 5.5, 1.5, 1.1); if (rage) Z(m.x, m.z, 7, 1.3, 1.6); }
       for (const e of evs) { Net.ev(e); onEvent(e, true); } return;
@@ -459,13 +498,13 @@
   /* ---------- сеть: события ---------- */
   function onEvent(o, local) {
     if (S.phase !== 'play' || !ME) return; const k = o[0], from = String(o[1]);
-    if (k === 'c') { const p = others.get(from), rn = String(o[2])[0] === '@'; if (!p || (!rn && !HERO[o[2]])) return; if (rn || (o[3] && HERO[o[2]].ab[o[3] - 1] && HERO[o[2]].ab[o[3] - 1].t !== 'melee')) p.cast = 0; else p.atk = 0; p.tx = +o[5]; p.tz = +o[6]; doCast({ id: from, local: false, pw: clamp(+o[11] || 1, 1, 1e7) }, o[2], o[3] | 0, clamp(o[4] | 0, 1, 999), +o[5], +o[6], +o[7], +o[8], +o[9], +o[10]); }
+    if (k === 'c') { const p = others.get(from), pf = String(o[2])[0], rn = pf === '@' || pf === '#' || pf === '!' || pf === '$'; if (!p || (!rn && !HERO[o[2]])) return; if (rn || (o[3] && HERO[o[2]].ab[o[3] - 1] && HERO[o[2]].ab[o[3] - 1].t !== 'melee')) p.cast = 0; else p.atk = 0; p.tx = +o[5]; p.tz = +o[6]; doCast({ id: from, local: false, pw: clamp(+o[11] || 1, 1, 1e12), kw: !!o[12] }, o[2], o[3] | 0, clamp(o[4] | 0, 1, 999), +o[5], +o[6], +o[7], +o[8], +o[9], +o[10]); }
     else if (k === 'mh') { if (!isHost) return; const m = mobs[o[2]]; if (m && others.has(from)) mobHit(m, clamp(+o[3] || 0, 0, 1e7), from, o.slice(4)); }
     else if (k === 'md') { if (from === hostId || local) onMobDead(o); }
     else if (k === 'mb') { if (isHost || from !== hostId) return; for (const e of o[2]) { const m = mobs[e[0]]; if (!m) continue; m.tx = e[1] / 10; m.tz = e[2] / 10; if (e[4] === 3) { if (m.st !== 3) { m.st = 3; m.dieT = 0; } } else { if (m.st === 3) { m.x = m.tx; m.z = m.tz; } if (e[4] === 2 && m.st !== 2) m.anim = 0; m.st = e[4]; m.hp = e[3]; } m.trot = e[5] / 10; m.snap = S.rt; } }
     else if (k === 'ma') { const m = mobs[o[2]]; if (!m) return; m.anim = 0; if (o[3] === ME.id && !ME.dead) { if (Math.hypot(m.x - ME.x, m.z - ME.z) < m.K.rg + m.rad + 2.2) hurtMe(+o[4], { mob: 1 }); else floatText(ME.x, ME.y + 2.4, ME.z, 'мимо', '#cfe6ff'); } }
     else if (k === 'mp') { const m = mobs[o[2]]; if (!m) return; m.anim = 0; spawnProj({ mob: 1, dmg: +o[7] }, +o[3], +o[4], +o[5], +o[6], { sp: 15, rg: 17, rad: 0.75, el: 'fire' }, 1, m.K.c1); }
-    else if (k === 'mz') { const m = mobs[o[2]]; if (!m) return; m.anim = 0; GFX.ring(+o[3], +o[4], +o[5], 0xff3a2a, +o[7], true); delayed.push({ t: +o[7], c: { mob: 1, dmg: +o[6] }, cx: +o[3], cz: +o[4], rad: +o[5], ab: { el: 'fire', expl: 1 }, mult: 1 }); }
+    else if (k === 'mz') { const m = mobs[o[2]]; if (!m) return; m.anim = 0; const fx = o[8] === 'p' || o[8] === 's' ? o[8] : 0; GFX.ring(+o[3], +o[4], +o[5], fx === 'p' ? 0xd8ff5a : fx === 's' ? 0xb04aff : 0xff3a2a, +o[7], true); delayed.push({ t: +o[7], c: { mob: 1, dmg: +o[6], fx }, cx: +o[3], cz: +o[4], rad: +o[5], ab: { el: fx === 'p' ? 'poison' : fx === 's' ? 'arcane' : 'fire', expl: 1 }, mult: 1 }); }
     else if (k === 'ph') { const p = others.get(from); if (p && o[2] === ME.id) { floatText(p.x, terrainH(p.x, p.z) + 2.6, p.z, String(o[3]), '#ffd24a'); SFX.hit(); } }
     else if (k === 'pk') { const p = others.get(from), kn = o[2] === ME.id ? 'Ты' : (others.get(String(o[2])) || {}).name || 'Игрок'; toast('⚔ ' + kn + (o[2] === ME.id ? ' победил ' : ' победил игрока ') + String(o[4] || '').slice(0, 16)); if (o[2] === ME.id) { const g = clamp(+o[3] || 0, 0, 1e9); S.save.gold += g; S.save.pk++; if (p) floatText(p.x, terrainH(p.x, p.z) + 3, p.z, '+' + g + ' 💰', '#ffd24a', true); SFX.coin(); markDirty(); } }
     else if (k === 'bye') { const p = others.get(from); if (p) dropOther(p); }
@@ -476,7 +515,7 @@
     const was = isHost; hostId = h; isHost = h === ME.id;
     if (isHost && !was) for (const m of mobs) { m.tgt = null; if (m.st === 3) m.resp = Math.min(m.resp || 30, 30); else m.st = 0; }
     if (!isHost && was) for (const m of mobs) m.snap = S.rt;
-    stT -= dt; if (stT <= 0) { stT = (ME.mv > 0.05 || ME.dash) ? 0.12 : 0.4; const s = S.save; Net.state(['s', ME.id, r1(ME.x), r1(ME.z), r2(ME.rot), Math.round(ME.hp), ME.mhp, s.lv, s.cls, s.wt, (s.pvp ? 1 : 0) | (ME.dead ? 2 : 0) | (ME.inv ? 4 : 0), Store.login, s.pet ? s.pet.k : 0, fitCode(s)]); }
+    stT -= dt; if (stT <= 0) { stT = (ME.mv > 0.05 || ME.dash) ? 0.12 : 0.4; const s = S.save; Net.state(['s', ME.id, r1(ME.x), r1(ME.z), r2(ME.rot), Math.round(ME.hp), ME.mhp, s.lv, s.cls, s.wt, (s.pvp ? 1 : 0) | (ME.dead ? 2 : 0) | (ME.inv ? 4 : 0) | (ME.stoneT > 0 ? 8 : 0), Store.login, s.pet ? s.pet.k : 0, fitCode(s)]); }
     if (isHost && others.size) { sbT -= dt; if (sbT <= 0) { sbT = 0.2; const a = []; for (const m of mobs) if (m.near) a.push([m.id, Math.round(m.x * 10), Math.round(m.z * 10), Math.round(m.hp), m.st, Math.round(m.rot * 10)]); for (let i = 0; i < a.length; i += 40) Net.ev(['mb', ME.id, a.slice(i, i + 40)]); } }
   }
 
@@ -485,6 +524,7 @@
     const ic = { smith: '⚒️', alch: '🧪', mentor: '📜', guard: '❗', trade: '💰', beast: '🐾', mage: '🔮' };
     Object.assign(ic, { tavern: '🍖', tailor: '👕', talk: '💬' });
     for (const n of NPCS) { if (n.gate != null) { const m = GFX.mkDoor('🌀', false), y = terrainH(n.x, n.z); m.position.set(n.x, y, n.z); GFX.add(m); const t = GFX.mkTag(n.n, '#e8c8ff'); t.position.set(n.x, y + 4.4, n.z); GFX.add(t); GFX.setTag(t, n.n, -1); npcs.push({ n, m }); continue; }
+      if (n.spot) { const m = GFX.mkDoor(n.ic, false), y = terrainH(n.x, n.z); m.position.set(n.x, y, n.z); GFX.add(m); const t = GFX.mkTag(n.n, '#9fe8ff'); t.position.set(n.x, y + 4.2, n.z); GFX.add(t); GFX.setTag(t, n.n, -1); npcs.push({ n, m }); continue; }
       if (n.door) { const m = GFX.mkDoor(n.ic, n.out); m.position.set(n.x, terrainH(n.x, n.z), n.z); GFX.add(m); if (n.shop) { const t = GFX.mkTag(n.n, '#ffe9a8'); t.position.set(n.x, terrainH(n.x, n.z) + 4.3, n.z); GFX.add(t); GFX.setTag(t, n.n, -1); } npcs.push({ n, m }); continue; }
       const y = terrainH(n.x, n.z), m = n.way ? GFX.mkWaystone() : GFX.mkNpc(n.look, ic[n.id]); m.position.set(n.x, y, n.z); m.rotation.y = n.rot || 0; GFX.add(m); const t = GFX.mkTag(n.n, n.way ? '#9fe8ff' : '#ffe9a8'); t.position.set(n.x, y + (n.way ? 3.4 : 2.75), n.z); GFX.add(t); GFX.setTag(t, n.n, -1); npcs.push({ n, m }); }
     for (const c of genChests()) chests.push({ c, m: null });
@@ -512,17 +552,22 @@
     }
   }
   function goDoor(n) {
-    const R = ROOMS[n.room]; if (!R) return; SFX.buy(); closePanel();
-    if (n.out) { ME.x = R.ex.x; ME.z = R.ex.z; banner(VILLAGES[R.vi].n, 'Ты вышел на улицу'); }
-    else { ME.x = R.x; ME.z = R.z + R.d / 2 - 2.4; ME.rot = Math.PI; banner(R.n, R.t === 'tavern' ? 'Здесь можно поесть' : R.t === 'tailor' ? 'Здесь шьют одежду' : 'Здесь безопасно'); }
+    const R = ROOMS[n.room]; if (!R) return; if (n.lock && !S.save[n.lock]) { toast('Дверь запечатана магией. Победи Колдуна — и печать спадёт'); SFX.err(); return; } SFX.buy(); closePanel();
+    if (n.out) { ME.x = R.ex.x; ME.z = R.ex.z; banner(VILLAGES[R.vi] ? VILLAGES[R.vi].n : R.n, 'Ты вышел на улицу'); }
+    else { ME.x = R.x; ME.z = R.z + R.d / 2 - 2.4; ME.rot = Math.PI; banner(R.n, R.t === 'tavern' ? 'Здесь можно поесть' : R.t === 'tailor' ? 'Здесь шьют одежду' : R.t === 'tower' ? 'Где-то здесь спрятан гримуар' : 'Здесь безопасно'); }
     ME.vx = ME.vz = ME.kx = ME.kz = 0; ME.dash = null; ME.y = terrainH(ME.x, ME.z); GFX.cam(ME.x, ME.y, ME.z, 0, true); lastZone = null;
   }
   function goGate(n) {
-    const g = GATES[n.gate]; if (!g) return; if (S.save.lv < g.lv) { toast('Эти врата откроются герою ' + g.lv + ' уровня. Сейчас у тебя ' + S.save.lv); SFX.err(); return; }
+    const g = GATES[n.gate]; if (!g) return; if (g.key && !S.save.key) { toast('Врата заперты. Нужен Ключ снов: его отдаёт Серафим-привратник тому, кто прошёл весь сюжет'); SFX.err(); return; } if (S.save.lv < g.lv) { toast('Эти врата откроются герою ' + g.lv + ' уровня. Сейчас у тебя ' + S.save.lv); SFX.err(); return; }
     GFX.pillar(ME.x, ME.y, ME.z, 0xd8b0ff, 10, 1); ME.x = g.to.x; ME.z = g.to.z; ME.vx = ME.vz = ME.kx = ME.kz = 0; ME.dash = null; ME.y = terrainH(ME.x, ME.z); GFX.cam(ME.x, ME.y, ME.z, 0, true); lastZone = null; SFX.cast();
     const W = worldAt(ME.x, ME.z); banner(W.n, W.b ? 'Монстры ' + W.lv[0] + '+ уровня' : 'Ты вернулся домой'); GFX.pillar(ME.x, ME.y, ME.z, 0xd8b0ff, 10, 1.2); markDirty(false);
   }
-  function useSpot(n) { if (!n) return false; if (n.chest) openChest(n.chest); else if (n.gate != null) goGate(n); else if (n.door) goDoor(n); else { S.npc = n; openPanel(n.id); } return true; }
+  function takeGrim() {
+    const s = S.save; if (s.grim) { toast('Гримуар уже изучен. «Чёрная звезда»: кнопка 📖 или клавиша 8'); return; }
+    s.grim = 1; SFX.lvl(); GFX.pillar(ME.x, ME.y, ME.z, 0x4ad0ff, 14, 2); GFX.burst(ME.x, ME.y + 1.4, ME.z, 0x4ad0ff, 60, 8, 0.7, 1.1);
+    storyCard('Гримуар колдуна', 'Ты прочёл гримуар и выучил новую способность — «Чёрную звезду». Она падает на врагов, оглушает и жжёт их. Кнопка 📖 или клавиша 8.', 15000); markDirty(true);
+  }
+  function useSpot(n) { if (!n) return false; if (n.spot) takeGrim(); else if (n.chest) openChest(n.chest); else if (n.gate != null) goGate(n); else if (n.door) goDoor(n); else { S.npc = n; openPanel(n.id); } return true; }
   function nearNpc() { let b = null, bd = 3.6; for (const o of npcs) { let d = Math.hypot(o.n.x - ME.x, o.n.z - ME.z); if (o.n.door) { if (d > 2.3) continue; d += 0.9; } if (d < bd) { bd = d; b = o.n; } } if (!b) for (const o of chests) if (o.m && chestReady(o.c) && Math.hypot(o.c.x - ME.x, o.c.z - ME.z) < 2.8) return { id: 'chest', n: 'Сундук', chest: o.c, x: o.c.x, z: o.c.z }; return b; }
 
   /* ---------- окна ---------- */
@@ -555,7 +600,7 @@
       for (const id in RUNES) { const R = RUNES[id], l = s.runes[id] || 0, eq = s.rune === id, pr = l ? abPrice(2, l) : R.u; b += row(R.ic, esc(R.n) + (l ? ' · ур. ' + l : '') + (eq ? ' · в бою' : ''), esc(R.d), !l ? 'Изучить ' + fmt(pr) + ' 💰' : eq ? (R.t === 'recall' ? 'Выбрана' : 'Усилить ' + fmt(pr) + ' 💰') : 'Взять в бой', 'rune:' + id, !l ? can(pr) : eq ? (R.t === 'recall' || can(pr)) : false); }
     } else if (k === 'way') {
       t = '🌀 Путевой камень'; b += '<div class="sub">Переносит в деревни, где ты уже был. Последняя посещённая деревня — место твоего возрождения.</div>';
-      for (const v of VILLAGES) { const here = villageAt(ME.x, ME.z, 2) === v, kn = s.vis.indexOf(v.id) >= 0; b += row(v.b ? ['', '🌲', '🏜️', '🏔️', '🌋', '🌸', '🏰'][v.b] : '🏠', esc(kn ? v.n : '???'), kn ? (v.b ? BIOMES[v.b].n : 'Главная деревня') + (s.home === v.id ? ' · <em>ты возрождаешься здесь</em>' : '') : 'Ещё не открыта — дойди до неё пешком (' + ['', 'запад', 'восток', 'север', 'юг'][v.b || 0] + ')', here ? 'Ты здесь' : 'Перенестись', 'tp:' + v.id, here || !kn); }
+      for (const v of VILLAGES) { const here = villageAt(ME.x, ME.z, 2) === v, kn = s.vis.indexOf(v.id) >= 0; b += row(v.b ? ['', '🌲', '🏜️', '🏔️', '🌋', '🌸', '🏰', '🍄', '☁️', '🌑'][v.b] : '🏠', esc(kn ? v.n : '???'), kn ? (v.b ? BIOMES[v.b].n : 'Главная деревня') + (s.home === v.id ? ' · <em>ты возрождаешься здесь</em>' : '') : 'Ещё не открыта — дойди до неё пешком (' + ['', 'запад', 'восток', 'север', 'юг'][v.b || 0] + ')', here ? 'Ты здесь' : 'Перенестись', 'tp:' + v.id, here || !kn); }
     } else if (k === 'alch') {
       t = '🧪 Алхимик Лия'; const p = potPrice(s.lv);
       b += row('🧪', 'Зелье исцеления', 'Лечит 40% здоровья и 35% маны. У тебя: <em>' + s.pot + ' из 20</em>', p + ' 💰', 'p1', can(p) || s.pot >= 20) + row('🧪', 'Пять зелий', 'Запас в дорогу', p * 5 + ' 💰', 'p5', can(p * 5) || s.pot > 15);
@@ -571,7 +616,7 @@
       else b += '<div class="hd">Легенда завершена 👑</div><div class="sub">Владыка Бездны будет возвращаться — собирай друзей и бей его снова ради добычи.</div>';
       if (q) b += row('📌', 'Задание: ' + esc(MOBS[q.k].n) + ' × ' + q.need, 'Убито: <em>' + q.have + ' из ' + q.need + '</em><br>Награда: ' + q.gold + ' 💰 и ' + q.xp + ' опыта', 'Другое', 'quest', false);
       b += '<div class="hd">Бои с игроками</div><div class="seg"><button data-act="pvp1" class="' + (s.pvp ? 'on' : '') + '">⚔ Сражаюсь с игроками</button><button data-act="pvp0" class="' + (s.pvp ? '' : 'on') + '">🕊 Мирный режим</button></div><div class="sub">В деревне никто никого не может ранить. Режим меняется только здесь.</div>';
-      b += '<div class="hd">Земли вокруг</div><div class="sub" style="text-align:left">Сюжет необязателен: ходи куда хочешь. За краем этих земель есть другие миры: Восточные врата за Золотыми песками ведут в Долину сакуры (с 15 уровня), Южные врата в Пепельных землях — в Тёмное царство (с 25 уровня). В углах мира стоят логова легендарных боссов — Титана (северо-восток), Гидры (северо-запад) и Короля-лича (юго-запад); они гораздо сильнее сюжетных. Запад — Шепчущий лес. Восток — Золотые пески. Север — Ледяные пики. Юг — Пепельные земли. В каждой земле есть своя деревня с кузнецом, торговцем и путевым камнем. Чем дальше от Тихой Гавани, тем сильнее монстры. По миру спрятаны сундуки 📦. Погибнешь — потеряешь всё золото, так что трать его вовремя. На краю каждой земли живёт босс 👑 — на него лучше идти вместе.</div>';
+      b += '<div class="hd">Земли вокруг</div><div class="sub" style="text-align:left">Сюжет необязателен: ходи куда хочешь. За краем этих земель есть другие миры: Восточные врата за Золотыми песками ведут в Долину сакуры (с 15 уровня), Южные врата в Пепельных землях — в Тёмное царство (с 25 уровня). Оттуда врата ведут ещё дальше: в Светящиеся топи (с 32) и на Небесные острова (с 40). А за последними вратами, которые открывает только Ключ снов, лежит Царство тёмных снов. В углах мира стоят логова легендарных боссов — Титана (северо-восток), Гидры (северо-запад) и Короля-лича (юго-запад); они гораздо сильнее сюжетных. Запад — Шепчущий лес. Восток — Золотые пески. Север — Ледяные пики. Юг — Пепельные земли. В каждой земле есть своя деревня с кузнецом, торговцем и путевым камнем. Чем дальше от Тихой Гавани, тем сильнее монстры. По миру спрятаны сундуки 📦. Погибнешь — потеряешь всё золото, так что трать его вовремя. На краю каждой земли живёт босс 👑 — на него лучше идти вместе.</div>';
     } else if (k === 'story') {
       const dl = S.dlg || { t: '', lines: [] }; t = '📖 ' + esc(dl.t); b = dl.lines.map((x, i) => i === 0 ? '<div class="hd">' + esc(x) + '</div>' : '<div class="say">' + esc(x) + '</div>').join('') + '<div class="seg"><button class="gold" data-act="plotok">Я готов!</button></div>';
     } else if (k === 'tavern') {
@@ -592,9 +637,11 @@
       const n = S.npc || { n: 'Житель', g: 0 }; t = '💬 ' + esc(n.n); b += '<div class="say">' + esc(GOSSIP[(n.g * 7 + Math.floor(S.rt / 40)) % GOSSIP.length]) + '</div><div class="seg"><button data-act="talkmore">Что ещё расскажешь?</button></div>';
     } else if (k === 'bag') {
       t = '🎒 Рюкзак'; const arts = Object.keys(s.arts), foods = Object.keys(s.bag).filter(i => s.bag[i] > 0), tr = Object.keys(s.inv).filter(i => s.inv[i] > 0 && ITEMS[i]).sort((a, c) => ITEMS[c].v - ITEMS[a].v);
+      if (s.grim) b += '<div class="hd">Реликвии</div>' + row('📖', 'Гримуар колдуна', 'Даёт способность «Чёрная звезда» (кнопка 📖 или клавиша 8)', '', '', true);
       b += '<div class="hd">Магические артефакты</div>';
       if (!arts.length) b += '<div class="sub">Пока пусто. Артефакты падают с боссов и изредка лежат в сундуках. Артефакт в руках меняет оружие и даёт ударам особое свойство.</div>';
       else { if (s.art) b += row('✋', 'Обычное оружие', 'Убрать артефакт в рюкзак', 'Взять', 'art:', false); for (const id of arts) { const A = ARTS[id], on = s.art === id; b += row(A.ic, esc(A.n) + (on ? ' · в руках' : ''), esc(A.d), on ? 'В руках' : 'Взять', 'art:' + id, on); } }
+      if (s.lv >= KW_LV) { const K = KWAMI[s.cls], ks = kwState(), now = Date.now(); b += '<div class="hd">Квами: ' + esc(K.n) + '</div><div class="sub">' + (ks === 'on' ? 'Превращение действует ещё ' + Math.ceil((s.kw.a - now) / 60000) + ' мин.' : ks === 'hungry' ? 'Квами голоден. Покорми его любой едой из рюкзака.' + (s.kw.c > now ? ' Отдыхать ему ещё ' + Math.ceil((s.kw.c - now) / 1000) + ' с.' : '') : ks === 'cd' ? 'Сыт и отдыхает ещё ' + Math.ceil((s.kw.c - now) / 1000) + ' с.' : 'Готов к превращению — нажми кнопку квами или клавишу 7.') + ' В облике квами: урон +50%, здоровье и мана +30%, защита +15%, способности шире и перезаряжаются быстрее.</div>'; if (s.kw.h) { const fs = Object.keys(s.bag).filter(i => s.bag[i] > 0); if (!fs.length) b += '<div class="sub">Еды нет — купи в таверне хлеб, мясо или пирог «с собой».</div>'; else for (const id of fs) b += row(FOODS[id].ic, 'Покормить: ' + esc(FOODS[id].n) + ' × ' + s.bag[id], 'Квами съест одну штуку', 'Покормить', 'kwf:' + id, false); } }
       b += '<div class="hd">Еда · сытость ' + Math.round(s.food) + ' из 100</div>';
       if (!foods.length) b += '<div class="sub">Еды с собой нет. Её продают в тавернах.</div>'; else for (const id of foods) { const F = FOODS[id]; b += row(F.ic, esc(F.n) + ' × ' + s.bag[id], esc(F.d), 'Съесть', 'use:' + id, false); }
       b += '<div class="hd">Трофеи на продажу</div>';
@@ -629,6 +676,7 @@
     else if (a === 'hero') { closePanel(); showPick('change'); return; }
     else if (a === 'quest') { s.q = newQuest(s.lv, Math.random); }
     else if (a.slice(0, 4) === 'eat:' || a.slice(0, 3) === 'tk:') { const tk = a[0] === 't', id = a.slice(tk ? 3 : 4), F = FOODS[id]; if (F && pay(foodPrice(id, s.lv))) { if (tk) { s.bag[id] = Math.min(99, (s.bag[id] || 0) + 1); toast(F.ic + ' ' + F.n + ' — в рюкзаке'); } else eat(id); } }
+    else if (a.slice(0, 4) === 'kwf:') { const id = a.slice(4); if (s.kw.h && FOODS[id] && s.bag[id] > 0) { if (--s.bag[id] <= 0) delete s.bag[id]; s.kw.h = 0; SFX.heal(); toast(KWAMI[s.cls].n + ' наелся и доволен' + (s.kw.c > Date.now() ? '. Ему ещё нужно отдохнуть' : '. Он готов к превращению')); } }
     else if (a.slice(0, 4) === 'use:') { const id = a.slice(4); if (FOODS[id] && s.bag[id] > 0) { if (--s.bag[id] <= 0) delete s.bag[id]; eat(id); } }
     else if (a.slice(0, 4) === 'art:') { const id = a.slice(4); if (!id || (ARTS[id] && s.arts[id])) { s.art = id || null; ME.artN = 0; recalc(); buildMyModel(); SFX.buy(); toast(id ? ARTS[id].ic + ' ' + ARTS[id].n + ' — в руках' : 'Артефакт убран в рюкзак'); } }
     else if (a.slice(0, 4) === 'fit:') { const slot = a[4], id = a.slice(6), T2 = slot === 'o' ? OUTFITS : HATS; if (!id) { s.fit[slot] = null; buildMyModel(); } else if (T2[id]) { if (s.ward.indexOf(id) < 0) { if (pay(T2[id].p)) { s.ward.push(id); s.fit[slot] = id; buildMyModel(); toast(T2[id].ic + ' ' + T2[id].n + ' — куплено и надето'); } } else { s.fit[slot] = id; buildMyModel(); SFX.buy(); } } }
@@ -658,13 +706,15 @@
     const ms = Math.floor(ME.mp) + ' / ' + ME.mmp; if (hc.ms !== ms) { hc.ms = ms; $('bMp').lastElementChild.textContent = ms; }
     setTxt('lvl', String(s.lv)); setTxt('goldB', '💰 ' + fmt(s.gold) + '  ' + (s.food < 20 ? '🍽️' : '🍖') + ' ' + Math.round(s.food) + (s.fb ? ' ✨' : '')); setTxt('potN', String(s.pot));
     const cd = (id, v, mx) => { const f = v > 0 ? clamp(v / mx, 0, 1).toFixed(2) : '0'; if (hc['c' + id] !== f) { hc['c' + id] = f; $(id).style.setProperty('--cd', f); } };
+    { const ks = kwState(), kk = ks + (ks === 'on' ? Math.ceil((s.kw.a - Date.now()) / 60000) : ''), b = $('bKw'); if (hc.kw !== kk) { hc.kw = kk; b.classList.toggle('hidden', ks === 'lock'); b.classList.toggle('rdy', ks === 'ready'); b.classList.toggle('on', ks === 'on'); b.lastElementChild.textContent = ks === 'on' ? Math.ceil((s.kw.a - Date.now()) / 60000) + ' мин' : ks === 'hungry' ? '🍽️' : ''; } cd('bKw', ks === 'cd' ? (s.kw.c - Date.now()) / 1000 : 0, KW_CD); }
+    if (hc.grim !== s.grim) { hc.grim = s.grim; $('bG').classList.toggle('hidden', !s.grim); } if (s.grim) cd('bG', ME.cds[7], GRIM.cd);
     cd('bAtk', ME.cds[0], h.basic.cd); cd('bPot', ME.potCd, 6); cd('bU', ME.cds[5], h.ult.cd); { const lk = s.lv < ULT_LV, nm = !lk && ME.mp < ME.mmp * h.ult.mpP, key = (lk ? 'L' : '') + (nm ? 'M' : '') + (ME.cds[5] > 0 ? '' : 'R'); if (hc.ku !== key) { hc.ku = key; const b = $('bU'); b.classList.toggle('lock', lk); b.classList.toggle('nomp', nm); b.classList.toggle('rdy', !lk && !nm && ME.cds[5] <= 0); b.lastElementChild.textContent = lk ? '🔒' : ''; } } { const pk = s.pet && PETS[s.pet.k] ? s.pet.k : ''; if (hc.pk !== pk) { hc.pk = pk; setupButtons(); } if (pk) cd('bPet', ME.cds[6], PETS[pk].sup.cd); } { const rn = RUNES[s.rune]; if (rn) { cd('bA4', ME.cds[4], rn.cd); const nm = ME.mp < rn.mp; if (hc.k4 !== nm) { hc.k4 = nm; $('bA4').classList.toggle('nomp', nm); } } }
     h.ab.forEach((a, i) => { const b = $('bA' + (i + 1)); cd('bA' + (i + 1), ME.cds[i + 1], a.cd); const lk = s.ab[i] < 1, nm = !lk && ME.mp < a.mp, key = (lk ? 'L' : '') + (nm ? 'M' : ''); if (hc['k' + i] !== key) { hc['k' + i] = key; b.classList.toggle('lock', lk); b.classList.toggle('nomp', nm); b.lastElementChild.textContent = lk ? '🔒' : ''; } });
-    const n = S.panel ? null : nearNpc(), ak = n ? n.n + n.x : ''; if (hc.act !== ak) { hc.act = ak; const b = $('bAct'); b.classList.toggle('hidden', !n); if (n) b.textContent = (n.chest ? '📦 Открыть сундук' : n.way ? '🌀 Путевой камень' : n.gate != null ? '🌀 Войти во врата' : n.door ? (n.out ? '🚪 Выйти на улицу' : n.ic + ' Войти: ' + n.n) : '💬 ' + n.n.split(' ')[0]) + (TOUCH ? '' : ' (E)'); }
+    const n = S.panel ? null : nearNpc(), ak = n ? n.n + n.x : ''; if (hc.act !== ak) { hc.act = ak; const b = $('bAct'); b.classList.toggle('hidden', !n); if (n) b.textContent = (n.spot ? n.ic + ' ' + n.n : n.chest ? '📦 Открыть сундук' : n.way ? '🌀 Путевой камень' : n.gate != null ? '🌀 Войти во врата' : n.door ? (n.out ? '🚪 Выйти на улицу' : n.ic + ' Войти: ' + n.n) : '💬 ' + n.n.split(' ')[0]) + (TOUCH ? '' : ' (E)'); }
     const rm = roomAt(ME.x, ME.z); S.room = rm;
     const vz = rm ? null : villageAt(ME.x, ME.z, 1), z = rm ? 'r' + rm.id : vz ? vz.id : biomeAt(ME.x, ME.z); if (rm) { if (z !== lastZone) { lastZone = z; setTxt('zone', rm.n); } } else if (z !== lastZone) { lastZone = z; const nm = vz ? vz.n : BIOMES[z].n; setTxt('zone', nm); banner(nm, vz ? 'Деревня · здесь безопасно' : 'Монстры ' + lvlAt(ME.x, ME.z) + '+ уровня'); if (vz) { if (s.vis.indexOf(vz.id) < 0) { s.vis.push(vz.id); toast('Открыта деревня «' + vz.n + '». Теперь сюда можно переноситься через путевой камень'); SFX.lvl(); } if (s.home !== vz.id) { s.home = vz.id; markDirty(true); } } }
     const sst = storyStep(); if (sst && sst.t === 'visit' && vz && vz.id === sst.v) storyAdvance();
-    stoT -= dt; if (stoT <= 0) { stoT = 0.5; const st2 = storyStep(), tg = st2 && storyTarget(); let tx = st2 ? '<b>' + esc(st2.ch.split('.')[0]) + ':</b> ' + esc(st2.o) + (st2.t === 'kill' ? ' (' + s.sk + '/' + st2.n + ')' : '') : '<b>Легенда завершена 👑</b>'; let tg2 = tg; if (tg) { const ox0 = S.room ? S.room.ex.x : ME.x, oz0 = S.room ? S.room.ex.z : ME.z, Wm = worldAt(ox0, oz0), Wt = worldAt(tg.x, tg.z); if (Wm !== Wt) { const gt = Wm.b ? GATES.find(g => g.back === Wm.b) : GATES.find(g => g.w === Wt.b); if (gt) tg2 = { x: gt.x, z: gt.z, gate: 1 }; } }
+    stoT -= dt; if (stoT <= 0) { stoT = 0.5; const st2 = storyStep(), tg = st2 && storyTarget(); let tx = st2 ? '<b>' + esc(st2.ch.split('.')[0]) + ':</b> ' + esc(st2.o) + (st2.t === 'kill' ? ' (' + s.sk + '/' + st2.n + ')' : '') : '<b>Легенда завершена 👑</b>'; let tg2 = tg; if (tg) { const ox0 = S.room ? S.room.ex.x : ME.x, oz0 = S.room ? S.room.ex.z : ME.z, Wm = worldAt(ox0, oz0), Wt = worldAt(tg.x, tg.z); if (Wm !== Wt) { const gt = gateToward(Wm, Wt); if (gt) tg2 = { x: gt.x, z: gt.z, gate: 1 }; } }
       if (tg) { const tgx = tg2, ox = S.room ? S.room.ex.x : ME.x, oz = S.room ? S.room.ex.z : ME.z, dx = tgx.x - ox, dz = tgx.z - oz, dd = Math.hypot(dx, dz); S.stg = tgx; if (tgx.gate) tx += ' <i>через врата</i>'; if (dd > 14) tx += ' <i>' + DIRS[Math.round(Math.atan2(dx, -dz) / (Math.PI / 4) + 8) % 8] + ' ' + Math.round(dd) + ' м</i>'; } else S.stg = null; if (hc.st !== tx) { hc.st = tx; $('story').innerHTML = tx; } }
     const q = s.q, qs = q ? '<b>Задание:</b> ' + esc(MOBS[q.k].n) + ' ' + q.have + '/' + q.need : ''; if (hc.q !== qs) { hc.q = qs; $('quest').innerHTML = qs; $('quest').classList.toggle('hidden', !q); }
     setTxt('online', (Net.up ? '🟢 ' : '🔴 ') + 'игроков: ' + (others.size + 1));
@@ -698,7 +748,7 @@
     const press = (id, down, upf) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); actx(); down(); }); if (upf) { ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => b.addEventListener(n, upf)); } };
     press('bAtk', () => { held.atk = true; held.mouse = false; tryCast(0); }, () => { held.atk = false; });
     press('bA1', () => tryCast(1)); press('bA2', () => tryCast(2)); press('bA3', () => tryCast(3)); press('bPot', usePotion);
-    press('bAct', () => { useSpot(nearNpc()); }); press('bA4', () => tryCast(4)); press('bU', () => tryCast(5)); press('bPet', () => tryCast(6));
+    press('bAct', () => { useSpot(nearNpc()); }); press('bA4', () => tryCast(4)); press('bU', () => tryCast(5)); press('bPet', () => tryCast(6)); press('bKw', useKwami); press('bG', () => tryCast(7));
     const jz = $('joyZone'), base = $('joy'), knob = $('knob'); let jc = null;
     const jmove = e => { if (!jc) return; let dx = e.clientX - jc.x, dy = e.clientY - jc.y; const l = Math.hypot(dx, dy), mx = 50; if (l > mx) { dx *= mx / l; dy *= mx / l; } joy.x = dx / mx; joy.y = dy / mx; knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)'; };
     jz.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') return; e.preventDefault(); actx(); joy.id = e.pointerId; jz.setPointerCapture(e.pointerId); jc = { x: e.clientX, y: e.clientY }; base.style.left = (e.clientX - 59) + 'px'; base.style.top = (e.clientY - 59) + 'px'; base.style.bottom = 'auto'; base.classList.remove('hidden'); });
@@ -713,6 +763,8 @@
       if (e.code === 'Space' || e.code === 'KeyJ') { held.atk = true; held.mouse = false; e.preventDefault(); }
       else if (e.code === 'Digit1' || e.code === 'KeyQ') tryCast(1); else if (e.code === 'Digit2') tryCast(2); else if (e.code === 'Digit3' || e.code === 'KeyR') tryCast(3);
       else if (e.code === 'KeyB' || e.code === 'KeyI') openPanel('bag');
+      else if (e.code === 'Digit7' || e.code === 'KeyV') useKwami();
+      else if (e.code === 'Digit8' || e.code === 'KeyG') tryCast(7);
       else if (e.code === 'Digit5' || e.code === 'KeyX') tryCast(5); else if (e.code === 'Digit6' || e.code === 'KeyC') tryCast(6);
       else if (e.code === 'Digit4' || e.code === 'KeyT') tryCast(4); else if (e.code === 'KeyF') usePotion(); else if (e.code === 'KeyE' || e.code === 'Enter') { if (!useSpot(nearNpc())) tryCast(2); }
     });
@@ -738,12 +790,12 @@
       updMe(dt); updOthers(dt); netTick(rdt); if (isHost) updMobsHost(dt); else updMobsClient(dt); updProjs(dt); drawMobs(dt); hud(dt);
       GFX.cam(ME.x, ME.y, ME.z, dt); GFX.ambient(dt, ME.x, ME.y, ME.z); GFX.updateEnv(dt, ME.x, ME.z, S.time);
       updWalkers(dt);
-      for (const o of npcs) { if (o.n.door || o.n.gate != null) { if (Math.abs(o.n.x - ME.x) < 50 && Math.abs(o.n.z - ME.z) < 50) { o.m.userData.icon.position.y = (o.n.out ? 1.6 : 3.4) + Math.sin(S.time * 2.4) * 0.12; o.m.userData.ring.rotation.y = S.time; } continue; } if (o.n.way) { o.m.userData.cr.rotation.y = S.time * 1.5; o.m.userData.cr.position.y = 2.5 + Math.sin(S.time * 2) * 0.12; continue; } if (Math.abs(o.n.x - ME.x) > 60 || Math.abs(o.n.z - ME.z) > 60) continue; o.m.userData.icon.position.y = 3.9 + Math.sin(S.time * 2.4) * 0.12; GFX.animHero(o.m, { t: S.time + o.n.x, mv: 0, atk: -1, cast: -1, dead: false }); }
+      for (const o of npcs) { if (o.n.door || o.n.spot || o.n.gate != null) { if (Math.abs(o.n.x - ME.x) < 50 && Math.abs(o.n.z - ME.z) < 50) { o.m.userData.icon.position.y = (o.n.out ? 1.6 : 3.4) + Math.sin(S.time * 2.4) * 0.12; o.m.userData.ring.rotation.y = S.time; } continue; } if (o.n.way) { o.m.userData.cr.rotation.y = S.time * 1.5; o.m.userData.cr.position.y = 2.5 + Math.sin(S.time * 2) * 0.12; continue; } if (Math.abs(o.n.x - ME.x) > 60 || Math.abs(o.n.z - ME.z) > 60) continue; o.m.userData.icon.position.y = 3.9 + Math.sin(S.time * 2.4) * 0.12; GFX.animHero(o.m, { t: S.time + o.n.x, mv: 0, atk: -1, cast: -1, dead: false }); }
       drawChests();
     } else if (S.phase === 'pick') {
       const port = window.innerWidth < window.innerHeight; if (port) GFX.camFix(0, 501.3, 9.4, 0, 499.5, 0); else GFX.camFix(1.9, 501.6, 6.0, 1.9, 501.05, 0); GFX.updateEnv(dt, 0, 0, S.time);
       if (preview) { pvT += dt; const k = (pvT % 3.2); preview.rotation.y = 0.25 + Math.sin(S.time * 0.6) * 0.8; GFX.animHero(preview, { t: S.time, mv: 0, atk: k > 2.6 && k < 3 ? (k - 2.6) / 0.4 : -1, cast: -1, dead: false }); }
-    } else { GFX.camOrbit(0, 2, 0, 34, 13, S.time * 0.06 + 0.9); GFX.updateEnv(dt, 0, 0, S.time); for (const o of npcs) if (!o.n.way && !o.n.door && o.n.gate == null && o.n.x < 400 && o.n.x > -400) GFX.animHero(o.m, { t: S.time + o.n.x, mv: 0, atk: -1, cast: -1, dead: false }); }
+    } else { GFX.camOrbit(0, 2, 0, 34, 13, S.time * 0.06 + 0.9); GFX.updateEnv(dt, 0, 0, S.time); for (const o of npcs) if (!o.n.way && !o.n.door && !o.n.spot && o.n.gate == null && o.n.x < 400 && o.n.x > -400) GFX.animHero(o.m, { t: S.time + o.n.x, mv: 0, atk: -1, cast: -1, dead: false }); }
     GFX.updateFx(dt); updTexts(dt); GFX.render();
   }
   function boot() {
