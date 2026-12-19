@@ -105,6 +105,26 @@
     GFX.animMob(m, { t: S.time + 5, mv, atk: o.pa, cast: -1, dead: false });
   }
   function dropPet(o) { if (o.petM) { GFX.dispose(o.petM); o.petM = null; } o.petK = undefined; }
+  /* ---------- сюжет ---------- */
+  const DIRS = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'];
+  function storyStep() { return S.save ? STORY[S.save.story] || null : null; }
+  function storyTarget() {
+    const st = storyStep(); if (!st) return null;
+    if (st.t === 'talk') return { x: 0, z: -12 };
+    if (st.t === 'visit') { const v = VIL[st.v]; return { x: v.x, z: v.z }; }
+    let b = null, bd = 1e9; for (const m of mobs) if (m.k === st.k) { const d = Math.hypot(m.hx - ME.x, m.hz - ME.z) + (m.st === 3 ? 400 : 0); if (d < bd) { bd = d; b = m; } }
+    return b ? { x: b.hx, z: b.hz } : null;
+  }
+  let cardT = null;
+  function storyCard(title, text, ms) { const c = $('scard'); c.innerHTML = '<b>' + esc(title) + '</b>' + esc(text); c.classList.add('on'); clearTimeout(cardT); cardT = setTimeout(() => c.classList.remove('on'), ms || 11000); }
+  function storyAdvance() {
+    const s = S.save, i = s.story, st = STORY[i]; if (!st) return; const r = storyReward(i); s.story++; s.sk = 0; s.gold += r.gold; SFX.lvl();
+    toast('Сюжет: +' + fmt(r.gold) + ' 💰 и +' + fmt(r.xp) + ' опыта'); GFX.pillar(ME.x, ME.y, ME.z, 0xffe06a, 8, 1.2);
+    const nx = STORY[s.story];
+    if (st.done) storyCard(st.ch, st.done + (nx ? ' Дальше: ' + nx.o + '.' : ''), 14000); else if (nx) storyCard(nx.ch, nx.o + '.', 8000);
+    if (!nx) banner('Легенда завершена!', 'Ты спас Земли Легенд');
+    gainXp(r.xp); markDirty(true);
+  }
   function addItem(id, x, y, z) { const s = S.save; s.inv[id] = (s.inv[id] || 0) + 1; floatText(x, y, z, ITEMS[id].ic + ' ' + ITEMS[id].n, '#7dffb0'); }
   function buildMyModel() {
     if (ME.model) GFX.dispose(ME.model); if (ME.tag) GFX.dispose(ME.tag);
@@ -125,6 +145,7 @@
     { const v = VIL[s.home] || VILLAGES[0]; ME.x = v.x; ME.z = v.z + (v.b ? 3 : 6); }
     recalc(); ME.hp = ME.mhp; ME.mp = ME.mmp; buildMyModel(); setupButtons(); if (!s.q) s.q = newQuest(s.lv, Math.random);
     S.phase = 'play'; GFX.cam(ME.x, terrainH(ME.x, ME.z), ME.z, 0, true); musStart();
+    { const st = storyStep(); if (st) setTimeout(() => storyCard(st.ch, st.o + '. Жёлтая метка на карте покажет, куда идти.', 12000), 1800); }
     if (!TOUCH) { $('kb').classList.remove('hidden'); setTimeout(() => $('kb').classList.add('hidden'), 22000); $('joy').classList.add('hidden'); }
     if (!S.net) { S.net = true; Net.onState = onState; Net.onEvent = onEvent; const ok = await Net.start(); if (!ok) toast('Нет связи с сервером мира — пока играешь один'); }
   }
@@ -288,7 +309,7 @@
     if (held.atk) tryCast(0, held.mouse);
     if (ME.atk >= 0) { ME.atk += dt / ME.atkDur; if (ME.atk >= 1) ME.atk = -1; } if (ME.cast >= 0) { ME.cast += dt / 0.45; if (ME.cast >= 1) ME.cast = -1; }
     m.position.set(ME.x, ME.y, ME.z); m.rotation.y = ME.rot; m.visible = !inv || (Math.floor(S.time * 12) % 2 === 0);
-    GFX.animHero(m, { t: S.time, mv: ME.mv, atk: ME.atk, cast: ME.cast, dead: false });
+    GFX.animHero(m, { t: S.time, mv: ME.mv, atk: ME.atk, cast: ME.cast, dead: false, hit: clamp(1 - (S.time - ME.hurtT) / 0.25, 0, 1) });
     const pt = s.pet; updPet(ME, pt ? pt.k : null, dt);
     if (pt && ME.petM) { ME.petT = (ME.petT || 1) - dt; if (ME.petT <= 0) { ME.petT = 0.5; let best = null, bd = 7; for (const mb of mobs) if (mb.st !== 3 && mb.model && (mb.st === 1 || mb.st === 2 || mb.hp < mb.mhp)) { const d = Math.hypot(mb.x - ME.px, mb.z - ME.pz) - mb.rad; if (d < bd) { bd = d; best = mb; } }
       if (best) { const P = PETS[pt.k]; ME.petT = 2.2; ME.pa = 0; ME.prot = Math.atan2(best.x - ME.px, best.z - ME.pz); GFX.part(ME.px, terrainH(ME.px, ME.pz) + 0.8, ME.pz, (best.x - ME.px) * 3, 1, (best.z - ME.pz) * 3, P.bonus === 'bite' || P.bite ? 0xff7a2a : 0xffffff, 0.8, 0.3, 0); hitMob(best, { pw: ME.pw * 0.18 * (1 + 0.12 * (pt.l - 1)) * (P.bite || 1) * (P.bonus === 'bite' ? 1.5 + P.v * pt.l : 1) }, 1, { el: P.bonus === 'bite' || P.bite ? 'fire' : 'phys' }, ME.px, ME.pz); } } }
@@ -342,13 +363,24 @@
       s.gold += g; s.kills++; floatText(m.x, y + 2.2, m.z, '+' + g + ' 💰', '#ffd24a'); floatText(m.x, y + 3, m.z, '+' + xp + ' опыта', '#b8a8ff'); SFX.coin(); GFX.burst(m.x, y + 1, m.z, 0xffd24a, 10, 4, 0.4, 0.7);
       if (m.K.boss) { banner('Босс повержен!', m.K.n); const p = 2 + Math.floor(Math.random() * 3); s.pot = Math.min(20, s.pot + p); toast('Трофеи босса: +' + g + ' 💰 и ' + p + ' зелья'); }
       if (s.q && s.q.k === m.k) { s.q.have++; if (s.q.have >= s.q.need) { s.gold += s.q.gold; toast('Задание выполнено! +' + s.q.gold + ' 💰 и +' + s.q.xp + ' опыта'); SFX.lvl(); const qx = s.q.xp; s.q = newQuest(s.lv, Math.random); gainXp(qx); } }
+      const sst = storyStep(); if (sst && sst.k === m.k) { if (sst.t === 'boss') storyAdvance(); else if (sst.t === 'kill' && ++s.sk >= sst.n) storyAdvance(); }
       gainXp(xp); markDirty(m.K.boss);
     }
   }
   function mobAttack(m, t) {
     m.atkCd = m.K.cd; m.n++; const dmg = Math.round(mobDmg(m.k, m.l) * (0.9 + Math.random() * 0.2)); let ev;
-    if (m.K.boss && m.n % 3 === 0) ev = ['mz', ME.id, m.id, r1(t.x), r1(t.z), 5.5, Math.round(dmg * 1.5), 1.1];
-    else if (m.K.ranged) { const ax = t.x - m.x, az = t.z - m.z, l = Math.hypot(ax, az) || 1; ev = ['mp', ME.id, m.id, r1(m.x), r1(m.z), r2(ax / l), r2(az / l), dmg]; }
+    if (m.K.boss && m.n % 3 === 0) {
+      const sp = m.K.sp, evs = [], rage = m.hp < m.mhp * 0.5, Z = (x, z, r, k, tm) => evs.push(['mz', ME.id, m.id, r1(x), r1(z), r, Math.round(dmg * k), tm]);
+      const vol = n => { const b = Math.atan2(t.x - m.x, t.z - m.z); for (let i = 0; i < n; i++) { const a = b + (i - (n - 1) / 2) * 0.3; evs.push(['mp', ME.id, m.id, r1(m.x), r1(m.z), r2(Math.sin(a)), r2(Math.cos(a)), dmg]); } };
+      const rain = n => { Z(t.x, t.z, 4.6, 1.4, 1.1); for (let i = 1; i < n; i++) { const a = Math.random() * 6.28, d = 4 + Math.random() * 6; Z(t.x + Math.cos(a) * d, t.z + Math.sin(a) * d, 4.2, 1.3, 1.1 + i * 0.22); } };
+      if (sp === 'nova') Z(m.x, m.z, rage ? 10 : 8, 1.6, 1.5);
+      else if (sp === 'volley') vol(rage ? 5 : 3);
+      else if (sp === 'rain') rain(rage ? 5 : 3);
+      else if (sp === 'void') { if (m.n % 6 === 0) { Z(m.x, m.z, 11, 1.7, 1.7); vol(7); } else rain(rage ? 6 : 4); }
+      else { Z(t.x, t.z, 5.5, 1.5, 1.1); if (rage) Z(m.x, m.z, 7, 1.3, 1.6); }
+      for (const e of evs) { Net.ev(e); onEvent(e, true); } return;
+    }
+    if (m.K.ranged) { const ax = t.x - m.x, az = t.z - m.z, l = Math.hypot(ax, az) || 1; ev = ['mp', ME.id, m.id, r1(m.x), r1(m.z), r2(ax / l), r2(az / l), dmg]; }
     else ev = ['ma', ME.id, m.id, t.id, dmg];
     Net.ev(ev); onEvent(ev, true);
   }
@@ -448,7 +480,7 @@
   function nearNpc() { let b = null, bd = 3.6; for (const o of npcs) { const d = Math.hypot(o.n.x - ME.x, o.n.z - ME.z); if (d < bd) { bd = d; b = o.n; } } if (!b) for (const o of chests) if (o.m && chestReady(o.c) && Math.hypot(o.c.x - ME.x, o.c.z - ME.z) < 2.8) return { id: 'chest', n: 'Сундук', chest: o.c, x: o.c.x, z: o.c.z }; return b; }
 
   /* ---------- окна ---------- */
-  function openPanel(k) { S.panel = k; $('panel').classList.remove('hidden'); joy.x = joy.y = 0; held.atk = false; renderPanel(); }
+  function openPanel(k) { S.panel = k; $('scard').classList.remove('on'); $('panel').classList.remove('hidden'); joy.x = joy.y = 0; held.atk = false; renderPanel(); }
   function closePanel() { S.panel = null; $('panel').classList.add('hidden'); }
   function row(ic, title, sub, btn, act, dis) { return '<div class="row"><div class="ic">' + ic + '</div><div class="tx"><b>' + title + '</b>' + sub + '</div>' + (btn ? '<button class="' + (dis ? '' : 'gold') + '" data-act="' + act + '"' + (dis ? ' disabled' : '') + '>' + btn + '</button>' : '') + '</div>'; }
   function renderPanel() {
@@ -488,16 +520,20 @@
       [['💪', 'Сила', '+4% к урону'], ['❤️', 'Живучесть', '+5% к здоровью'], ['🔷', 'Дух', '+5% к мане и её восстановлению']].forEach((x, i) => { const pr = statPrice(s.st[i]); b += row(x[0], x[1] + ' · ' + s.st[i], x[2], fmt(pr) + ' 💰', 'st' + i, can(pr)); });
       b += '<div class="hd">Другой герой</div>' + row(h.ic, 'Сменить героя', 'Уровень, золото и снаряжение останутся. Стоит 300 💰', 'Выбрать', 'hero', false);
     } else if (k === 'guard') {
-      t = '❗ Страж Рен'; const q = s.q;
+      t = '❗ Страж Рен'; const q = s.q, sst = storyStep();
+      if (sst) b += '<div class="hd">' + esc(sst.ch) + '</div>' + (sst.t === 'talk' ? row('📖', 'Сюжет', esc(sst.o), 'Говорить', 'plot', false) : row('🧭', 'Цель', esc(sst.o) + (sst.t === 'kill' ? ' (' + s.sk + '/' + sst.n + ')' : '') + '<br>Жёлтая метка на карте покажет дорогу.', '', '', false));
+      else b += '<div class="hd">Легенда завершена 👑</div><div class="sub">Владыка Бездны будет возвращаться — собирай друзей и бей его снова ради добычи.</div>';
       if (q) b += row('📌', 'Задание: ' + esc(MOBS[q.k].n) + ' × ' + q.need, 'Убито: <em>' + q.have + ' из ' + q.need + '</em><br>Награда: ' + q.gold + ' 💰 и ' + q.xp + ' опыта', 'Другое', 'quest', false);
       b += '<div class="hd">Бои с игроками</div><div class="seg"><button data-act="pvp1" class="' + (s.pvp ? 'on' : '') + '">⚔ Сражаюсь с игроками</button><button data-act="pvp0" class="' + (s.pvp ? '' : 'on') + '">🕊 Мирный режим</button></div><div class="sub">В деревне никто никого не может ранить. Режим меняется только здесь.</div>';
       b += '<div class="hd">Земли вокруг</div><div class="sub" style="text-align:left">Запад — Шепчущий лес. Восток — Золотые пески. Север — Ледяные пики. Юг — Пепельные земли. В каждой земле есть своя деревня с кузнецом, торговцем и путевым камнем. Чем дальше от Тихой Гавани, тем сильнее монстры. По миру спрятаны сундуки 📦. Погибнешь — потеряешь всё золото, так что трать его вовремя. На краю каждой земли живёт босс 👑 — на него лучше идти вместе.</div>';
+    } else if (k === 'story') {
+      const dl = S.dlg || { t: '', lines: [] }; t = '📖 ' + esc(dl.t); b = dl.lines.map((x, i) => i === 0 ? '<div class="hd">' + esc(x) + '</div>' : '<div class="say">' + esc(x) + '</div>').join('') + '<div class="seg"><button class="gold" data-act="plotok">Я готов!</button></div>';
     } else if (k === 'menu') {
       t = h.ic + ' ' + esc(Store.login);
       b += '<div class="stat"><div><span>Герой</span><b>' + esc(h.n) + '</b></div><div><span>Уровень</span><b>' + s.lv + '</b></div><div><span>Опыт</span><b>' + fmt(s.xp) + ' / ' + fmt(xpNeed(s.lv)) + '</b></div><div><span>Урон</span><b>' + Math.round(ME.pw) + '</b></div><div><span>Здоровье</span><b>' + ME.mhp + '</b></div><div><span>Защита</span><b>' + Math.round(ME.def * 100) + '%</b></div><div><span>Монстров убито</span><b>' + s.kills + '</b></div><div><span>Побед над игроками</span><b>' + s.pk + '</b></div></div>';
       b += '<div class="sub">' + (Store.cloud ? '☁️ Прогресс сохраняется на сервере' : '📱 Сейчас прогресс хранится только на этом устройстве') + ' · ' + (Net.up ? '🟢 в сети' : '🔴 нет связи с миром') + '</div>';
       b += '<div class="hd">Графика</div><div class="seg">' + [['low', 'Простая'], ['med', 'Средняя'], ['high', 'Красивая']].map(q => '<button data-act="q' + q[0] + '" class="' + (GFX.q === q[0] ? 'on' : '') + '">' + q[1] + '</button>').join('') + '</div>';
-      b += '<div class="seg"><button data-act="fs">⛶ Во весь экран</button><button data-act="mus">' + (AU.mus ? '🎵 Музыка: вкл' : '🔇 Музыка: выкл') + '</button><button data-act="help">❔ Как играть</button></div><button data-act="logout">Выйти из аккаунта</button>';
+      b += '<div class="seg"><button data-act="fs">⛶ Во весь экран</button><button data-act="zin">🔍 Камера ближе</button><button data-act="zout">🔭 Камера дальше</button><button data-act="mus">' + (AU.mus ? '🎵 Музыка: вкл' : '🔇 Музыка: выкл') + '</button><button data-act="help">❔ Как играть</button></div><button data-act="logout">Выйти из аккаунта</button>';
     } else if (k === 'help') {
       t = '❔ Как играть';
       b += '<div class="sub" style="text-align:left;font-size:13.5px;line-height:1.5;color:#e6e0f0">🕹 Слева — джойстик, справа — удар ⚔️ и три способности. На компьютере: WASD, мышь или Пробел — атака, 1 2 3 — способности, 4 — руна, F — зелье, E — говорить и открывать сундуки.<br><br>⚔ Убивай монстров — получай опыт и золото. За золото у кузнеца покупай оружие и броню, у наставника открывай и усиливай способности, у алхимика бери зелья. У зверолова можно завести питомца, у чародейки — изучить руну. С монстров и из сундуков 📦 падают трофеи — продавай их торговцу.<br><br>💀 При смерти теряется всё золото (трофеи остаются), поэтому не носи много — трать.<br><br>🗺 Чем дальше от деревни, тем сильнее монстры. Цвет имени подскажет: красный — опасно, жёлтый — по силам, серый — слабый.<br><br>👥 Все игроки в одном мире. Монстров можно бить вместе — награду получит каждый, кто попал. Вне деревни игроки могут сражаться друг с другом, если оба не в мирном режиме.</div><button data-act="menu">Назад</button>';
@@ -520,6 +556,9 @@
     else if (a.slice(0, 2) === 'st') { const i = +a[2]; if (pay(statPrice(s.st[i]))) { s.st[i]++; const f = ME.hp / ME.mhp; recalc(); ME.hp = ME.mhp * f; } }
     else if (a === 'hero') { closePanel(); showPick('change'); return; }
     else if (a === 'quest') { s.q = newQuest(s.lv, Math.random); }
+    else if (a === 'plot') { const st = storyStep(); if (st && st.t === 'talk') { S.dlg = { t: st.ch, lines: st.say }; S.panel = 'story'; } }
+    else if (a === 'plotok') { closePanel(); const st = storyStep(); if (st && st.t === 'talk') storyAdvance(); return; }
+    else if (a === 'zin' || a === 'zout') { Store.LS.set('adv_zoom', GFX.zoom(a === 'zin' ? 0.88 : 1.14)); }
     else if (a === 'pvp1' || a === 'pvp0') { s.pvp = a === 'pvp1' ? 1 : 0; toast(s.pvp ? 'Теперь ты сражаешься с игроками вне деревни' : 'Мирный режим: игроки не могут ранить тебя, а ты их'); }
     else if (a[0] === 'q' && a.length > 1 && a !== 'quest') { Store.LS.set('adv_q', a.slice(1)); Store.saveLocal(s); Store.saveCloud(s, true); toast('Перезапускаю игру с новой графикой…'); setTimeout(() => location.reload(), 700); return; }
     else if (a === 'fs') { fsToggle(); return; }
@@ -532,6 +571,7 @@
   /* ---------- HUD ---------- */
   let mapImg = null, mmT = 0; const hc = {};
   function setTxt(id, v) { if (hc[id] !== v) { hc[id] = v; $(id).textContent = v; } }
+  let stoT = 0;
   function hud(dt) {
     const s = S.save, h = HERO[s.cls];
     const w = (id, f) => { const v = Math.round(clamp(f, 0, 1) * 100) + '%'; if (hc[id] !== v) { hc[id] = v; $(id).firstElementChild.style.width = v; } };
@@ -544,6 +584,8 @@
     h.ab.forEach((a, i) => { const b = $('bA' + (i + 1)); cd('bA' + (i + 1), ME.cds[i + 1], a.cd); const lk = s.ab[i] < 1, nm = !lk && ME.mp < a.mp, key = (lk ? 'L' : '') + (nm ? 'M' : ''); if (hc['k' + i] !== key) { hc['k' + i] = key; b.classList.toggle('lock', lk); b.classList.toggle('nomp', nm); b.lastElementChild.textContent = lk ? '🔒' : ''; } });
     const n = S.panel ? null : nearNpc(), ak = n ? n.n + n.x : ''; if (hc.act !== ak) { hc.act = ak; const b = $('bAct'); b.classList.toggle('hidden', !n); if (n) b.textContent = (n.chest ? '📦 Открыть сундук' : n.way ? '🌀 Путевой камень' : '💬 ' + n.n.split(' ')[0]) + (TOUCH ? '' : ' (E)'); }
     const vz = villageAt(ME.x, ME.z, 1), z = vz ? vz.id : biomeAt(ME.x, ME.z); if (z !== lastZone) { lastZone = z; const nm = vz ? vz.n : BIOMES[z].n; setTxt('zone', nm); banner(nm, vz ? 'Деревня · здесь безопасно' : 'Монстры ' + lvlAt(ME.x, ME.z) + '+ уровня'); if (vz) { if (s.vis.indexOf(vz.id) < 0) { s.vis.push(vz.id); toast('Открыта деревня «' + vz.n + '». Теперь сюда можно переноситься через путевой камень'); SFX.lvl(); } if (s.home !== vz.id) { s.home = vz.id; markDirty(true); } } }
+    const sst = storyStep(); if (sst && sst.t === 'visit' && vz && vz.id === sst.v) storyAdvance();
+    stoT -= dt; if (stoT <= 0) { stoT = 0.5; const st2 = storyStep(), tg = st2 && storyTarget(); let tx = st2 ? '<b>' + esc(st2.ch.split('.')[0]) + ':</b> ' + esc(st2.o) + (st2.t === 'kill' ? ' (' + s.sk + '/' + st2.n + ')' : '') : '<b>Легенда завершена 👑</b>'; if (tg) { const dx = tg.x - ME.x, dz = tg.z - ME.z, dd = Math.hypot(dx, dz); S.stg = tg; if (dd > 14) tx += ' <i>' + DIRS[Math.round(Math.atan2(dx, -dz) / (Math.PI / 4) + 8) % 8] + ' ' + Math.round(dd) + ' м</i>'; } else S.stg = null; if (hc.st !== tx) { hc.st = tx; $('story').innerHTML = tx; } }
     const q = s.q, qs = q ? '<b>Задание:</b> ' + esc(MOBS[q.k].n) + ' ' + q.have + '/' + q.need : ''; if (hc.q !== qs) { hc.q = qs; $('quest').innerHTML = qs; $('quest').classList.toggle('hidden', !q); }
     setTxt('online', (Net.up ? '🟢 ' : '🔴 ') + 'игроков: ' + (others.size + 1));
     mmT -= dt; if (mmT <= 0) { mmT = 0.25; drawMap(); }
@@ -554,6 +596,7 @@
     x.clearRect(0, 0, n, n); x.save(); x.beginPath(); x.arc(n / 2, n / 2, n / 2, 0, 7); x.clip(); x.imageSmoothingEnabled = true; x.drawImage(mapImg, 0, 0, n, n);
     x.fillStyle = '#ff4a4a'; for (const m of mobs) { if (m.st === 3) continue; if (m.K.boss) { x.font = '16px serif'; x.textAlign = 'center'; x.fillText('👑', f(m.hx), f(m.hz) + 5); x.fillStyle = '#ff4a4a'; } else if (Math.abs(m.x - ME.x) < 60 && Math.abs(m.z - ME.z) < 60) x.fillRect(f(m.x) - 1.5, f(m.z) - 1.5, 3, 3); }
     x.font = '15px serif'; x.textAlign = 'center'; for (const v of VILLAGES) if (S.save.vis.indexOf(v.id) >= 0) x.fillText('🏠', f(v.x), f(v.z) + 5);
+    if (S.stg) { const k = 0.5 + 0.5 * Math.sin(S.rt * 5); x.strokeStyle = '#ffe06a'; x.lineWidth = 3; x.beginPath(); x.arc(f(S.stg.x), f(S.stg.z), 7 + k * 5, 0, 7); x.stroke(); x.fillStyle = '#ffe06a'; x.beginPath(); x.arc(f(S.stg.x), f(S.stg.z), 3, 0, 7); x.fill(); }
     for (const p of others.values()) { x.fillStyle = '#4ad0ff'; x.beginPath(); x.arc(f(p.x), f(p.z), 4, 0, 7); x.fill(); x.strokeStyle = '#04243a'; x.lineWidth = 1.5; x.stroke(); }
     x.translate(f(ME.x), f(ME.z)); x.rotate(-ME.rot + Math.PI); x.fillStyle = '#fff'; x.strokeStyle = '#000'; x.lineWidth = 2; x.beginPath(); x.moveTo(0, -8); x.lineTo(6, 6); x.lineTo(0, 3); x.lineTo(-6, 6); x.closePath(); x.stroke(); x.fill(); x.restore();
   }
@@ -596,6 +639,7 @@
     window.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { mouse.x = e.clientX; mouse.y = e.clientY; } });
     window.addEventListener('pointerup', e => { if (e.pointerType === 'mouse' && held.mouse) { held.atk = false; held.mouse = false; } });
     window.addEventListener('contextmenu', e => e.preventDefault());
+    window.addEventListener('wheel', e => { if (S.phase === 'play' && !S.panel) Store.LS.set('adv_zoom', GFX.zoom(e.deltaY > 0 ? 1.08 : 0.93)); }, { passive: true });
     const flush = () => { if (S.save && ME) { Store.saveLocal(S.save); Store.beacon(S.save); } };
     document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); }); window.addEventListener('pagehide', () => { if (ME) Net.ev(['bye', ME.id]); flush(); });
   }
@@ -619,6 +663,7 @@
   function boot() {
     if (!window.THREE) { $('loadT').textContent = 'Не загрузилась графика. Проверь интернет и обнови страницу.'; return; }
     try { GFX.init($('cv'), Store.LS.get('adv_q', TOUCH ? 'med' : 'high')); } catch (e) { $('loadT').textContent = 'Устройство не смогло запустить 3D-графику: ' + e.message; return; }
+    try { GFX.zoom(+Store.LS.get('adv_zoom', 0.9) || 0.9, true); } catch (e) {}
     buildNpcs(); initMobs(); bindUI(); requestAnimationFrame(frame); $('load').classList.add('hidden'); showAuth();
   }
   window.__adv = { S, get ME() { return ME; }, others, mobs, chests, useSpot, recalc, get isHost() { return isHost; }, tryCast, openPanel, panelAct };

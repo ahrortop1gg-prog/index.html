@@ -18,6 +18,9 @@ const GFX = (function () {
       case 'cyl6': g = new T.CylinderGeometry(1, 1, 1, 6); break;
       case 'cylT': g = new T.CylinderGeometry(0.72, 1, 1, 14); break;
       case 'cylV': g = new T.CylinderGeometry(1, 0.78, 1, 14); break;
+      case 'limb': g = new T.CylinderGeometry(1, 0.78, 1, 10); break;
+      case 'torso': g = new T.LatheGeometry([[0.1, -0.08], [0.165, -0.02], [0.185, 0.06], [0.172, 0.17], [0.16, 0.26], [0.185, 0.38], [0.212, 0.5], [0.205, 0.58], [0.15, 0.65], [0.075, 0.7], [0.001, 0.71]].map(p => new T.Vector2(p[0], p[1])), 18); break;
+      case 'skirt': g = new T.LatheGeometry([[0.168, 0.02], [0.19, -0.2], [0.225, -0.55], [0.27, -1]].map(p => new T.Vector2(p[0], p[1])), 18); break;
       case 'cone': g = new T.ConeGeometry(1, 1, 12); break;
       case 'cone6': g = new T.ConeGeometry(1, 1, 6); break;
       case 'cone4': g = new T.ConeGeometry(1, 1, 4); g.rotateY(Math.PI / 4); break;
@@ -41,6 +44,7 @@ const GFX = (function () {
     return (MAT[k] = m);
   }
   function shade(c, f) { const k = new T.Color(c); k.multiplyScalar(f); return k.getHex(); }
+  function geo_(n) { return geo(n); }
   function P(par, g, m, sx, sy, sz, x, y, z, rx, ry, rz) {
     const o = new T.Mesh(geo(g), m); o.scale.set(sx, sy, sz); o.position.set(x || 0, y || 0, z || 0);
     if (rx || ry || rz) o.rotation.set(rx || 0, ry || 0, rz || 0); o.castShadow = true; par.add(o); return o;
@@ -76,7 +80,7 @@ const GFX = (function () {
     sun = new T.DirectionalLight(0xfff2d8, 1); scene.add(sun); scene.add(sun.target);
     if (Q.sh) { sun.castShadow = true; sun.shadow.mapSize.set(Q.sh, Q.sh); const c = sun.shadow.camera; c.left = c.bottom = -38; c.right = c.top = 38; c.near = 5; c.far = 170; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.06; }
     if (Q.env) buildEnv();
-    buildSky(); buildTerrain(); buildGrass(); buildProps(); buildVillage(); buildOutposts(); buildFx(); buildPedestal();
+    buildSky(); buildTerrain(); buildGrass(); buildProps(); buildVillage(); buildOutposts(); buildLandmarks(); buildFx(); buildPedestal();
     if (Q.post) buildPost();
     resize(); window.addEventListener('resize', resize);
   }
@@ -121,6 +125,7 @@ const GFX = (function () {
   function envPhase() { if (todFix != null) return todFix; const p = (Date.now() / 1000 % 600) / 600; return p < 0.72 ? Math.PI * p / 0.72 : Math.PI + Math.PI * (p - 0.72) / 0.28; }
   function updateEnv(dt, px, pz, time) {
     const ang = envPhase(), sh = Math.sin(ang);
+    for (const o of SPIN) o.rotation.z += dt * o.userData.sp;
     dayF = sstep(-0.1, 0.22, sh); const dusk = clamp(1 - Math.abs(sh) / 0.3, 0, 1) * 0.7;
     C1.setHex(0x060a22).lerp(C2.setHex(0x2f7fe0), dayF).lerp(C2.setHex(0x4a4a90), dusk * 0.6);
     skyMat.uniforms.top.value.copy(C1);
@@ -320,7 +325,7 @@ const GFX = (function () {
   /* ================= герои ================= */
   function weapon(par, kind, tier) {
     const tc = tierCol(tier), blade = mat(tc, { m: 0.85, r: 0.25, e: tc, ei: tier > 3 ? 0.35 : 0.05 }), wd = mat(0x6a4a2a), gold = mat(0xd8b040, { m: 0.85, r: 0.3 }), orb = mat(tc, { e: tc, ei: 1.1, r: 0.2 });
-    const g = G(par, 0, -0.62, 0.05); g.rotation.x = -1.25;
+    const g = G(par, 0, par.userData.wy != null ? par.userData.wy : -0.62, 0.04); g.rotation.x = -1.25;
     switch (kind) {
       case 'sword': P(g, 'box', blade, 0.11, 1.0, 0.035, 0, 0.62, 0); P(g, 'cone4', blade, 0.078, 0.2, 0.025, 0, 1.22, 0); P(g, 'box', gold, 0.36, 0.07, 0.09, 0, 0.1, 0); P(g, 'cyl6', wd, 0.04, 0.24, 0.04, 0, -0.04, 0); break;
       case 'katana': P(g, 'box', blade, 0.07, 1.2, 0.03, 0, 0.7, 0); P(g, 'cyl', gold, 0.1, 0.03, 0.1, 0, 0.1, 0); P(g, 'cyl6', mat(0x1e2230), 0.04, 0.3, 0.04, 0, -0.06, 0); break;
@@ -333,30 +338,184 @@ const GFX = (function () {
       case 'wand': P(g, 'cyl6', mat(0xf4ead8), 0.03, 0.6, 0.03, 0, 0.3, 0); P(g, 'ico', orb, 0.13, 0.13, 0.13, 0, 0.68, 0).castShadow = false; break;
       case 'scythe': g.rotation.x = -0.35; P(g, 'cyl6', mat(0x2a2030), 0.045, 2.2, 0.045, 0, 0.6, 0); P(g, 'arc', blade, 0.7, 0.7, 2.6, 0.0, 1.0, 0.68, 0, Math.PI / 2, 0); break;
       case 'bow': { const b = P(g, 'arc', wd, 0.75, 0.75, 1.2, 0, 0.3, 0.1, 0, Math.PI / 2, Math.PI / 2); b.material = mat(tc, { r: 0.6, e: tc, ei: tier > 3 ? 0.3 : 0 }); P(g, 'cyl6', mat(0xf4f4f4), 0.01, 1.5, 0.01, 0, 0.3, 0.1); break; }
-      default: for (const s of [0]) P(g, 'sph', orb, 0.16, 0.16, 0.16, 0, 0.02, 0).castShadow = false;
+      default: P(g, 'sph', mat(tc, { e: tc, ei: 0.9, r: 0.3, o: 0.55 }), 0.085, 0.085, 0.085, 0, 0.0, 0).castShadow = false;
     }
     return g;
   }
-  function mkHero(L, tier) {
-    const g = new T.Group(), body = G(g), H = L.h || 1, W = L.w || 1, hs = L.head || 1, u = g.userData = { kind: 'hero', legs: [], arms: [], wings: [], hover: L.hover || 0, H };
-    const fl = !!L.rocky, skin = mat(L.skin, { f: fl, r: fl ? 1 : 0.65 }), cb = mat(L.body, { m: L.metal ? 0.7 : 0, r: L.metal ? 0.35 : (fl ? 1 : 0.75), f: fl }), ca = mat(L.acc, { r: 0.6 }), hair = mat(L.hair, { r: 0.85 }), drk = mat(0x241c18);
-    for (const sx of [-1, 1]) { const lg = G(body, sx * 0.17 * W, 0.72, 0); P(lg, 'cyl', L.robe ? cb : mat(shade(L.body, 0.72), { f: fl }), 0.125 * W, 0.6, 0.125 * W, 0, -0.32, 0); P(lg, 'box', L.rocky ? cb : drk, 0.23 * W, 0.15, 0.36, 0, -0.65, 0.06); u.legs.push(lg); }
-    const tor = G(body, 0, 0, 0); u.tor = tor;
-    if (L.robe) { P(tor, 'cylT', cb, 0.46 * W, 1.02, 0.42 * W, 0, 0.78, 0); P(tor, 'cyl', ca, 0.37 * W, 0.08, 0.34 * W, 0, 0.98, 0); P(tor, 'cyl', ca, 0.47 * W, 0.07, 0.43 * W, 0, 0.31, 0); }
-    else { P(tor, L.rocky ? 'ico' : 'cylV', cb, 0.38 * W, L.rocky ? 0.46 : 0.68, 0.3 * W, 0, 1.08, 0); P(tor, 'cyl', ca, 0.31 * W, 0.1, 0.25 * W, 0, 0.78, 0); }
-    if (L.belly) P(tor, 'sph', mat(L.belly), 0.26 * W, 0.3, 0.14, 0, 1.02, 0.2);
-    if (L.metal) { for (const sx of [-1, 1]) P(tor, 'sph', ca, 0.19, 0.15, 0.19, sx * 0.44 * W, 1.42, 0); P(tor, 'box', ca, 0.2, 0.26, 0.05, 0, 1.15, 0.3 * W); }
-    if (L.rocky) { for (const sx of [-1, 1]) P(tor, 'ico', cb, 0.3, 0.26, 0.3, sx * 0.5 * W, 1.42, 0); P(tor, 'ico', ca, 0.16, 0.1, 0.16, 0.2, 1.5, -0.2); P(tor, 'ico', ca, 0.12, 0.08, 0.12, -0.3, 1.3, 0.24); }
-    if (L.leafy) for (let k = 0; k < 4; k++) P(tor, 'ico', mat(0x4f9a3a, { f: 1 }), 0.17, 0.12, 0.17, Math.cos(k * 1.6) * 0.4, 1.42, Math.sin(k * 1.6) * 0.3);
-    if (L.collar) for (const sx of [-1, 1]) P(tor, 'cone4', mat(L.cape || 0x8a1420), 0.16, 0.4, 0.1, sx * 0.24, 1.6, -0.12, 0, 0, sx * -0.3);
-    if (L.scarf) { P(tor, 'cyl', mat(L.scarf), 0.22, 0.14, 0.2, 0, 1.5, 0); u.scarf = P(tor, 'box', mat(L.scarf), 0.12, 0.6, 0.04, 0.16, 1.25, -0.26, 0.3); }
-    if (L.cape) { const cp = G(tor, 0, 1.44, -0.24 * W); P(cp, 'box', mat(L.cape, { ds: 1, r: 0.9 }), 0.72 * W, 1.05, 0.04, 0, -0.52, 0); cp.rotation.x = 0.14; u.cape = cp; }
-    for (const sx of [-1, 1]) { const ar = G(body, sx * (0.38 * W + 0.09), 1.36, 0); P(ar, 'cyl', cb, 0.1 * W, 0.5, 0.1 * W, 0, -0.26, 0); P(ar, 'sph', L.rocky ? cb : skin, 0.12 * W, 0.12 * W, 0.12 * W, 0, -0.58, 0); ar.rotation.z = sx * 0.12; u.arms.push(ar); }
-    if (L.shield) { const sh = G(u.arms[0], -0.12, -0.42, 0.12); P(sh, 'cyl', mat(L.acc, { m: 0.85, r: 0.4 }), 0.36, 0.06, 0.36, 0, 0, 0, 0, 0, Math.PI / 2); P(sh, 'cyl', mat(0xd8b040, { m: 0.85, r: 0.3 }), 0.14, 0.08, 0.14, -0.01, 0, 0, 0, 0, Math.PI / 2); }
-    u.wp = weapon(u.arms[1], L.weapon, tier || 0);
-    if (L.weapon === 'none') weapon(u.arms[0], 'none', tier || 0);
+  // слить неподвижные детали одной группы в один меш на материал — меньше отрисовок
+  const _nm = new T.Matrix3(), _pp = new T.Vector3();
+  function optimize(root) {
+    const groups = []; root.traverse(o => { if (o.isGroup || o.isBone) groups.push(o); });
+    for (const gp of groups) {
+      const by = new Map();
+      for (const c of gp.children) if (c.isMesh && !c.isSkinnedMesh && !c.children.length && !c.userData.keep && !Array.isArray(c.material) && !c.material.transparent && c.scale.x * c.scale.y * c.scale.z > 0) { let a = by.get(c.material); if (!a) by.set(c.material, a = []); a.push(c); }
+      for (const [m, list] of by) {
+        if (list.length < 2) continue; let n = 0, o = 0, cast = false; const parts = [];
+        for (const c of list) { c.updateMatrix(); const g0 = c.geometry.index ? (c.geometry._ni || (c.geometry._ni = c.geometry.toNonIndexed())) : c.geometry; parts.push([c, g0]); n += g0.attributes.position.count; }
+        const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3);
+        for (const [c, g0] of parts) { const p = g0.attributes.position, nn = g0.attributes.normal; _nm.getNormalMatrix(c.matrix); for (let i = 0; i < p.count; i++) { _pp.fromBufferAttribute(p, i).applyMatrix4(c.matrix); pos[o] = _pp.x; pos[o + 1] = _pp.y; pos[o + 2] = _pp.z; _pp.fromBufferAttribute(nn, i).applyMatrix3(_nm).normalize(); nor[o] = _pp.x; nor[o + 1] = _pp.y; nor[o + 2] = _pp.z; o += 3; } cast = cast || c.castShadow; gp.remove(c); }
+        const bg = new T.BufferGeometry(); bg.setAttribute('position', new T.BufferAttribute(pos, 3)); bg.setAttribute('normal', new T.BufferAttribute(nor, 3)); const mm = new T.Mesh(bg, m); mm.castShadow = cast; mm.userData.own = 1; gp.add(mm);
+      }
+    }
+  }
+  /* ================= герои из моделей Блендера (js/models.js) ================= */
+  const MD = (typeof window !== 'undefined' && window.ADV_MODELS) || null; let MDB = null, HMAT = null; const HGEO = {};
+  function mdInit() {
+    if (MDB) return; const s = atob(MD.bin), n = s.length, u = new Uint8Array(n); for (let i = 0; i < n; i++) u[i] = s.charCodeAt(i);
+    MDB = { dv: new DataView(u.buffer), io: MD.vlen, co: MD.vlen + MD.ilen }; MD.bin = null;
+  }
+  function heroMats() {
+    if (HMAT) return HMAT;
+    return (HMAT = [std({ vertexColors: true, roughness: 0.74, metalness: 0, skinning: true }), std({ vertexColors: true, roughness: 0.34, metalness: Q.env ? 0.85 : 0.35, skinning: true }), new T.MeshBasicMaterial({ vertexColors: true, skinning: true })]);
+  }
+  // какие детали надеты: [имя, слот цвета, металл?, деталь головы?]
+  function outfit(L) {
+    const bt = L.fem ? 'f' : 'm', o = [], cv = MD.cov; let worn = 0;
+    const B = (n, sl, m) => { o.push([n + '_' + bt, sl, m, 0]); const k = cv.indexOf(n); if (k >= 0) worn |= 1 << k; }, H = (n, sl) => o.push([n, sl, null, 1]);
+    if (L.rocky) { o.push(['rock_body_m', null, null, 0], ['shards_m', null, null, 0]); H('rock_head'); H('glow_eyes'); return { bt: 'm', o, worn: 0, nobody: 1 }; }
+    if (L.nude) B('belly');
+    else if (L.metal) { B('cuirass'); B('pauldrons'); B('pants'); B('boots', 9, 1); B('bracers', 13, 1); B('gloves', 9, 1); B('skirt', 13, 1); B('belt'); B('buckle'); }
+    else if (L.robe) { B('shirt_l'); B('robe'); B('hem'); B('belt'); B('buckle'); B('boots'); B('pants', 1); }
+    else if (L.bare) { B('pants'); B('boots'); B('bracers'); B('belt'); B('buckle'); B('loin'); }
+    else { B('shirt_s'); B('pants'); B('boots'); B('bracers'); B('belt'); B('buckle'); B('skirt'); }
+    if (L.scarf) B('scarf'); if (L.collar) B('collar'); if (L.leafy) B('pauldrons', 26, 0);
+    const hk = L.snout ? 'drg' : L.ears === 'cat' ? 'cat' : L.ears === 'goblin' ? 'gob' : L.tusks ? 'orc' : L.skull ? 'skull' : L.fem ? 'f' : 'm', hat = L.hat;
+    H('head_' + hk);
+    if (hk === 'm' || hk === 'f' || hk === 'orc') {
+      const e = hk === 'f' ? 'f' : 'm';
+      if (L.eyes) H('glow_eyes'); else { H('eyes_' + e); H('iris_' + e); H('lids_' + e); }
+      if (!L.mask) H(hk === 'f' ? 'lips_f' : 'lips'); if (hk === 'f') H('lash');
+      if (hat !== 'helmet') H(hk === 'f' ? 'brows_f' : 'brows');
+    } else if (hk === 'gob') { if (L.eyes) H('glow_eyes'); else { H('eyes_gob'); H('iris_gob'); H('lids_gob'); } H('brows'); }
+    else if (hk === 'cat') { H('eyes_cat'); H('iris_cat'); H('nose_cat'); H('muzzle'); }
+    else if (hk === 'drg') H('glow_eyes');
+    else if (hk === 'skull') { H('glow_eyes'); H('teeth'); }
+    if (L.tusks) H('tusks'); if (L.ears === 'elf') H('ear_elf');
+    if (L.hood) H('hood');
+    else if (hat === 'helmet') { H('helmet'); H('crest'); if (L.fem) H('hair_long'); }
+    else if (hat === 'horned') { H('horned'); H('helm_horns'); }
+    else {
+      if (L.mask) H('mask');
+      if (L.mohawk) H('mohawk');
+      else if (!L.bald && (hk === 'm' || hk === 'f' || L.longhair)) H(L.longhair ? 'hair_long' : L.slick ? 'hair_slick' : 'hair_short');
+      if (hat === 'wizard') { H('wizard'); H('hatband'); }
+      if (hat === 'crown') H('crown');
+      if (hat === 'tricorn') { H('tricorn'); H('skullbadge'); }
+      if (hat === 'feathers') { H('headband'); H('feathers'); }
+    }
+    if (L.beard) H(L.bigbeard ? 'bigbeard' : 'beard');
+    if (L.horns) H(L.wings === 'bat' && !L.hover ? 'horns_big' : 'horns'); if (L.antlers) H('antlers');
+    return { bt, o, worn, nobody: 0 };
+  }
+  const _hc = new T.Color();
+  function lin(hex, k) { _hc.setHex(hex); k = k == null ? 1 : k; return [_hc.r * k, _hc.g * k, _hc.b * k]; }
+  function palette(L) {
+    const sk = lin(L.skin), red = lin(0xa03030), ey = lin(L.eyes || 0xffd24a, 1.7);
+    return [sk, lin(L.body), lin(L.body, 0.5), lin(0x3a2a20), lin(L.acc), lin(L.hair), lin(0xf4f0ea), lin(L.iris || 0x2a1c14, L.iris ? 0.55 : 1), [sk[0] * 0.72 + red[0] * 0.28, sk[1] * 0.72 + red[1] * 0.28, sk[2] * 0.72 + red[2] * 0.28],
+      lin(L.body), lin(0xd8b040), lin(0x2a201a), lin(0xf4ead8), lin(L.acc), ey, lin(L.belly || 0xffffff), lin(L.mohawk || 0), lin(L.beard || 0), lin(L.hood || L.mask || 0), lin(L.horns > 1 ? L.horns : 0x8a6a4a),
+      lin(0xbfe6ff), lin(0x1a1a22), lin(L.acc), lin(L.body, 0.72), lin(L.scarf || 0), lin(L.cape || 0x8a1420), lin(0x4f9a3a)];
+  }
+  function heroGeo(L) {
+    const key = JSON.stringify(L); if (HGEO[key]) return HGEO[key];
+    mdInit(); const of = outfit(L), W = L.w || 1, WZ = 1 + (W - 1) * 0.5, hs = (L.head || 1) * 1.16, hj = MD.J[of.bt][3], pal = palette(L), dv = MDB.dv, k = 1 / MD.s;
+    const list = of.nobody ? [] : [['body_' + of.bt, null, null, 0]]; for (const it of of.o) if (MD.parts[it[0]]) list.push(it);
+    let nv = 0; for (const it of list) nv += MD.parts[it[0]][1];
+    const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), si = new Uint16Array(nv * 4), sw = new Float32Array(nv * 4), tri = [[], [], []]; let vo = 0;
+    for (const it of list) {
+      const p = MD.parts[it[0]], c = pal[it[1] != null ? it[1] : p[4]] || pal[0], grp = (p[5] & 2) ? 2 : (it[2] != null ? it[2] : (p[5] & 1)), hd = it[3];
+      for (let i = 0; i < p[1]; i++) {
+        const b = p[0] + i * 16, o3 = (vo + i) * 3, o4 = (vo + i) * 4; let x = dv.getInt16(b, true) * k, y = dv.getInt16(b + 2, true) * k, z = dv.getInt16(b + 4, true) * k, nx = dv.getInt8(b + 6), ny = dv.getInt8(b + 7), nz = dv.getInt8(b + 8);
+        if (hd) { x = (x - hj[0]) * hs + hj[0] * W; y = (y - hj[1]) * hs + hj[1]; z = (z - hj[2]) * hs + hj[2] * WZ; } else { x *= W; z *= WZ; nx /= W; nz /= WZ; }
+        const nl = 1 / (Math.hypot(nx, ny, nz) || 1); pos[o3] = x; pos[o3 + 1] = y; pos[o3 + 2] = z; nor[o3] = nx * nl; nor[o3 + 1] = ny * nl; nor[o3 + 2] = nz * nl; col[o3] = c[0]; col[o3 + 1] = c[1]; col[o3 + 2] = c[2];
+        const w0 = dv.getUint8(b + 13), w1 = dv.getUint8(b + 14); si[o4] = dv.getUint8(b + 10); si[o4 + 1] = dv.getUint8(b + 11); si[o4 + 2] = dv.getUint8(b + 12); sw[o4] = w0 / 255; sw[o4 + 1] = w1 / 255; sw[o4 + 2] = (255 - w0 - w1) / 255;
+      }
+      const io = MDB.io + p[2], co = p[6] >= 0 && of.worn ? MDB.co + p[6] : -1, t = tri[grp];
+      for (let f = 0; f < p[3]; f++) { if (co >= 0 && (dv.getUint8(co + f) & of.worn)) continue; t.push(vo + dv.getUint16(io + f * 6, true), vo + dv.getUint16(io + f * 6 + 2, true), vo + dv.getUint16(io + f * 6 + 4, true)); }
+      vo += p[1];
+    }
+    const g = new T.BufferGeometry(), all = tri[0].concat(tri[1], tri[2]);
+    g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('normal', new T.BufferAttribute(nor, 3)); g.setAttribute('color', new T.BufferAttribute(col, 3));
+    g.setAttribute('skinIndex', new T.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new T.BufferAttribute(sw, 4));
+    g.setIndex(nv > 65535 ? new T.Uint32BufferAttribute(all, 1) : new T.Uint16BufferAttribute(all, 1));
+    let st = 0; for (let m = 0; m < 3; m++) { if (tri[m].length) g.addGroup(st, tri[m].length, m); st += tri[m].length; }
+    g.boundingSphere = new T.Sphere(new T.Vector3(0, 1.05, 0), 1.7); g.userData.bt = of.bt; g.userData.tris = all.length / 3;
+    return (HGEO[key] = g);
+  }
+  const _Z = new T.Vector3(0, 0, 1); let CAPE = null;
+  function capeGeo() {
+    if (CAPE) return CAPE; const g = new T.PlaneGeometry(1, 1, 8, 7), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), t = 0.5 - p.getY(i), w = 0.42 + 0.26 * t; p.setXYZ(i, x * w, -t * 1.02, x * x * 1.5 * (1 - t * 0.55) - t * 0.06 + Math.sin(x * 15) * 0.022 * t); }
+    g.computeVertexNormals(); return (CAPE = g);
+  }
+  function mkHeroB(L, tier) {
+    const g = new T.Group(), body = G(g), H = L.h || 1, W = L.w || 1, WZ = 1 + (W - 1) * 0.5, geo = heroGeo(L), J = MD.J[geo.userData.bt], N = MD.bones.length, bn = {}, bones = [];
+    const u = g.userData = { kind: 'hero', legs: [], knees: [], arms: [], elbows: [], hands: [], feet: [], wings: [], hover: L.hover || 0, H, robe: !!L.robe, skinned: 1 };
+    const wp = i => new T.Vector3(J[i][0] * W, J[i][1], J[i][2] * WZ);
+    for (let i = 0; i < N; i++) { const b = new T.Bone(); b.name = MD.bones[i]; bones.push(b); bn[b.name] = b; const pi = MD.parent[i]; if (pi < 0) { b.position.copy(wp(i)); body.add(b); } else { b.position.copy(wp(i)).sub(wp(pi)); bones[pi].add(b); } }
+    // оси костей рук направляем вдоль руки: местная −Y смотрит от плеча к локтю
+    for (const sd of ['L', 'R']) { const ua = bn['uarm' + sd], fa = bn['farm' + sd], hn = bn['hand' + sd], th = Math.atan2(fa.position.x, -fa.position.y); ua.rotation.z = th; fa.position.applyAxisAngle(_Z, -th); hn.position.applyAxisAngle(_Z, -th); hn.userData.wy = -0.075; }
+    g.updateMatrixWorld(true);
+    const mesh = new T.SkinnedMesh(geo, heroMats()); mesh.castShadow = true; body.add(mesh); mesh.bind(new T.Skeleton(bones)); u.mesh = mesh;
+    bn.uarmL.rotation.z = -0.1; bn.uarmR.rotation.z = 0.1;
+    u.legs = [bn.thighL, bn.thighR]; u.knees = [bn.shinL, bn.shinR]; u.feet = [bn.footL, bn.footR]; u.arms = [bn.uarmL, bn.uarmR]; u.elbows = [bn.farmL, bn.farmR]; u.hands = [bn.handL, bn.handR]; u.tor = bn.spine; u.chest = bn.chest; u.head = bn.head;
+    const ca = mat(L.acc, { r: 0.55, m: L.metal ? 0.6 : 0 }), gold = mat(0xd8b040, { m: 0.85, r: 0.3 }), skin = mat(L.skin, { r: 0.6 });
+    if (L.shield) { const sd = G(bn.farmL, -0.075, -0.13, 0.03); P(sd, 'cyl', mat(L.acc, { m: 0.6, r: 0.35 }), 0.3, 0.05, 0.3, 0, 0, 0, 0, 0, Math.PI / 2); P(sd, 'cyl', gold, 0.1, 0.07, 0.1, -0.01, 0, 0, 0, 0, Math.PI / 2); P(sd, 'tor', gold, 0.3, 0.3, 0.3, -0.01, 0, 0, 0, Math.PI / 2, 0); }
+    u.wp = weapon(bn.handR, L.weapon, tier || 0); if (L.weapon === 'none') weapon(bn.handL, 'none', tier || 0);
+    if (L.cape) { const cp = G(bn.chest, 0, 0.27, -0.14 * WZ), cm = new T.Mesh(capeGeo(), mat(L.cape, { ds: 1, r: 0.9 })); cm.scale.set(W, 1, 1); cm.castShadow = true; cm.userData.keep = 1; cp.add(cm); cp.rotation.x = 0.1; u.cape = cp; }
+    if (L.wings) {
+      const wb = G(bn.chest, 0, 0.1, -0.13 * WZ);
+      for (const sx of [-1, 1]) {
+        const w = G(wb, sx * 0.1, 0, 0); w.userData.sx = sx;
+        if (L.wings === 'fairy') { const m = mat(0xbff0ff, { e: 0x8fe0ff, ei: 0.7, o: 0.62, ds: 1, r: 0.2 }); P(w, 'sph', m, 0.55, 0.9, 0.03, sx * 0.5, 0.42, 0, 0, 0, -sx * 0.5).castShadow = false; P(w, 'sph', m, 0.36, 0.6, 0.03, sx * 0.38, -0.3, 0, 0, 0, sx * 0.5).castShadow = false; }
+        else if (L.wingc) { const m = mat(L.wingc, { r: 0.75 }), m2 = mat(shade(L.wingc, 0.82), { r: 0.75 }); P(w, 'sph', m2, 0.34, 0.11, 0.05, sx * 0.3, 0.42, 0, 0, 0, sx * 0.55); for (let k = 0; k < 7; k++) P(w, 'sph', k % 2 ? m : m2, 0.46 - k * 0.035, 0.085, 0.022, sx * (0.52 - k * 0.035), 0.5 - k * 0.15, -0.012 * k, 0, 0, sx * (0.35 - k * 0.27)); }
+        else { const big = L.wings === 'dragon' ? 1.25 : 0.9, m = mat(L.wingc || (L.wings === 'dragon' ? shade(L.body, 0.8) : 0x3a1418), { ds: 1, r: 0.8 }), t = new T.Mesh(geo_('tri'), m); t.scale.set(sx * big, big, 1); t.position.set(0, 0.1, 0); t.castShadow = true; w.add(t); }
+        u.wings.push(w);
+      }
+    }
+    if (L.tail) { const tl = G(bn.hips, 0, -0.03, -0.11 * WZ); if (L.tail === 2) { P(tl, 'cone', skin, 0.16, 1.0, 0.16, 0, -0.1, -0.46, -1.9); } else if (L.tail === 3) { P(tl, 'cyl6', skin, 0.05, 0.6, 0.05, 0, 0.05, -0.3, -1.1); P(tl, 'cyl6', skin, 0.05, 0.45, 0.05, 0, 0.36, -0.58, -0.3); } else { P(tl, 'cyl6', skin, 0.03, 0.7, 0.03, 0, 0.0, -0.34, -1.3); P(tl, 'cone4', skin, 0.09, 0.2, 0.05, 0, 0.14, -0.72, -1.3); } u.tail = tl; }
+    g.scale.setScalar(H * 1.08); optimize(g);
+    if (!Q.sh) { const s = new T.Mesh(geo_('disc'), new T.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.28, depthWrite: false })); s.scale.set(0.45 * W, 1, 0.45 * W); s.position.y = 0.05; g.add(s); }
+    return g;
+  }
+  function mkHero(L, tier) { return MD ? mkHeroB(L, tier) : mkHeroP(L, tier); }
+  function mkHeroP(L, tier) {
+    const g = new T.Group(), body = G(g), H = L.h || 1, W = L.w || 1, hs = L.head || 1, u = g.userData = { kind: 'hero', legs: [], knees: [], arms: [], elbows: [], hands: [], wings: [], hover: L.hover || 0, H, robe: !!L.robe };
+    const fl = !!L.rocky, skin = mat(L.skin, { f: fl, r: fl ? 1 : 0.6 }), cb = mat(L.body, { m: L.metal ? 0.85 : 0, r: L.metal ? 0.32 : (fl ? 1 : 0.8), f: fl }), cbd = L.robe ? mat(L.body, { r: 0.8, ds: 1 }) : cb, ca = mat(L.acc, { r: 0.55, m: L.metal ? 0.6 : 0 }), hair = mat(L.hair, { r: 0.8 }), drk = mat(0x2a201a, { r: 0.7 }), gold = mat(0xd8b040, { m: 0.85, r: 0.3 });
+    const pants = L.rocky ? cb : mat(shade(L.body, 0.5), { r: 0.85 }), boot = L.rocky ? cb : mat(L.metal ? shade(L.body, 0.75) : 0x3a2a20, { r: 0.55, m: L.metal ? 0.7 : 0 });
+    // ноги: бедро → колено → голень с сапогом
+    for (const sx of [-1, 1]) {
+      const th = G(body, sx * 0.11 * W, 0.9, 0); P(th, 'sph', pants, 0.1 * W, 0.1, 0.105 * W); P(th, 'limb', pants, 0.098 * W, 0.44, 0.105 * W, 0, -0.22, 0);
+      const kn = G(th, 0, -0.44, 0); P(kn, 'sph', pants, 0.08 * W, 0.08, 0.085 * W); P(kn, 'limb', boot, 0.084 * W, 0.4, 0.09 * W, 0, -0.2, 0); P(kn, 'sph', boot, 0.092 * W, 0.065, 0.165, 0, -0.41, 0.055); if (!L.rocky) P(kn, 'cyl', ca, 0.094 * W, 0.045, 0.1 * W, 0, -0.05, 0);
+      u.legs.push(th); u.knees.push(kn);
+    }
+    // корпус, пояс, одежда
+    const tor = G(body, 0, 0.86, 0); u.tor = tor;
+    P(tor, 'torso', cb, W, 1, 0.76 + (W - 1) * 0.5); P(tor, 'cyl', skin, 0.062, 0.13, 0.062, 0, 0.76, 0);
+    P(tor, 'cyl', drk, 0.2 * W, 0.07, 0.16 * W, 0, 0.11, 0); P(tor, 'box', gold, 0.07, 0.07, 0.03, 0, 0.11, 0.16 * W);
+    if (L.robe) { P(tor, 'skirt', cbd, 1.22 * W, 0.84, 1.08 * W, 0, 0.1, 0); P(tor, 'cyl', ca, 0.34 * W, 0.05, 0.3 * W, 0, -0.7, 0); P(tor, 'box', ca, 0.07, 0.42, 0.02, 0, 0.36, 0.165); }
+    else if (!L.rocky) P(tor, 'skirt', mat(L.metal ? L.acc : shade(L.body, 0.82), { r: 0.75, ds: 1, m: L.metal ? 0.5 : 0 }), 1.04 * W, 0.3, 0.88 * W, 0, 0.09, 0);
+    if (L.belly) P(tor, 'sph', mat(L.belly), 0.15 * W, 0.2, 0.09, 0, 0.3, 0.11);
+    if (L.metal) { for (const sx of [-1, 1]) P(tor, 'sph', ca, 0.115, 0.085, 0.12, sx * 0.25 * W, 0.61, 0); P(tor, 'box', ca, 0.12, 0.16, 0.03, 0, 0.42, 0.155); P(tor, 'cyl', ca, 0.1, 0.05, 0.09, 0, 0.7, 0); }
+    else if (!L.rocky) { P(tor, 'cone', ca, 0.075, 0.17, 0.03, 0, 0.55, 0.14, Math.PI); P(tor, 'cyl', ca, 0.085, 0.04, 0.08, 0, 0.7, 0); }
+    if (L.rocky) { for (const sx of [-1, 1]) P(tor, 'ico', cb, 0.2, 0.17, 0.2, sx * 0.3 * W, 0.6, 0); P(tor, 'ico', ca, 0.1, 0.07, 0.1, 0.12, 0.66, -0.12); P(tor, 'ico', ca, 0.08, 0.05, 0.08, -0.2, 0.45, 0.15); }
+    if (L.leafy) for (let k = 0; k < 4; k++) P(tor, 'ico', mat(0x4f9a3a, { f: 1 }), 0.11, 0.08, 0.11, Math.cos(k * 1.6) * 0.24, 0.63, Math.sin(k * 1.6) * 0.16);
+    if (L.collar) for (const sx of [-1, 1]) P(tor, 'cone4', mat(L.cape || 0x8a1420), 0.1, 0.26, 0.06, sx * 0.14, 0.8, -0.08, 0, 0, sx * -0.3);
+    if (L.scarf) { P(tor, 'cyl', mat(L.scarf), 0.11, 0.09, 0.1, 0, 0.73, 0); P(tor, 'box', mat(L.scarf), 0.08, 0.4, 0.03, 0.1, 0.5, -0.17, 0.3); }
+    if (L.bald) P(tor, 'tor', mat(L.acc), 0.13, 0.13, 0.3, 0, 0.7, 0, Math.PI / 2);
+    if (L.cape) { const cp = G(tor, 0, 0.68, -0.15 * W); P(cp, 'box', mat(L.cape, { ds: 1, r: 0.9 }), 0.46 * W, 0.98, 0.03, 0, -0.49, 0); cp.rotation.x = 0.12; u.cape = cp; }
+    // руки: плечо → локоть → предплечье с наручем → кисть
+    for (const sx of [-1, 1]) {
+      const sh = G(body, sx * (0.215 * W + 0.03), 1.42, 0); P(sh, 'sph', cb, 0.08 * W, 0.08, 0.08 * W); P(sh, 'limb', L.bare ? skin : cb, 0.066 * W, 0.3, 0.066 * W, 0, -0.15, 0);
+      const el = G(sh, 0, -0.3, 0); P(el, 'sph', L.bare ? skin : cb, 0.055 * W, 0.055, 0.055 * W); P(el, 'limb', L.rocky ? cb : skin, 0.054 * W, 0.26, 0.054 * W, 0, -0.13, 0); if (!L.rocky) P(el, 'cyl', ca, 0.059 * W, 0.11, 0.059 * W, 0, -0.17, 0);
+      const hn = G(el, 0, -0.29, 0); P(hn, 'sph', L.rocky ? cb : skin, 0.062 * W, 0.07, 0.056 * W); hn.userData.wy = 0;
+      sh.rotation.z = sx * 0.1; u.arms.push(sh); u.elbows.push(el); u.hands.push(hn);
+    }
+    if (L.shield) { const sd = G(u.elbows[0], -0.07, -0.14, 0.05); P(sd, 'cyl', mat(L.acc, { m: 0.6, r: 0.35 }), 0.3, 0.05, 0.3, 0, 0, 0, 0, 0, Math.PI / 2); P(sd, 'cyl', gold, 0.1, 0.07, 0.1, -0.01, 0, 0, 0, 0, Math.PI / 2); P(sd, 'tor', gold, 0.3, 0.3, 0.3, -0.01, 0, 0, 0, Math.PI / 2, 0); }
+    u.wp = weapon(u.hands[1], L.weapon, tier || 0);
+    if (L.weapon === 'none') weapon(u.hands[0], 'none', tier || 0);
     // голова
-    const hd = G(body, 0, 1.78, 0); u.head = hd; const hr = 0.34 * hs;
+    const hd = G(body, 0, 1.86, 0); hd.scale.setScalar(0.66); u.head = hd; const hr = 0.34 * hs;
+    if (!L.rocky && !L.mask && !L.snout) { if (L.hat !== 'helmet' && !L.hood) for (const sx of [-1, 1]) P(hd, 'box', hair, hr * 0.3, hr * 0.06, hr * 0.08, sx * hr * 0.4, hr * 0.36, hr * 0.86, 0, 0, sx * -0.14); P(hd, 'sph', mat(shade(L.skin, 0.82)), hr * 0.1, hr * 0.1, hr * 0.1, 0, -hr * 0.1, hr * 0.94); P(hd, 'box', mat(0x8a3a34), hr * 0.24, hr * 0.045, hr * 0.04, 0, -hr * 0.44, hr * 0.86); if (!L.ears) for (const sx of [-1, 1]) P(hd, 'sph', skin, hr * 0.1, hr * 0.17, hr * 0.12, sx * hr * 0.96, 0, 0); }
     P(hd, L.rocky ? 'ico1' : 'sph', skin, hr, hr * 0.96, hr * 0.95, 0, 0, 0);
     const eyeW = mat(L.eyes || 0xffffff, L.eyes ? { e: L.eyes, ei: 1 } : { r: 0.3 }), eyeB = mat(0x1a1420, { r: 0.3 });
     for (const sx of [-1, 1]) { P(hd, 'sph', eyeW, hr * 0.22, hr * 0.26, hr * 0.12, sx * hr * 0.4, hr * 0.08, hr * 0.84).castShadow = false; if (!L.eyes) P(hd, 'sph', eyeB, hr * 0.12, hr * 0.15, hr * 0.08, sx * hr * 0.4, hr * 0.06, hr * 0.93).castShadow = false; }
@@ -383,11 +542,10 @@ const GFX = (function () {
     if (L.hat === 'horned') { P(hd, 'hsph', mat(0x9aa0a8, { m: 0.85, r: 0.35 }), hr * 1.1, hr * 1.0, hr * 1.1, 0, hr * 0.1, 0); for (const sx of [-1, 1]) P(hd, 'cone', mat(0xf4ead8), 0.08, 0.4, 0.08, sx * hr * 1.0, hr * 0.9, 0, 0, 0, -sx * 0.9); }
     if (L.hat === 'tricorn') { P(hd, 'cyl', mat(0x1a1a22), hr * 1.5, 0.06, hr * 1.5, 0, hr * 0.62, 0); P(hd, 'hsph', mat(0x1a1a22), hr * 0.95, hr * 0.7, hr * 0.95, 0, hr * 0.6, 0); P(hd, 'cyl', ca, hr * 0.97, 0.07, hr * 0.97, 0, hr * 0.7, 0); P(hd, 'sph', mat(0xf4f4f4), 0.07, 0.07, 0.03, 0, hr * 0.95, hr * 0.9); }
     if (L.hat === 'feathers') { P(hd, 'cyl', ca, hr * 1.02, 0.1, hr * 1.02, 0, hr * 0.5, 0); [0xe8452c, 0xffd24a, 0x4ad0c0, 0xffffff, 0xe8452c].forEach((c, k) => P(hd, 'cone4', mat(c), 0.07, 0.5, 0.03, (k - 2) * 0.13, hr * 1.05 + 0.1 - Math.abs(k - 2) * 0.05, -hr * 0.55, -0.35, 0, -(k - 2) * 0.22)); }
-    if (L.bald) { P(tor, 'tor', mat(L.acc), 0.3, 0.3, 0.5, 0, 1.5, 0, Math.PI / 2); }
     if (L.hood) { P(hd, 'hsph', mat(L.hood, { r: 0.9 }), hr * 1.16, hr * 1.18, hr * 1.16, 0, hr * 0.0, -hr * 0.06, -0.2); P(hd, 'sph', mat(L.hood, { r: 0.9 }), hr * 1.0, hr * 0.9, hr * 0.6, 0, -hr * 0.3, -hr * 0.6); }
     // крылья и хвост
     if (L.wings) {
-      const wb = G(body, 0, 1.36, -0.24);
+      const wb = G(body, 0, 1.4, -0.15);
       for (const sx of [-1, 1]) {
         const w = G(wb, sx * 0.1, 0, 0); w.userData.sx = sx;
         if (L.wings === 'fairy') { const m = mat(0xbff0ff, { e: 0x8fe0ff, ei: 0.7, o: 0.62, ds: 1, r: 0.2 }); P(w, 'sph', m, 0.55, 0.9, 0.03, sx * 0.5, 0.42, 0, 0, 0, -sx * 0.5).castShadow = false; P(w, 'sph', m, 0.36, 0.6, 0.03, sx * 0.38, -0.3, 0, 0, 0, sx * 0.5).castShadow = false; }
@@ -395,35 +553,94 @@ const GFX = (function () {
         u.wings.push(w);
       }
     }
-    if (L.tail) { const tl = G(body, 0, 0.82, -0.2); if (L.tail === 2) { P(tl, 'cone', skin, 0.2, 1.0, 0.2, 0, -0.1, -0.46, -1.9); } else if (L.tail === 3) { P(tl, 'cyl6', skin, 0.055, 0.6, 0.055, 0, 0.05, -0.3, -1.1); P(tl, 'cyl6', skin, 0.055, 0.45, 0.055, 0, 0.36, -0.58, -0.3); } else { P(tl, 'cyl6', skin, 0.035, 0.7, 0.035, 0, 0.0, -0.34, -1.3); P(tl, 'cone4', skin, 0.1, 0.2, 0.05, 0, 0.14, -0.72, -1.3); } u.tail = tl; }
-    g.scale.setScalar(H * 1.0);
+    if (L.tail) { const tl = G(body, 0, 0.95, -0.13); if (L.tail === 2) { P(tl, 'cone', skin, 0.2, 1.0, 0.2, 0, -0.1, -0.46, -1.9); } else if (L.tail === 3) { P(tl, 'cyl6', skin, 0.055, 0.6, 0.055, 0, 0.05, -0.3, -1.1); P(tl, 'cyl6', skin, 0.055, 0.45, 0.055, 0, 0.36, -0.58, -0.3); } else { P(tl, 'cyl6', skin, 0.035, 0.7, 0.035, 0, 0.0, -0.34, -1.3); P(tl, 'cone4', skin, 0.1, 0.2, 0.05, 0, 0.14, -0.72, -1.3); } u.tail = tl; }
+    g.scale.setScalar(H * 1.08);
     // тень-блин для слабых устройств
-    if (!Q.sh) { const s = new T.Mesh(geo('disc'), new T.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.28, depthWrite: false })); s.scale.set(0.55 * W, 1, 0.55 * W); s.position.y = 0.05; g.add(s); }
+    optimize(g);
+    if (!Q.sh) { const s = new T.Mesh(geo('disc'), new T.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.28, depthWrite: false })); s.scale.set(0.45 * W, 1, 0.45 * W); s.position.y = 0.05; g.add(s); }
     return g;
   }
-  // a: {t время, mv 0..1, atk 0..1 или -1, cast 0..1 или -1, dead}
+  // a: {t время, mv 0..1, atk 0..1 или -1, cast 0..1 или -1, dead, hit 0..1}
   function animHero(m, a) {
-    const u = m.userData, t = a.t, sw = Math.sin(t * 11) * 0.85 * a.mv, b = m.children[0];
-    if (a.dead) { m.rotation.x = lerp(m.rotation.x, -Math.PI / 2, 0.2); b.position.y = 0.1; return; }
-    m.rotation.x = 0;
-    u.legs[0].rotation.x = sw; u.legs[1].rotation.x = -sw;
-    let al = -sw * 0.8, ar = sw * 0.8, tw = 0;
-    if (a.atk >= 0) { const k = a.atk; ar = k < 0.35 ? lerp(0, -2.7, k / 0.35) : lerp(-2.7, 0.9, Math.min(1, (k - 0.35) / 0.3)); tw = k < 0.35 ? -0.5 * (k / 0.35) : lerp(-0.5, 0.5, Math.min(1, (k - 0.35) / 0.3)) * (1 - Math.max(0, k - 0.8) * 5); }
-    if (a.cast >= 0) { const k = Math.sin(Math.min(1, a.cast) * Math.PI); al = ar = -2.3 * k; }
-    u.arms[0].rotation.x = al; u.arms[1].rotation.x = ar; if (u.tor) { u.tor.rotation.y = tw; }
-    b.position.y = (u.hover ? u.hover + Math.sin(t * 3) * 0.12 : Math.abs(Math.sin(t * 11)) * 0.06 * a.mv + Math.sin(t * 2) * 0.012);
-    b.rotation.x = a.mv * 0.12;
-    if (u.hover) { u.legs[0].rotation.x = 0.25 + Math.sin(t * 3) * 0.1; u.legs[1].rotation.x = 0.1 - Math.sin(t * 3) * 0.1; }
+    const u = m.userData, t = a.t, b = m.children[0], mv = a.mv, ph = t * 10.5, sn = Math.sin(ph), cs = Math.cos(ph), amp = u.robe ? 0.4 : 0.85;
+    if (a.dead) { m.rotation.x = lerp(m.rotation.x, -Math.PI / 2, 0.16); b.position.y = lerp(b.position.y, 0.12, 0.2); u.arms[0].rotation.x = u.arms[1].rotation.x = -0.4; return; }
+    m.rotation.x = 0; const br = Math.sin(t * 2.1);
+    let lL = -sn * amp * mv, lR = sn * amp * mv, kL = (0.12 + Math.max(0, cs)) * mv * (u.robe ? 0.5 : 1.05), kR = (0.12 + Math.max(0, -cs)) * mv * (u.robe ? 0.5 : 1.05);
+    let aL = sn * 0.75 * mv + br * 0.03, aR = -sn * 0.75 * mv - br * 0.03, eL = -0.22 - 0.75 * mv, eR = -0.22 - 0.75 * mv, tw = sn * 0.12 * mv, lean = 0.16 * mv, up = 0;
+    if (a.atk >= 0) {
+      const k = a.atk, w = k < 0.32 ? k / 0.32 : 1, s = k < 0.32 ? 0 : Math.min(1, (k - 0.32) / 0.26), r = k > 0.62 ? (k - 0.62) / 0.38 : 0, e = s * s * (3 - 2 * s);
+      aR = lerp(lerp(aR, -2.75, w), -0.55, e); aR = lerp(aR, -0.2, r); eR = lerp(lerp(-0.3, -1.35, w), -0.12, e); eR = lerp(eR, -0.4, r);
+      tw = lerp(lerp(0, 0.55, w), -0.6, e) * (1 - r); lean += 0.18 * e * (1 - r); aL = lerp(aL, 0.5, w * (1 - r)); if (mv < 0.2) { lL = -0.35 * e * (1 - r); lR = 0.25 * e * (1 - r); }
+    }
+    if (a.cast >= 0) { const k = Math.sin(Math.min(1, a.cast) * Math.PI); aL = lerp(aL, -2.5, k); aR = lerp(aR, -2.5, k); eL = eR = lerp(eL, -0.35, k); up = 0.1 * k; lean -= 0.12 * k; }
+    if (a.hit > 0) { lean -= 0.3 * a.hit; tw += 0.25 * a.hit; }
+    if (u.hover) { lL = 0.25 + br * 0.1; lR = 0.08 - br * 0.1; kL = 0.7; kR = 0.5; }
+    u.legs[0].rotation.x = lL; u.legs[1].rotation.x = lR; u.knees[0].rotation.x = kL; u.knees[1].rotation.x = kR;
+    if (u.feet && u.feet.length) { u.feet[0].rotation.x = -kL * 0.45 - lL * 0.3; u.feet[1].rotation.x = -kR * 0.45 - lR * 0.3; }
+    u.arms[0].rotation.x = aL; u.arms[1].rotation.x = aR; u.elbows[0].rotation.x = eL; u.elbows[1].rotation.x = eR;
+    u.tor.rotation.y = tw; u.tor.scale.y = 1 + br * 0.012; if (u.head) { u.head.rotation.y = -tw * 0.6 + Math.sin(t * 0.9) * 0.08; u.head.rotation.x = a.cast >= 0 ? -0.2 * Math.sin(Math.min(1, a.cast) * Math.PI) : 0; }
+    b.position.y = up + (u.hover ? u.hover + Math.sin(t * 3) * 0.12 : -Math.abs(sn) * 0.05 * mv); b.rotation.x = lean;
     for (const w of u.wings) w.rotation.y = w.userData.sx * (0.35 + Math.sin(t * (u.hover ? 22 : 5)) * 0.45);
     if (u.tail) u.tail.rotation.y = Math.sin(t * 4) * 0.4;
-    if (u.cape) u.cape.rotation.x = 0.14 + a.mv * 0.55 + Math.sin(t * 6) * 0.05 * a.mv;
-    if (u.head) u.head.rotation.y = Math.sin(t * 0.9) * 0.08;
+    if (u.cape) u.cape.rotation.x = 0.12 + mv * 0.6 + Math.sin(t * 6) * 0.06 * mv + br * 0.02;
   }
 
+  /* ================= особые места: логова боссов ================= */
+  const SPIN = [];
+  function buildLandmarks() {
+    const em = (c, i) => mat(c, { e: c, ei: i || 2 }), rock = mat(0x6a6a70, { r: 0.95, f: 1 }), wood = mat(0x5a3f26, { r: 0.9 }), dark = mat(0x3a3644, { r: 0.8, f: 1 });
+    const ring = (g, n, r, fn, off) => { for (let i = 0; i < n; i++) { const a = i / n * 6.283 + (off || 0); fn(Math.cos(a) * r, Math.sin(a) * r, a, i); } };
+    for (const L of LANDMARKS) {
+      const g = G(scene, L.x, terrainH(L.x, L.z), L.z), R = L.r;
+      if (L.id === 'glade') {
+        const cap = mat(0xc0392b, { r: 0.6 }), st = mat(0xf0e8d8, { r: 0.8 }), goo = std({ color: 0x4fd04a, roughness: 0.1, transparent: true, opacity: 0.7, depthWrite: false });
+        ring(g, 9, R - 2, (x, z, a, i) => { const h = 1.6 + (i % 3) * 0.9; P(g, 'cyl', st, 0.28 + (i % 2) * 0.1, h, 0.28 + (i % 2) * 0.1, x, h / 2, z); P(g, 'hsph', i % 2 ? cap : mat(0x8a4ab0, { r: 0.6 }), 1.1 + (i % 3) * 0.35, 0.7, 1.1 + (i % 3) * 0.35, x, h, z); for (let k = 0; k < 4; k++) P(g, 'sph', st, 0.12, 0.06, 0.12, x + Math.cos(k * 1.6 + i) * 0.6, h + 0.48, z + Math.sin(k * 1.6 + i) * 0.6).castShadow = false; });
+        for (let i = 0; i < 7; i++) { const a = i * 2.4, d = 2 + (i % 4) * 2.4, m = new T.Mesh(geo('disc'), goo); m.scale.set(1.4 + (i % 3) * 0.7, 1, 1.1 + (i % 2) * 0.8); m.position.set(Math.cos(a) * d, 0.07, Math.sin(a) * d); m.userData.keep = 1; g.add(m); }
+        ring(g, 5, R * 0.55, (x, z, a, i) => P(g, 'ico1', rock, 0.7, 0.5, 0.7, x, 0.25, z, i, i * 2, 0), 0.6);
+      } else if (L.id === 'camp') {
+        ring(g, 34, R - 1, (x, z, a, i) => { if (Math.abs(a - 1.57) < 0.3) return; const h = 3 + (i % 3) * 0.4; P(g, 'cyl6', wood, 0.3, h, 0.3, x, h / 2, z); P(g, 'cone6', wood, 0.3, 0.7, 0.3, x, h + 0.35, z); });
+        const tent = (x, z, c, ry) => { const t = G(g, x, 0, z); t.rotation.y = ry; P(t, 'cone4', mat(c, { r: 0.9, f: 1 }), 2.6, 3.0, 2.6, 0, 1.5, 0, 0, 0.785, 0); P(t, 'box', dark, 0.9, 1.5, 0.1, 0, 0.75, 1.72, -0.5); P(t, 'cyl6', wood, 0.06, 3.6, 0.06, 0, 1.8, 0); };
+        tent(-7, -6, 0x8a3a2a, 0.6); tent(7, -6, 0x6a5a3a, -0.6); tent(0, -10.5, 0x4a3a5a, 0);
+        ring(g, 8, 1.1, (x, z) => P(g, 'ico1', rock, 0.34, 0.26, 0.34, x, 0.13, z)); P(g, 'cone6', em(0xffb02a, 3), 0.55, 1.4, 0.55, 0, 0.75, 0).castShadow = false; P(g, 'cone6', em(0xff5a10, 3), 0.8, 0.9, 0.8, 0, 0.45, 0).castShadow = false;
+        for (const sx of [-1, 1]) { P(g, 'cyl6', wood, 0.09, 5.2, 0.09, sx * 4.2, 2.6, R - 1.4); P(g, 'box', mat(0xa02020, { r: 0.9, ds: 1 }), 1.3, 1.9, 0.05, sx * 4.2 - sx * 0.7, 4.1, R - 1.4); P(g, 'ico', mat(0xf4ead8), 0.24, 0.26, 0.24, sx * 4.2, 5.35, R - 1.4); }
+        for (let i = 0; i < 5; i++) P(g, 'cyl', wood, 0.55, 0.9, 0.55, -4 + i * 1.3, 0.45, 6 + (i % 2) * 1.1);
+      } else if (L.id === 'pyramid') {
+        const sand = mat(0xd8b878, { r: 0.95 }), sand2 = mat(0xb89454, { r: 0.95 }), gold = mat(0xffd24a, { m: 0.85, r: 0.3 });
+        for (let i = 0; i < 7; i++) { const w = 17 - i * 2.3; P(g, 'box', i % 2 ? sand2 : sand, w, 2.2, w, 0, 1.1 + i * 2.2, -24); } P(g, 'cone4', gold, 1.9, 2.4, 1.9, 0, 16.6, -24, 0, 0.785, 0);
+        P(g, 'box', dark, 3.0, 4.2, 0.6, 0, 2.1, -15.3); P(g, 'box', sand2, 4.2, 0.7, 1.2, 0, 4.5, -15.4); for (const sx of [-1, 1]) P(g, 'box', sand2, 0.7, 4.4, 1.2, sx * 1.9, 2.2, -15.4);
+        const fl = new T.Mesh(geo('disc'), mat(0xc8a868, { r: 1 })); fl.scale.set(R - 2, 1, R - 2); fl.position.y = 0.06; fl.receiveShadow = true; fl.userData.keep = 1; g.add(fl);
+        ring(g, 6, R - 3, (x, z, a, i) => { if (z < -R * 0.6) return; P(g, 'box', sand, 0.95, 6.5, 0.95, x, 3.25, z, 0, a, 0); P(g, 'cone4', gold, 0.72, 1.2, 0.72, x, 7.1, z, 0, a + 0.785, 0); }, 0.52);
+        for (const sx of [-1, 1]) { P(g, 'cyl', sand2, 0.6, 1.1, 0.6, sx * 3.6, 0.55, -12); P(g, 'cone6', em(0x3affc0, 3), 0.4, 1.1, 0.4, sx * 3.6, 1.6, -12).castShadow = false; }
+      } else if (L.id === 'citadel') {
+        const ice = std({ color: 0xbfe8ff, roughness: 0.12, metalness: 0.1, emissive: new T.Color(0x3a7ad8), emissiveIntensity: 0.35, flatShading: true }), snow = mat(0xeef6ff, { r: 0.9 });
+        const fl = new T.Mesh(geo('disc'), std({ color: 0xa8d8f8, roughness: 0.08, metalness: 0.2 })); fl.scale.set(R - 2, 1, R - 2); fl.position.y = 0.07; fl.userData.keep = 1; g.add(fl);
+        ring(g, 14, R - 1.5, (x, z, a, i) => { if (Math.abs(a - 1.57) < 0.35) return; const h = 4 + (i % 4) * 2.2; P(g, 'cone6', ice, 1.0 + (i % 3) * 0.3, h, 1.0 + (i % 3) * 0.3, x, h / 2, z, (i % 3 - 1) * 0.12, a, (i % 2 - 0.5) * 0.2); P(g, 'cone6', ice, 0.5, h * 0.55, 0.5, x * 0.9 + 1, h * 0.27, z * 0.9 - 1, 0.2, a, -0.25); });
+        P(g, 'box', ice, 5, 1.2, 4, 0, 0.6, -9); P(g, 'box', ice, 2.4, 4.2, 0.9, 0, 3.2, -10.4); for (const sx of [-1, 1]) { P(g, 'cone6', ice, 0.7, 6.5, 0.7, sx * 2.7, 3.25, -10.4); P(g, 'cone6', ice, 0.5, 9, 0.5, sx * 5.2, 4.5, -11.5, 0, 0, sx * -0.12); }
+        for (let i = 0; i < 6; i++) P(g, 'sph', snow, 1.6, 0.6, 1.4, Math.cos(i * 1.1) * (R - 4), 0.2, Math.sin(i * 1.1) * (R - 4)).castShadow = false;
+      } else if (L.id === 'altar') {
+        const lava = em(0xff4a10, 2.6), fl = new T.Mesh(geo('disc'), mat(0x4a3838, { r: 0.95 })); fl.scale.set(R - 2, 1, R - 2); fl.position.y = 0.06; fl.userData.keep = 1; g.add(fl);
+        ring(g, 8, R - 3, (x, z, a, i) => { P(g, 'box', dark, 1.3, 7 + (i % 2) * 2, 1.3, x, 3.5 + (i % 2), z, 0, a, (i % 2 - 0.5) * 0.1); P(g, 'box', lava, 0.3, 2.4, 0.08, x - Math.cos(a) * 0.68, 3.2, z - Math.sin(a) * 0.68, 0, -a + 1.57, 0).castShadow = false; P(g, 'cone4', dark, 0.95, 1.6, 0.95, x, 7.8 + (i % 2) * 2, z, 0, a + 0.785, 0); });
+        P(g, 'box', dark, 5.4, 0.6, 3.4, 0, 0.3, -6); P(g, 'box', dark, 4.2, 1.1, 2.4, 0, 1.15, -6); P(g, 'box', lava, 3.6, 0.1, 1.8, 0, 1.74, -6).castShadow = false;
+        ring(g, 5, 5.5, (x, z, a) => P(g, 'box', lava, 0.22, 0.06, R * 0.9, x * 0.5, 0.1, z * 0.5, 0, -a + 1.57, 0).castShadow = false, 0.3);
+        for (const sx of [-1, 1]) { P(g, 'cyl6', dark, 0.4, 2.2, 0.4, sx * 3.6, 1.1, -6); P(g, 'cone6', em(0xff7a20, 3), 0.42, 1.2, 0.42, sx * 3.6, 2.8, -6).castShadow = false; for (let k = 0; k < 4; k++) P(g, 'ico', mat(0xe9e4d2), 0.26, 0.24, 0.26, sx * (6 + (k % 2) * 0.5), 0.14 + (k > 1 ? 0.36 : 0), -2 + (k % 2) * 0.45); }
+      } else if (L.id === 'rift') {
+        const vio = em(0xb04aff, 2.4), fl = new T.Mesh(geo('disc'), mat(0x3a2c58, { r: 0.9 })); fl.scale.set(R - 1, 1, R - 1); fl.position.y = 0.06; fl.userData.keep = 1; g.add(fl);
+        const pt = G(g, 0, 6.2, -11); pt.userData.keep = 1; P(pt, 'tor', dark, 5.6, 5.6, 7, 0, 0, 0); const sw = new T.Mesh(geo('disc'), new T.MeshBasicMaterial({ color: new T.Color(0x7a2ae0).multiplyScalar(1.8), transparent: true, opacity: 0.85, side: T.DoubleSide, depthWrite: false })); sw.rotation.x = Math.PI / 2; sw.scale.set(5.1, 1, 5.1); sw.userData.keep = 1; pt.add(sw);
+        const arms = G(pt, 0, 0, 0.12); arms.userData.sp = 0.7; for (let i = 0; i < 5; i++) { const a = i * 1.257; P(arms, 'box', vio, 0.34, 4.4, 0.05, Math.cos(a) * 2.2, Math.sin(a) * 2.2, 0, 0, 0, a + 0.9).castShadow = false; } P(arms, 'sph', em(0xffffff, 3), 0.7, 0.7, 0.2, 0, 0, 0).castShadow = false; SPIN.push(arms);
+        ring(g, 10, R - 2.5, (x, z, a, i) => { if (z < -R * 0.45) return; const h = 2.5 + (i % 3) * 1.6; P(g, 'cone6', i % 2 ? vio : dark, 0.7, h, 0.7, x, h / 2, z, (i % 3 - 1) * 0.22, a, (i % 2 - 0.5) * 0.4).castShadow = i % 2 === 0; });
+        ring(g, 7, 8, (x, z, a, i) => P(g, 'ico1', dark, 0.9 + (i % 3) * 0.4, 0.7, 0.9, x, 5 + (i % 4) * 1.7, z - 6, i, i * 2, i * 3), 0.4);
+        ring(g, 6, 6, (x, z, a) => P(g, 'box', vio, 0.2, 0.06, R * 0.8, x * 0.5, 0.11, z * 0.5, 0, -a + 1.57, 0).castShadow = false, 0.2);
+      }
+      optimize(g);
+    }
+  }
   /* ================= монстры ================= */
   const MLOOK = {
     bandit: { skin: 0x6fa04a, body: 0x5a3f2a, acc: 0x2a2a2a, hair: 0x1a1a1a, h: 0.9, head: 1.1, ears: 'goblin', hood: 0x3a2a22, weapon: 'dagger', nose: 1 },
-    skel: { skin: 0xe9e4d2, body: 0xd8d2c0, acc: 0x8a8272, hair: 0xe9e4d2, w: 0.8, weapon: 'sword', eyes: 0x3affc0, rocky: 0 },
+    skel: { skin: 0xe9e4d2, body: 0xd8d2c0, acc: 0x8a8272, hair: 0xe9e4d2, w: 0.8, weapon: 'sword', eyes: 0x3affc0, skull: 1, bald: 1, bare: 1 },
+    ataman: { skin: 0x6fa04a, body: 0x4a2a1a, acc: 0xc0392b, hair: 0x1a1a1a, w: 1.2, ears: 'goblin', mohawk: 0xc0392b, weapon: 'axe', tusks: 1, cape: 0x2a1a1a, nose: 1 },
+    pharaoh: { skin: 0xe9e4d2, body: 0xd8b040, acc: 0x2a6ad6, hair: 0xe9e4d2, w: 0.92, hood: 0xd8b040, weapon: 'staff', eyes: 0x3affc0, metal: 1, cape: 0x2a6ad6 },
+    witch: { skin: 0xcfe4ff, body: 0x3a4ab8, acc: 0xbfe8ff, hair: 0xf4fbff, hat: 'crown', robe: 1, fem: 1, longhair: 1, weapon: 'staff', iris: 0x6ad8ff, hover: 0.45 },
     demon: { skin: 0xb0202a, body: 0x2a1014, acc: 0xffa030, hair: 0x1a0808, h: 1.1, w: 1.1, horns: 0x1a0808, wings: 'bat', tail: 1, weapon: 'sword', eyes: 0xffd24a }
   };
   function mkMob(kind, KO) {
@@ -436,6 +653,7 @@ const GFX = (function () {
       P(b, 'sph', jm, 0.75, 0.6, 0.75, 0, 0.55, 0); P(b, 'sph', mat(K.c2, { o: 0.9 }), 0.4, 0.3, 0.4, 0, 0.42, 0).castShadow = false;
       for (const sx of [-1, 1]) { P(b, 'sph', eye, 0.14, 0.17, 0.1, sx * 0.25, 0.72, 0.6).castShadow = false; P(b, 'sph', pup, 0.07, 0.09, 0.06, sx * 0.25, 0.7, 0.68).castShadow = false; }
       P(b, 'sph', mat(0xffffff, { o: 0.7 }), 0.12, 0.07, 0.1, -0.25, 1.0, 0.25).castShadow = false;
+      if (K.crown) { const gd = mat(0xffd24a, { m: 0.85, r: 0.25 }); P(b, 'cyl', gd, 0.34, 0.12, 0.34, 0, 1.14, 0); for (let k = 0; k < 5; k++) P(b, 'cone4', gd, 0.08, 0.26, 0.08, Math.cos(k * 1.256) * 0.3, 1.3, Math.sin(k * 1.256) * 0.3); P(b, 'sph', mat(0xff3a5a, { e: 0xff2a4a, ei: 1.5 }), 0.07, 0.07, 0.07, 0, 1.16, 0.34); }
     } else if (K.b === 'quad') {
       const boar = kind === 'boar';
       P(b, 'sph', c1, boar ? 0.56 : 0.44, boar ? 0.52 : 0.42, 0.9, 0, 0.82, 0); const hd = G(b, 0, boar ? 0.86 : 1.02, 0.86); u.head = hd;
@@ -474,7 +692,7 @@ const GFX = (function () {
       const tl = G(b, 0, 0.96, -1.0); P(tl, 'cone6', sc, 0.3, 1.8, 0.3, 0, 0, -0.86, -Math.PI / 2 - 0.1); u.tail = tl;
       for (let k = 0; k < 5; k++) P(b, 'cone4', gl, 0.07, 0.24, 0.07, 0, 1.56 - Math.abs(k - 2) * 0.06, -0.7 + k * 0.34).castShadow = false;
     }
-    g.scale.setScalar(s);
+    g.scale.setScalar(s); optimize(g);
     if (!Q.sh) { const sd = new T.Mesh(geo('disc'), new T.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.28, depthWrite: false })); sd.scale.set(0.8, 1, 0.8); sd.position.y = 0.06; g.add(sd); }
     return g;
   }
@@ -493,11 +711,11 @@ const GFX = (function () {
   }
   const NLOOK = {
     smith: { skin: 0xe8b890, body: 0x8a4a2a, acc: 0x3a3a40, hair: 0x3a2a20, w: 1.2, beard: 0x3a2a20, bigbeard: 1, weapon: 'hammer' },
-    alch: { skin: 0xf6d6b8, body: 0x7a3ab0, acc: 0xffd24a, hair: 0xc0392b, hat: 'wizard', robe: 1, weapon: 'wand', longhair: 1 },
+    alch: { skin: 0xf6d6b8, body: 0x7a3ab0, acc: 0xffd24a, hair: 0xc0392b, hat: 'wizard', robe: 1, weapon: 'wand', longhair: 1, fem: 1 },
     mentor: { skin: 0xe8c8a0, body: 0xf0ead8, acc: 0xc0392b, hair: 0xf4f4f4, beard: 0xf4f4f4, bigbeard: 1, robe: 1, weapon: 'staff' },
     trade: { skin: 0xd8a070, body: 0x2f7a6a, acc: 0xffd24a, hair: 0x1a1410, w: 1.25, hat: 'tricorn', beard: 0x1a1410, weapon: 'none', robe: 1 },
-    beast: { skin: 0xe8c0a0, body: 0x6a8a3a, acc: 0x8a5a2a, hair: 0x8a4a1a, hood: 0x4a6a2a, weapon: 'staff', longhair: 1, leafy: 1 },
-    mage: { skin: 0xf6dcc8, body: 0x3a2a8a, acc: 0x9fe8ff, hair: 0xd8c8ff, hat: 'wizard', robe: 1, weapon: 'wand', longhair: 1 },
+    beast: { skin: 0xe8c0a0, body: 0x6a8a3a, acc: 0x8a5a2a, hair: 0x8a4a1a, hood: 0x4a6a2a, weapon: 'staff', longhair: 1, leafy: 1, fem: 1 },
+    mage: { skin: 0xf6dcc8, body: 0x3a2a8a, acc: 0x9fe8ff, hair: 0xd8c8ff, hat: 'wizard', robe: 1, weapon: 'wand', longhair: 1, fem: 1 },
     guard: { skin: 0xf0c8a0, body: 0x9aa0a8, acc: 0xc0392b, hair: 0x3a2a20, hat: 'helmet', metal: 1, weapon: 'sword', shield: 1, cape: 0xc0392b }
   };
   function mkNpc(look, icon) { const m = mkHero(NLOOK[look], 4); const s = sprite(tex(96, 96, (c) => { c.font = '64px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(icon, 48, 52); }), 0.9, 0.9); s.position.y = 3.9; m.add(s); m.userData.icon = s; return m; }
@@ -505,8 +723,9 @@ const GFX = (function () {
   // силуэт героя, когда его закрывают деревья и дома
   function ghost(m, hex) {
     const gm = new T.MeshBasicMaterial({ color: hex, depthFunc: T.GreaterDepth, depthWrite: false, fog: false }), list = [];
-    m.traverse(o => { if (o.isMesh && !o.material.transparent) list.push(o); });
-    for (const o of list) { o.renderOrder = 2; const g = new T.Mesh(o.geometry, gm); g.renderOrder = 1; o.add(g); }
+    m.traverse(o => { if (o.isMesh && !(o.material.length ? 0 : o.material.transparent)) list.push(o); });
+    let gs = null;
+    for (const o of list) { o.renderOrder = 2; let g; if (o.isSkinnedMesh) { gs = gs || new T.MeshBasicMaterial({ color: hex, depthFunc: T.GreaterDepth, depthWrite: false, fog: false, skinning: true }); g = new T.SkinnedMesh(o.geometry, gs); g.bind(o.skeleton, o.bindMatrix); } else g = new T.Mesh(o.geometry, gm); g.renderOrder = 1; o.add(g); }
   }
   function mkChest() {
     const g = new T.Group(), wd = mat(0x7a4a22, { r: 0.8 }), gd = mat(0xffd24a, { m: 0.85, r: 0.3 });
@@ -606,8 +825,10 @@ const GFX = (function () {
 
   /* ================= камера ================= */
   const tmp = new T.Vector3();
+  let camZ = 1;
+  function zoom(k, abs) { camZ = abs ? k : clamp(camZ * k, 0.5, 1.25); return camZ; }
   function cam(x, y, z, dt, snap) {
-    const port = camera.aspect < 1, dist = port ? 22 : 16, k = snap ? 1 : Math.min(1, dt * 6);
+    const port = camera.aspect < 1, dist = (port ? 22 : 15.5) * camZ, k = snap ? 1 : Math.min(1, dt * 6);
     tmp.set(x, y + dist * 0.76, z + dist * 0.72); camPos.lerp(tmp, k); tmp.set(x, y + 1.2, z - 1.6); camLook.lerp(tmp, k);
     camera.position.copy(camPos);
     if (shake > 0) { camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake; shake = Math.max(0, shake - dt * 2.5); }
@@ -629,7 +850,7 @@ const GFX = (function () {
     }
     x.putImageData(im, 0, 0); return c;
   }
-  function dispose(o) { o.traverse(m => { if (m.isSprite && m.material.map) { m.material.map.dispose(); m.material.dispose(); } }); if (o.parent) o.parent.remove(o); }
-  return { init, resize, camFix, updateEnv, updateFx, ambient, cam, camOrbit, toScreen, pickGround, mapImage, mkHero, animHero, mkMob, animMob, mkNpc, mkChest, mkWaystone, ghost, mkTag, setTag, mkProj, rmProj, burst, ringBurst, ring, slash, pillar, meteor, part, dispose,
+  function dispose(o) { o.traverse(m => { if (m.isSprite && m.material.map) { m.material.map.dispose(); m.material.dispose(); } else if (m.isSkinnedMesh) { if (m.skeleton && m.skeleton.boneTexture) m.skeleton.boneTexture.dispose(); } else if (m.isMesh && m.userData.own) m.geometry.dispose(); }); if (o.parent) o.parent.remove(o); }
+  return { init, resize, zoom, camFix, updateEnv, updateFx, ambient, cam, camOrbit, toScreen, pickGround, mapImage, mkHero, animHero, mkMob, animMob, mkNpc, mkChest, mkWaystone, ghost, mkTag, setTag, mkProj, rmProj, burst, ringBurst, ring, slash, pillar, meteor, part, dispose,
     add: o => scene.add(o), render, shake: v => { shake = Math.max(shake, v); }, get dayF() { return dayF; }, get q() { return qn; }, get scene() { return scene; }, setTod: v => { todFix = v; } };
 })();

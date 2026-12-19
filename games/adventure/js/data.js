@@ -10,6 +10,17 @@ const VILLAGES = [
   { id: 'forge', n: 'Пепельная кузня', x: 8, z: 128, r: 13, b: 4 }
 ];
 const VIL = {}; VILLAGES.forEach(v => { VIL[v.id] = v; });
+// особые места с боссами
+const LANDMARKS = [
+  { id: 'glade', n: 'Слизневая лощина', x: -48, z: 50, r: 15, boss: 'slimeking', l: 4, mk: 'slime', ml: 3 },
+  { id: 'camp', n: 'Лагерь разбойников', x: -176, z: -70, r: 17, boss: 'ataman', l: 10, mk: 'bandit', ml: 9 },
+  { id: 'pyramid', n: 'Пирамида Забытого царя', x: 186, z: 42, r: 18, boss: 'pharaoh', l: 14, mk: 'skel', ml: 12 },
+  { id: 'citadel', n: 'Ледяная цитадель', x: 78, z: -176, r: 17, boss: 'witch', l: 16, mk: 'icewolf', ml: 14 },
+  { id: 'altar', n: 'Чёрный алтарь', x: -78, z: 176, r: 17, boss: 'archdemon', l: 18, mk: 'imp', ml: 16 },
+  { id: 'rift', n: 'Разлом Бездны', x: 150, z: 150, r: 20, boss: 'voidlord', l: 23, mk: 'demon', ml: 17 }
+];
+const LMK = {}; LANDMARKS.forEach(v => { LMK[v.id] = v; });
+function landmarkAt(x, z, m) { for (const v of LANDMARKS) if (Math.hypot(x - v.x, z - v.z) < v.r + (m || 0)) return v; return null; }
 function villageAt(x, z, m) { for (const v of VILLAGES) if (Math.hypot(x - v.x, z - v.z) < v.r + (m || 0)) return v; return null; }
 function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 function lerp(a, b, t) { return a + (b - a) * t; }
@@ -45,6 +56,7 @@ function biomeAt(x, z) { const w = biomeW(x, z); let b = 0; for (let i = 1; i < 
 function terrainH(x, z) {
   let h = terrainH0(x, z);
   for (let i = 1; i < VILLAGES.length; i++) { const v = VILLAGES[i], d = Math.hypot(x - v.x, z - v.z); if (d < v.r + 12) { if (v.h == null) v.h = terrainH0(v.x, v.z); h = lerp(h, v.h, sstep(v.r + 12, v.r, d)); } }
+  for (let i = 0; i < LANDMARKS.length; i++) { const v = LANDMARKS[i], d = Math.hypot(x - v.x, z - v.z); if (d < v.r + 10) { if (v.h == null) v.h = Math.max(terrainH0(v.x, v.z), -0.6); h = lerp(h, v.h, sstep(v.r + 10, v.r - 2, d)); } }
   return h;
 }
 function terrainH0(x, z) {
@@ -81,9 +93,15 @@ const MOBS = {
   ent: { n: 'Древний страж леса', b: 'brute', hp: 14, dmg: 2.2, spd: 3.6, rg: 3.6, ar: 16, cd: 2.0, s: 2.3, c1: 0x4a6a2c, c2: 0x6a4a2a, boss: 1, xp: 12, g: 14 },
   scorpking: { n: 'Царь скорпионов', b: 'bug', hp: 14, dmg: 2.3, spd: 4.4, rg: 3.6, ar: 16, cd: 1.8, s: 2.6, c1: 0xd0a030, c2: 0x6a2a10, tail: 1, boss: 1, xp: 12, g: 14 },
   icegiant: { n: 'Ледяной великан', b: 'brute', hp: 16, dmg: 2.4, spd: 3.4, rg: 3.8, ar: 16, cd: 2.1, s: 2.5, c1: 0xbfe6ff, c2: 0x4f9fe0, boss: 1, xp: 14, g: 16, glow: 1 },
+  slimeking: { n: 'Король слизней', b: 'blob', hp: 7, dmg: 1.6, spd: 3.2, rg: 2.9, ar: 14, cd: 1.8, s: 2.6, c1: 0x4fd04a, c2: 0x2f8a2a, boss: 1, xp: 6, g: 8, crown: 1, sp: 'nova' },
+  ataman: { n: 'Атаман Кривой Клык', b: 'human', look: 'ataman', hp: 8, dmg: 1.9, spd: 5.0, rg: 2.9, ar: 15, cd: 1.5, s: 1.6, c1: 0x6fa04a, c2: 0x5a3f2a, boss: 1, xp: 7, g: 9 },
+  pharaoh: { n: 'Фараон-лич', b: 'human', look: 'pharaoh', hp: 9, dmg: 2.0, spd: 4.4, rg: 3.1, ar: 15, cd: 1.7, s: 1.7, c1: 0xe9e4d2, c2: 0xffd24a, boss: 1, xp: 8, g: 10, sp: 'volley' },
+  witch: { n: 'Морозная ведьма', b: 'human', look: 'witch', hp: 8, dmg: 2.0, spd: 4.2, rg: 12, ar: 16, cd: 1.8, s: 2.0, c1: 0xbfe8ff, c2: 0x3f6fd8, ranged: 1, boss: 1, xp: 9, g: 11, sp: 'volley' },
+  archdemon: { n: 'Архидемон Мор', b: 'human', look: 'demon', hp: 11, dmg: 2.3, spd: 5.0, rg: 3.3, ar: 16, cd: 1.5, s: 1.9, c1: 0xb0202a, c2: 0x2a1014, boss: 1, xp: 11, g: 13, sp: 'rain' },
+  voidlord: { n: 'Владыка Бездны', b: 'dragon', sp: 'void', hp: 19, dmg: 3.0, spd: 4.8, rg: 4.6, ar: 20, cd: 1.7, s: 3.0, c1: 0x2a1440, c2: 0xc04aff, boss: 1, xp: 30, g: 40 },
   dragon: { n: 'Пепельный дракон', b: 'dragon', hp: 20, dmg: 2.6, spd: 4.6, rg: 4.2, ar: 18, cd: 1.9, s: 2.4, c1: 0x7a1c1c, c2: 0xffa030, boss: 1, xp: 18, g: 20 }
 };
-const BOSSES = [{ k: 'ent', x: -204, z: 12 }, { k: 'scorpking', x: 204, z: -14 }, { k: 'icegiant', x: -12, z: -204 }, { k: 'dragon', x: 14, z: 204 }];
+const BOSSES = [{ k: 'ent', x: -204, z: 12, l: 13 }, { k: 'scorpking', x: 204, z: -14, l: 15 }, { k: 'icegiant', x: -12, z: -204, l: 17 }, { k: 'dragon', x: 14, z: 204, l: 19 }];
 function mobHp(k, l) { return Math.round(34 * Math.pow(1.2, l - 1) * MOBS[k].hp); }
 function mobDmg(k, l) { return 7 * Math.pow(1.15, l - 1) * MOBS[k].dmg; }
 function mobXp(k, l) { return Math.round(10 * Math.pow(l, 1.5) * (MOBS[k].xp || 1) * (0.8 + MOBS[k].hp * 0.25)); }
@@ -93,8 +111,9 @@ let _mobs = null;
 function genMobs() {
   if (_mobs) return _mobs;
   const r = mkRng(20261219), camps = [], mobs = [];
-  for (const b of BOSSES) { mobs.push({ id: mobs.length, k: b.k, l: 20, hx: b.x, hz: b.z, boss: 1 }); camps.push({ x: b.x, z: b.z, r: 34 }); }
+  for (const b of BOSSES) { mobs.push({ id: mobs.length, k: b.k, l: b.l, hx: b.x, hz: b.z, boss: 1 }); camps.push({ x: b.x, z: b.z, r: 34 }); }
   for (const v of VILLAGES) if (v.b) camps.push({ x: v.x, z: v.z, r: 36 });
+  for (const v of LANDMARKS) { mobs.push({ id: mobs.length, k: v.boss, l: v.l, hx: v.x, hz: v.z - 2, boss: 1 }); camps.push({ x: v.x, z: v.z, r: 32 }); for (let i = 0; i < 4; i++) { const a = i * 1.57 + 0.8; mobs.push({ id: mobs.length, k: v.mk, l: v.ml, hx: v.x + Math.cos(a) * 7, hz: v.z + Math.sin(a) * 7 }); } }
   // стартовые лагеря у деревни: 1-й и 2–3-й уровни
   const start = (n, d0, kinds, lv) => { for (let i = 0; i < n; i++) {
     const a = i / n * 6.283 + d0 * 0.11, d = d0 + (i % 2) * 5, x = Math.cos(a) * d, z = Math.sin(a) * d;
@@ -151,7 +170,7 @@ function genProps() {
   for (let i = -N; i <= N; i++) for (let j = -N; j <= N; j++) {
     const h1 = hash2(i * 3 + 1, j * 3 + 2), h2 = hash2(i * 5 + 7, j * 5 + 3), h3 = hash2(i * 7 + 11, j * 7 + 5), h4 = hash2(i * 11 + 2, j * 13 + 9);
     const x = (i + h1) * C, z = (j + h2) * C, d = Math.hypot(x, z);
-    if (d < VR + 3 || d > WR - 6 || villageAt(x, z, 2)) continue;
+    if (d < VR + 3 || d > WR - 6 || villageAt(x, z, 2) || landmarkAt(x, z, -1)) continue;
     const th = terrainH(x, z); if (isWater(x, z, 0.35)) continue;
     if (d < 70 && (Math.abs(x) < 2.6 || Math.abs(z) < 2.6)) continue;
     const b = biomeAt(x, z), s = 0.8 + h4 * 0.6, o = { x, z, y: th, s, r: h4 * 6.283 };
@@ -168,6 +187,7 @@ function genProps() {
   for (const h of OHOUSES) addCol(h.x, h.z, 2.5);
   for (const n of NPCS) if (n.way) addCol(n.x, n.z, 0.7);
   for (const v of VILLAGES) if (v.b) addCol(v.x, v.z, 0.9);
+  addCol(LMK.pyramid.x, LMK.pyramid.z - 24, 9.5);
   return (_props = { P, col });
 }
 // выталкивание из препятствий; rad — радиус существа
@@ -206,7 +226,7 @@ const HEROES = [
     ab: [{ n: 'Звёздная пыль', ic: '🌟', d: 'Веер из пяти искр.', t: 'proj', cnt: 5, spr: 0.8, sp: 20, rg: 11, rad: 0.6, m: 0.8, cd: 5, mp: 16, el: 'holy', u: 0 },
       { n: 'Исцеление', ic: '💚', d: 'Лечит себя и союзников рядом.', t: 'buff', dur: 1, heal: 0.3, rad: 8, cd: 12, mp: 30, el: 'nature', u: 150 },
       { n: 'Сияние', ic: '☀️', d: 'Вспышка света: урон и оглушение вокруг.', t: 'aoe', at: 'self', rad: 6, m: 2.6, stun: 0.8, cd: 14, mp: 34, el: 'holy', u: 600 }],
-    look: { skin: 0xffe0cc, body: 0xff8fc8, acc: 0xfff0a0, hair: 0xffd86a, h: 0.82, head: 1.1, wings: 'fairy', weapon: 'wand', hover: 0.7, ears: 'elf', longhair: 1 } },
+    look: { skin: 0xffe0cc, body: 0xff8fc8, acc: 0xfff0a0, hair: 0xffd86a, h: 0.82, head: 1.1, wings: 'fairy', weapon: 'wand', hover: 0.7, ears: 'elf', longhair: 1, fem: 1, iris: 0x3a8ad8 } },
   { id: 'mage', n: 'Маг', ic: '🔮', role: 'Стихии', d: 'Огонь, лёд и телепорт. Хрупкий, но очень сильный.', hp: 85, mp: 140, atk: 1.1, def: 0, spd: 6.6,
     basic: { t: 'proj', sp: 22, rg: 14, rad: 0.6, m: 1, cd: 0.55, el: 'arcane' },
     ab: [{ n: 'Огненный шар', ic: '🔥', d: 'Взрывается и поджигает.', t: 'proj', sp: 19, rg: 14, rad: 0.8, expl: 3.2, m: 2.2, dot: [0.3, 3], cd: 5, mp: 18, el: 'fire', u: 0 },
@@ -218,13 +238,13 @@ const HEROES = [
     ab: [{ n: 'Залп', ic: '🎯', d: 'Три стрелы веером.', t: 'proj', cnt: 3, spr: 0.36, sp: 30, rg: 16, rad: 0.5, m: 1.1, cd: 4, mp: 12, el: 'nature', arrow: 1, u: 0 },
       { n: 'Пронзающая стрела', ic: '➶', d: 'Пробивает всех на пути.', t: 'proj', sp: 36, rg: 20, rad: 0.7, pierce: 1, m: 2.6, cd: 8, mp: 20, el: 'holy', arrow: 1, u: 150 },
       { n: 'Дождь стрел', ic: '🌧️', d: 'Град стрел по площади.', t: 'aoe', at: 'ahead', dist: 9, rad: 4.6, delay: 0.6, m: 2.8, cd: 12, mp: 28, el: 'nature', u: 600 }],
-    look: { skin: 0xf6d6b8, body: 0x2f8a4a, acc: 0x8a5a2a, hair: 0xf0d890, ears: 'elf', weapon: 'bow', hood: 0x2f6a3a, longhair: 1 } },
+    look: { skin: 0xf6d6b8, body: 0x2f8a4a, acc: 0x8a5a2a, hair: 0xf0d890, ears: 'elf', weapon: 'bow', hood: 0x2f6a3a, longhair: 1, fem: 1, iris: 0x2f8a4a } },
   { id: 'orc', n: 'Орк-берсерк', ic: '🪓', role: 'Боец', d: 'Огромный топор и ярость. Чем дольше бой, тем страшнее.', hp: 165, mp: 50, atk: 1.15, def: 0.1, spd: 6.0,
     basic: { t: 'melee', rg: 2.9, arc: 1.1, m: 1.25, cd: 0.62, el: 'phys' },
     ab: [{ n: 'Рассекающий удар', ic: '🪓', d: 'Широкий удар с отбрасыванием.', t: 'melee', rg: 3.3, arc: 1.5, m: 2.0, kb: 6, cd: 5, mp: 10, el: 'blood', u: 0 },
       { n: 'Боевой клич', ic: '📣', d: 'Урон +40% и скорость на 8 секунд.', t: 'buff', dur: 8, atk: 0.4, spd: 0.15, cd: 18, mp: 15, el: 'blood', u: 150 },
       { n: 'Прыжок ярости', ic: '💥', d: 'Прыгает и оглушает всех в месте удара.', t: 'dash', dist: 8, land: 4.2, m: 2.6, stun: 0.8, cd: 11, mp: 18, el: 'earth', u: 600 }],
-    look: { skin: 0x5f9a4a, body: 0x6a3a2a, acc: 0x9a9aa8, hair: 0x1a1a1a, h: 1.12, w: 1.25, tusks: 1, weapon: 'axe', mohawk: 0xc0392b } },
+    look: { skin: 0x5f9a4a, body: 0x6a3a2a, acc: 0x9a9aa8, hair: 0x1a1a1a, h: 1.12, w: 1.25, tusks: 1, weapon: 'axe', mohawk: 0xc0392b, bare: 1 } },
   { id: 'necro', n: 'Некромант', ic: '💀', role: 'Тёмная магия', d: 'Крадёт жизнь врагов и проклинает их.', hp: 90, mp: 130, atk: 1.05, def: 0, spd: 6.6,
     basic: { t: 'proj', sp: 20, rg: 13, rad: 0.6, m: 1, cd: 0.55, el: 'dark' },
     ab: [{ n: 'Костяное копьё', ic: '🦴', d: 'Пронзает врагов насквозь.', t: 'proj', sp: 26, rg: 16, rad: 0.7, pierce: 1, m: 1.9, cd: 4.5, mp: 14, el: 'dark', u: 0 },
@@ -254,13 +274,13 @@ const HEROES = [
     ab: [{ n: 'Пламя', ic: '🔥', d: 'Струя огня перед собой.', t: 'melee', rg: 5.2, arc: 0.6, m: 1.7, dot: [0.4, 3], cd: 4.5, mp: 12, el: 'fire', cone: 1, u: 0 },
       { n: 'Огненный рывок', ic: '☄️', d: 'Пролетает вперёд, поджигая врагов.', t: 'dash', dist: 8, m: 1.8, dot: [0.3, 3], cd: 7, mp: 14, el: 'fire', u: 150 },
       { n: 'Метеор', ic: '🌠', d: 'Огромный метеор с неба.', t: 'aoe', at: 'ahead', dist: 8, rad: 5, delay: 0.9, m: 3.6, cd: 15, mp: 34, el: 'fire', meteor: 1, u: 600 }],
-    look: { skin: 0xd8452c, body: 0x7a1c1c, acc: 0xffb02a, hair: 0x2a0a0a, h: 0.85, head: 1.1, horns: 0x2a1014, wings: 'bat', tail: 1, weapon: 'none', hover: 0.35, ears: 'goblin' } },
+    look: { skin: 0xd8452c, body: 0x7a1c1c, acc: 0xffb02a, hair: 0x2a0a0a, h: 0.85, head: 1.1, horns: 0x2a1014, wings: 'bat', tail: 1, weapon: 'none', hover: 0.35, ears: 'goblin', bare: 1, eyes: 0xffd24a } },
   { id: 'frost', n: 'Ледяная дева', ic: '❄️', role: 'Мороз', d: 'Замораживает врагов и вызывает метель.', hp: 90, mp: 130, atk: 1.0, def: 0, spd: 6.8,
     basic: { t: 'proj', sp: 22, rg: 13, rad: 0.6, m: 0.95, cd: 0.52, el: 'ice' },
     ab: [{ n: 'Ледяные шипы', ic: '🧊', d: 'Три замедляющих осколка.', t: 'proj', cnt: 3, spr: 0.3, sp: 24, rg: 13, rad: 0.6, m: 1.0, slow: [0.6, 2], cd: 4, mp: 14, el: 'ice', u: 0 },
       { n: 'Заморозка', ic: '🥶', d: 'Замораживает врагов на 2 секунды.', t: 'aoe', at: 'ahead', dist: 6, rad: 3.6, m: 1.2, stun: 2, cd: 10, mp: 22, el: 'ice', u: 150 },
       { n: 'Метель', ic: '🌨️', d: 'Буря вокруг: урон и сильное замедление.', t: 'aoe', at: 'self', rad: 7, m: 2.2, slow: [0.4, 4], cd: 14, mp: 32, el: 'ice', u: 600 }],
-    look: { skin: 0xdff0ff, body: 0x6ab8f0, acc: 0xffffff, hair: 0xf4fbff, hat: 'crown', weapon: 'wand', robe: 1, longhair: 1 } },
+    look: { skin: 0xdff0ff, body: 0x6ab8f0, acc: 0xffffff, hair: 0xf4fbff, hat: 'crown', weapon: 'wand', robe: 1, longhair: 1, fem: 1, iris: 0x4ab8ff } },
   { id: 'vamp', n: 'Вампир', ic: '🦇', role: 'Кровопийца', d: 'Каждый удар лечит. Летучие мыши и туман.', hp: 110, mp: 90, atk: 1.05, def: 0.05, spd: 7.0,
     basic: { t: 'melee', rg: 2.4, arc: 1.0, m: 0.95, cd: 0.45, el: 'blood', leech: 0.15 },
     ab: [{ n: 'Укус', ic: '🧛', d: 'Сильный удар, лечит на 80% урона.', t: 'melee', rg: 2.6, arc: 0.9, m: 1.8, leech: 0.8, cd: 5, mp: 12, el: 'blood', u: 0 },
@@ -272,7 +292,7 @@ const HEROES = [
     ab: [{ n: 'Огненное дыхание', ic: '🔥', d: 'Конус огня, поджигает.', t: 'melee', rg: 6, arc: 0.55, m: 2.0, dot: [0.4, 3], cd: 5, mp: 14, el: 'fire', cone: 1, u: 0 },
       { n: 'Удар хвостом', ic: '🌀', d: 'Отбрасывает всех вокруг.', t: 'aoe', at: 'self', rad: 4.2, m: 1.8, kb: 9, cd: 7, mp: 14, el: 'earth', u: 150 },
       { n: 'Драконий рёв', ic: '🗯️', d: 'Урон +35% и защита +20%.', t: 'buff', dur: 8, atk: 0.35, def: 0.2, cd: 18, mp: 20, el: 'fire', u: 600 }],
-    look: { skin: 0x3fae6a, body: 0x3fae6a, acc: 0xf2e08a, hair: 0x2a7a4a, h: 0.9, head: 1.15, snout: 1, horns: 0xf2e08a, wings: 'dragon', tail: 2, weapon: 'none', belly: 0xf2e08a } },
+    look: { skin: 0x3fae6a, body: 0x3fae6a, acc: 0xf2e08a, hair: 0x2a7a4a, h: 0.9, head: 1.15, snout: 1, horns: 0xf2e08a, wings: 'dragon', tail: 2, weapon: 'none', belly: 0xf2e08a, nude: 1 } },
   { id: 'cat', n: 'Кот-воин', ic: '🐱', role: 'Ловкач', d: 'Самый быстрый герой. Когти, прыжки и девять жизней.', hp: 100, mp: 80, atk: 1.05, def: 0.05, spd: 8.0,
     basic: { t: 'melee', rg: 2.3, arc: 1.1, m: 0.8, cd: 0.33, el: 'phys' },
     ab: [{ n: 'Когти', ic: '🐾', d: 'Широкий удар, вызывает кровотечение.', t: 'melee', rg: 2.6, arc: 1.3, m: 1.5, dot: [0.4, 4], cd: 4, mp: 10, el: 'blood', u: 0 },
@@ -290,7 +310,7 @@ const HEROES = [
     ab: [{ n: 'Бросок копья', ic: '🔱', d: 'Копьё пронзает врагов насквозь.', t: 'proj', sp: 32, rg: 17, rad: 0.7, pierce: 1, m: 2.0, cd: 5, mp: 12, el: 'holy', arrow: 1, u: 0 },
       { n: 'Крылья бури', ic: '🌪️', d: 'Взлетает и обрушивается на врагов.', t: 'dash', dist: 9, land: 4, m: 2.3, kb: 6, cd: 9, mp: 18, el: 'holy', u: 150 },
       { n: 'Благословение', ic: '🙏', d: 'Лечит всех рядом и даёт урон +25%.', t: 'buff', dur: 8, heal: 0.22, atk: 0.25, rad: 8, cd: 18, mp: 28, el: 'holy', u: 600 }],
-    look: { skin: 0xf6d6b8, body: 0xd8dce8, acc: 0xffd24a, hair: 0xffe08a, metal: 1, hat: 'helmet', wings: 'dragon', wingc: 0xffffff, weapon: 'spear', cape: 0xf4f4f8 } },
+    look: { skin: 0xf6d6b8, body: 0xd8dce8, acc: 0xffd24a, hair: 0xffe08a, metal: 1, hat: 'helmet', wings: 'dragon', wingc: 0xffffff, weapon: 'spear', cape: 0xf4f4f8, fem: 1, iris: 0x3a8ad8 } },
   { id: 'pirate', n: 'Пират', ic: '🏴‍☠️', role: 'Морской разбойник', d: 'Пистоль, картечь и бочка с порохом.', hp: 110, mp: 80, atk: 1.1, def: 0.08, spd: 6.9,
     basic: { t: 'proj', sp: 34, rg: 13, rad: 0.5, m: 1.25, cd: 0.7, el: 'fire' },
     ab: [{ n: 'Картечь', ic: '💥', d: 'Пять пуль веером в упор.', t: 'proj', cnt: 5, spr: 0.7, sp: 30, rg: 8, rad: 0.5, m: 0.9, cd: 4.5, mp: 12, el: 'fire', u: 0 },
@@ -320,9 +340,10 @@ const ITEMS = {
   fang: { n: 'Ледяной клык', ic: '🧊', v: 60 }, fur: { n: 'Мех йети', ic: '🧤', v: 85 }, frost: { n: 'Морозный кристалл', ic: '❄️', v: 80 },
   ember: { n: 'Уголёк беса', ic: '🔥', v: 85 }, core: { n: 'Лавовое ядро', ic: '🌋', v: 130 }, horn: { n: 'Рог демона', ic: '😈', v: 120 },
   heart: { n: 'Сердце леса', ic: '💚', v: 1500 }, crown: { n: 'Корона песков', ic: '👑', v: 1600 }, shard: { n: 'Осколок вечной зимы', ic: '💎', v: 1800 }, scale: { n: 'Драконья чешуя', ic: '🐉', v: 2500 },
+  kgoo: { n: 'Королевская слизь', ic: '👑', v: 300 }, kring: { n: 'Перстень атамана', ic: '💍', v: 500 }, mask: { n: 'Золотая маска фараона', ic: '🎭', v: 900 }, orb: { n: 'Ледяная сфера', ic: '🔮', v: 1100 }, sigil: { n: 'Печать Мора', ic: '🩸', v: 1400 }, voidheart: { n: 'Сердце Бездны', ic: '🖤', v: 6000 },
   coin: { n: 'Древняя монета', ic: '🪙', v: 100 }, map: { n: 'Старая карта', ic: '🗺️', v: 220 }, idol: { n: 'Золотой идол', ic: '🗿', v: 650 }
 };
-const DROPS = { slime: 'goo', boar: 'tusk', hornet: 'sting', wolf: 'pelt', spider: 'silk', bandit: 'ring', scorp: 'venom', skel: 'bone', sandsp: 'glass', icewolf: 'fang', yeti: 'fur', frostsp: 'frost', imp: 'ember', lavag: 'core', demon: 'horn', ent: 'heart', scorpking: 'crown', icegiant: 'shard', dragon: 'scale' };
+const DROPS = { slime: 'goo', boar: 'tusk', hornet: 'sting', wolf: 'pelt', spider: 'silk', bandit: 'ring', scorp: 'venom', skel: 'bone', sandsp: 'glass', icewolf: 'fang', yeti: 'fur', frostsp: 'frost', imp: 'ember', lavag: 'core', demon: 'horn', ent: 'heart', scorpking: 'crown', icegiant: 'shard', dragon: 'scale', slimeking: 'kgoo', ataman: 'kring', pharaoh: 'mask', witch: 'orb', archdemon: 'sigil', voidlord: 'voidheart' };
 Object.keys(DROPS).forEach(k => { MOBS[k].drop = DROPS[k]; });
 const PETS = {
   wolf: { n: 'Волчонок', ic: '🐺', base: 'wolf', s: 0.5, price: 400, d: 'Урон героя', bonus: 'atk', v: 0.05 },
@@ -353,6 +374,29 @@ function genChests() {
   return (_chests = a);
 }
 
+/* ---------- сюжет: путь героя ---------- */
+// t: talk (поговорить), kill (убить k × n), boss (победить k), visit (дойти до деревни v)
+const STORY = [
+  { ch: 'Пролог', t: 'talk', o: 'Поговори со Стражем Реном в Тихой Гавани', say: ['Страж Рен', 'Ты вовремя, путник. Земля дрожит по ночам, а монстры лезут из каждой норы. Старики говорят: проснулся Владыка Бездны.', 'Сердце мира когда-то раскололи на четыре осколка, чтобы запереть его. Теперь осколки у чудовищ в четырёх землях. Вернёшь их — закроем Разлом навсегда.', 'Но сначала докажи, что умеешь держать оружие. На лугах расплодились слизни — начни с них.'] },
+  { ch: 'Глава 1. Тихие луга', t: 'kill', k: 'slime', n: 5, o: 'Убей 5 слизней на лугах' },
+  { ch: 'Глава 1. Тихие луга', t: 'boss', k: 'slimeking', o: 'Победи Короля слизней в Слизневой лощине', done: 'Король слизней лопнул, а в его слизи блеснула карта: тропа ведёт на запад, в Шепчущий лес.' },
+  { ch: 'Глава 2. Шепчущий лес', t: 'visit', v: 'forest', o: 'Дойди до деревни «Лесной приют» на западе' },
+  { ch: 'Глава 2. Шепчущий лес', t: 'boss', k: 'ataman', o: 'Разгроми лагерь разбойников и победи Атамана', done: 'У атамана нашлось письмо: разбойникам платил кто-то из Пепельных земель, чтобы никто не дошёл до Древнего стража.' },
+  { ch: 'Глава 2. Шепчущий лес', t: 'boss', k: 'ent', o: 'Победи Древнего стража леса на западном краю', done: 'Первый осколок Сердца мира у тебя! Он тёплый и тихо поёт. Следующий — в Золотых песках на востоке.' },
+  { ch: 'Глава 3. Золотые пески', t: 'visit', v: 'oasis', o: 'Дойди до Оазиса Заиры на востоке' },
+  { ch: 'Глава 3. Золотые пески', t: 'boss', k: 'pharaoh', o: 'Победи Фараона-лича у Пирамиды Забытого царя', done: 'Фараон рассыпался в прах. На стене пирамиды высечено: «Царь скорпионов хранит то, что сияет».' },
+  { ch: 'Глава 3. Золотые пески', t: 'boss', k: 'scorpking', o: 'Победи Царя скорпионов на восточном краю', done: 'Второй осколок твой. Два осколка тянутся друг к другу и указывают на север — к Ледяным пикам.' },
+  { ch: 'Глава 4. Ледяные пики', t: 'visit', v: 'north', o: 'Дойди до Северного стана' },
+  { ch: 'Глава 4. Ледяные пики', t: 'boss', k: 'witch', o: 'Победи Морозную ведьму в Ледяной цитадели', done: 'Ведьма растаяла с криком: «Великан не отдаст осколок!» Значит, третий — у Ледяного великана.' },
+  { ch: 'Глава 4. Ледяные пики', t: 'boss', k: 'icegiant', o: 'Победи Ледяного великана на северном краю', done: 'Третий осколок! Остался последний — в Пепельных землях на юге, у дракона.' },
+  { ch: 'Глава 5. Пепельные земли', t: 'visit', v: 'forge', o: 'Дойди до Пепельной кузни на юге' },
+  { ch: 'Глава 5. Пепельные земли', t: 'boss', k: 'archdemon', o: 'Победи Архидемона Мора у Чёрного алтаря', done: 'Мор был правой рукой Владыки. Без него дракон остался один.' },
+  { ch: 'Глава 5. Пепельные земли', t: 'boss', k: 'dragon', o: 'Победи Пепельного дракона на южном краю', done: 'Все четыре осколка собраны! Они срослись в Сердце мира. Вернись к Стражу Рену.' },
+  { ch: 'Глава 6. Разлом', t: 'talk', o: 'Вернись к Стражу Рену в Тихую Гавань', say: ['Страж Рен', 'Ты сделал это… Сердце мира снова целое. Но Владыка уже почти вышел из Разлома — на юго-востоке, между песками и пеплом.', 'Запереть его больше нельзя. Остаётся одно: войти в Разлом и победить его. Собери друзей — в одиночку туда идут только безумцы.'] },
+  { ch: 'Глава 6. Разлом', t: 'boss', k: 'voidlord', o: 'Победи Владыку Бездны в Разломе на юго-востоке', done: 'Владыка Бездны повержен. Мир спасён, а о тебе сложат легенды! Но Бездна не спит: Владыка будет возвращаться, и за каждую победу тебя ждёт щедрая награда.' }
+];
+function storyReward(i) { return { gold: nice(60 * Math.pow(i + 1, 1.45)), xp: Math.round(40 * Math.pow(i + 1, 2.1)) }; }
+
 /* ---------- снаряжение и формулы (без потолка) ---------- */
 const MATS = ['Ученический', 'Медный', 'Железный', 'Стальной', 'Серебряный', 'Золотой', 'Мифриловый', 'Адамантовый', 'Рунный', 'Драконий', 'Звёздный', 'Лунный', 'Солнечный', 'Эфирный', 'Небесный', 'Вечный'];
 const TIERCOL = [0x9a8a70, 0xc8803a, 0xa8b0b8, 0xd8e0e8, 0xeef4ff, 0xffd24a, 0x7fe0e0, 0x8a6aff, 0x4ad0ff, 0xff5a3a, 0xbfe0ff, 0xdcd0ff, 0xffe06a, 0x7affd8, 0xa0c8ff, 0xff8af0];
@@ -374,7 +418,7 @@ function maxMp(s) { return Math.round(HERO[s.cls].mp * (1 + 0.05 * (s.lv - 1)) *
 function power(s) { return wDmg(s.wt) * HERO[s.cls].atk * (1 + 0.05 * (s.lv - 1)) * (1 + 0.04 * s.st[0]); }
 function defense(s) { return Math.min(0.75, HERO[s.cls].def + 0.02 * s.at); }
 function abMult(l) { return 1 + 0.12 * (Math.max(1, l) - 1); }
-function newSave(cls) { return { v: 2, cls, lv: 1, xp: 0, gold: 30, wt: 0, at: 0, pot: 3, ab: [1, 0, 0], st: [0, 0, 0], kills: 0, pk: 0, q: null, rev: 0, pvp: 1, inv: {}, pet: null, rune: null, runes: {}, vis: ['home'], home: 'home', ch: {}, pq: { have: 0, done: 0 } }; }
+function newSave(cls) { return { v: 2, cls, lv: 1, xp: 0, gold: 30, wt: 0, at: 0, pot: 3, ab: [1, 0, 0], st: [0, 0, 0], kills: 0, pk: 0, q: null, rev: 0, pvp: 1, inv: {}, pet: null, rune: null, runes: {}, vis: ['home'], home: 'home', ch: {}, pq: { have: 0, done: 0 }, story: 0, sk: 0 }; }
 function fixSave(s) {
   if (!s || typeof s !== 'object' || !HERO[s.cls]) return null;
   const d = newSave(s.cls), num = (v, a) => (typeof v === 'number' && isFinite(v) && v >= 0) ? Math.floor(v) : a;
@@ -388,6 +432,7 @@ function fixSave(s) {
   if (Array.isArray(s.vis)) d.vis = VILLAGES.map(v => v.id).filter(id => id === 'home' || s.vis.indexOf(id) >= 0);
   if (VIL[s.home] && d.vis.indexOf(s.home) >= 0) d.home = s.home;
   if (s.ch && typeof s.ch === 'object') for (const k in s.ch) if (+k >= 0 && +k < 40 && num(s.ch[k], 0) > 0) d.ch[k] = num(s.ch[k], 0);
+  d.story = Math.min(STORY.length, num(s.story, 0)); d.sk = num(s.sk, 0);
   if (s.pq) d.pq = { have: Math.min(PETQ, num(s.pq.have, 0)), done: s.pq.done ? 1 : 0 };
   if (s.q && MOBS[s.q.k]) d.q = { k: s.q.k, need: num(s.q.need, 5), have: num(s.q.have, 0), gold: num(s.q.gold, 0), xp: num(s.q.xp, 0) };
   return d;
@@ -399,4 +444,4 @@ function newQuest(lv, rnd) {
   return { k, need, have: 0, gold: nice(mobGold(k, ml) * need * 1.5 + 20), xp: Math.round(mobXp(k, ml) * need * 0.8 + 20) };
 }
 
-if (typeof module !== 'undefined') module.exports = { VILLAGES, villageAt, ITEMS, PETS, RUNES, genChests, NPCS, OHOUSES, isWater, LAKE, WR, VR, MOVE_R, WL, BIOMES, MOBS, HEROES, HERO, NPCS, HOUSES, terrainH, biomeW, biomeAt, lvlAt, genMobs, genProps, collideWorld, mobHp, mobDmg, mobXp, mobGold, wDmg, wPrice, aPrice, statPrice, abPrice, xpNeed, maxHp, maxMp, power, defense, newSave, fixSave, newQuest, weaponName, armorName, matName };
+if (typeof module !== 'undefined') module.exports = { LANDMARKS, STORY, storyReward, VILLAGES, villageAt, ITEMS, PETS, RUNES, genChests, NPCS, OHOUSES, isWater, LAKE, WR, VR, MOVE_R, WL, BIOMES, MOBS, HEROES, HERO, NPCS, HOUSES, terrainH, biomeW, biomeAt, lvlAt, genMobs, genProps, collideWorld, mobHp, mobDmg, mobXp, mobGold, wDmg, wPrice, aPrice, statPrice, abPrice, xpNeed, maxHp, maxMp, power, defense, newSave, fixSave, newQuest, weaponName, armorName, matName };
