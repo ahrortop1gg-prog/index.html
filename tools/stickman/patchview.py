@@ -1,0 +1,7 @@
+rep("// ==SIM-END==","// ==SIM-END==")
+view=open(D+'xview.js',encoding='utf-8').read()
+rep("function buildArena(key,s){", view+"\nfunction buildArena(key,s){")
+rep("  scene.add(arena.g);\n  const ground=key==='race';","  if(!arena&&XINFO[key]){const L=xgLayout(key,s.sd);arena=aX(key,s,L);if(L.cam.race){camMode='race';camT={x:L.cam.mn,z:0,w:L.cam.w,d:L.cam.d,mn:L.cam.mn,mx:L.cam.mx,zf:0.4};}else{camMode='fix';camT={x:0,z:0,w:L.cam.w,d:L.cam.d};}}\n  scene.add(arena.g);\n  const ground=key==='race';")
+rep("  const bk=s.ph+'|'+html;","  if(s.ph==='play'&&s.e&&s.t>=0.9){const tx=s.e.bp?s.e.bp[me]:s.e.bn;if(tx)html=`<div class=\"mid\" style=\"position:relative;top:-60px;font-weight:900;font-size:22px;text-shadow:0 2px 8px #000,0 0 3px #000;color:#fff;\">${tx}</div>`;}\n  const bk=s.ph+'|'+html;")
+rep("      case'out':","      case'say':toast(e.m);break;\n      case'out':")
+rep("  updParts(dt);\n  // камера","  if(arena&&arena.post)arena.post(dt,s);\n  updParts(dt);\n  // камера")
