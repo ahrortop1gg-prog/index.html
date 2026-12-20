@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Игры разума</title>
+<style>
+:root{--bg:#0d1028;--tx:#f4f6ff;--mut:#a3accf;--line:rgba(255,255,255,.15);--pri:linear-gradient(135deg,#8f5cff,#4da3ff);--box:#161b42}
+body::before{content:"";position:fixed;inset:0;background:radial-gradient(700px 500px at 15% 0%,#8f5cff33,transparent),radial-gradient(700px 500px at 90% 100%,#36e0a033,transparent);pointer-events:none}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--tx);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#app{position:relative;max-width:760px;margin:0 auto;padding:calc(10px + env(safe-area-inset-top)) 10px calc(84px + env(safe-area-inset-bottom))}
+html.fr #app{padding-top:calc(54px + env(safe-area-inset-top))}
+button{font:inherit;color:var(--tx);border:1px solid var(--line);border-radius:14px;padding:11px 16px;background:rgba(255,255,255,.1);cursor:pointer;font-weight:800}
+button:active{transform:scale(.96)}button:disabled{opacity:.4}
+button.pri{border:0;background:var(--pri)}
+button.ok{border:0;background:linear-gradient(135deg,#36e0a0,#17b3c8);color:#04241b}
+button.on{outline:3px solid #ffd23f;background:rgba(255,210,63,.18)}
+input{font:inherit;color:var(--tx);background:rgba(8,10,28,.6);border:1px solid var(--line);border-radius:12px;padding:12px;width:100%;outline:none}
+.glass{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:20px;padding:14px}
+.sub{color:var(--mut);font-size:13px}
+.lbl{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);font-weight:700;margin:0 0 6px 2px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.row>*{flex:1}
+h1{margin:0;font-size:32px;text-align:center}
+#lobby{display:flex;flex-direction:column;gap:14px;max-width:480px;margin:10px auto}
+.code{font-size:34px;font-weight:900;letter-spacing:.2em;text-align:center}
+.pl{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:14px;background:rgba(255,255,255,.07);margin-top:6px;font-weight:700}
+.pl .r{margin-left:auto;color:var(--mut);font-size:13px;font-weight:600}
+#game{display:none}
+.top{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+.badge{padding:5px 12px;border-radius:99px;background:rgba(255,255,255,.09);border:1px solid var(--line);font-weight:800;font-size:12px;white-space:nowrap}
+.sp{flex:1}
+.msg{text-align:center;font-weight:900;font-size:17px;margin:8px 0;min-height:22px}
+#toast{position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top));transform:translateX(-50%);background:#000d;border:1px solid var(--line);padding:10px 16px;border-radius:14px;font-weight:600;z-index:90;display:none;max-width:90vw;text-align:center}
+.modal{position:fixed;inset:0;background:#000c;display:none;place-items:center;z-index:80;padding:16px}
+.modal .box{max-width:400px;width:100%;background:var(--box);border:1px solid var(--line);border-radius:22px;padding:18px;text-align:center}
+
+.dot{width:14px;height:14px;border-radius:50%;flex:0 0 auto}
+.sc{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.pc{flex:1 1 30%;min-width:96px;padding:6px 10px;border-radius:12px;background:rgba(255,255,255,.06);border:2px solid transparent;border-left:6px solid var(--c);font-size:13px;display:flex;flex-direction:column;gap:2px}
+.pc b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pc span{color:var(--mut);font-weight:700;font-size:12px}
+.pc.tn{border-color:var(--c);background:rgba(255,255,255,.13);box-shadow:0 0 14px -2px var(--c)}.pc.dead{opacity:.35;text-decoration:line-through}
+#log{text-align:center;color:var(--mut);font-size:13px;min-height:18px;font-weight:600}
+#bd{width:100%;max-width:640px;margin:4px auto 0}#bd svg{width:100%;height:auto;max-height:62vh;display:block;touch-action:manipulation}
+.hx{cursor:pointer}.hx path{stroke:rgba(0,0,0,.45);stroke-width:2;transition:fill .25s}
+.hx.em path{fill:rgba(255,255,255,.07);stroke:rgba(255,255,255,.16)}
+.hx.em.can path{fill:rgba(255,255,255,.2);stroke:#fff;stroke-dasharray:5 4}
+.hx text{font:900 22px Inter,system-ui,sans-serif;fill:#10131f;text-anchor:middle;pointer-events:none}
+.hx.sel path{stroke:#fff;stroke-width:5}.hx.tg path{stroke:#ff2a4a;stroke-width:5;stroke-dasharray:6 4}
+@keyframes pop{0%{transform:scale(.6)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
+@keyframes shk{0%,100%{transform:translate(0,0)}25%{transform:translate(-3px,2px)}50%{transform:translate(3px,-2px)}75%{transform:translate(-2px,-2px)}}
+.hx{transform-box:fill-box;transform-origin:center}.hx.fx-put,.hx.fx-cap{animation:pop .35s}.hx.fx-hit{animation:shk .35s}
+#hint{text-align:center;color:var(--mut);font-size:12px;margin-top:8px}
+.modal .box{text-align:left;max-height:86vh;overflow:auto}.modal .box li{margin:6px 0;font-size:14px;line-height:1.35}
+</style>
+<script>if(self!==top)document.documentElement.classList.add('fr')</script>
+</head>
+<body>
+<div id="app">
+ <div id="lobby">
+  <div><h1>🧠 Игры разума</h1><div class="sub" style="text-align:center;margin-top:4px">Захвати всё поле · 2–6 игроков · боты · голосовой чат</div></div>
+  <div class="glass" id="home">
+   <div class="lbl">Твоё имя</div><input id="nm" maxlength="16" placeholder="Как тебя зовут?">
+   <div class="row" style="margin-top:12px"><button class="pri" id="bCreate">Создать комнату</button></div>
+   <div class="sub" style="text-align:center;margin:12px 0 8px">или войти по коду</div>
+   <div class="row"><input id="cin" maxlength="4" placeholder="КОД" style="text-transform:uppercase;text-align:center;letter-spacing:.2em;font-weight:800"><button id="bJoin">Войти</button></div>
+   <div class="sub" id="lerr" style="color:#ff9bb0;margin-top:10px;text-align:center"></div>
+  </div>
+  <div class="glass" id="room" style="display:none">
+   <div class="lbl" style="text-align:center">Код комнаты</div><div class="code" id="lcode">----</div>
+   <div class="row" style="margin:8px 0 12px"><button id="bShare">Скопировать ссылку</button></div>
+   <div class="lbl">Игроки (<span id="pc">1</span>/6)</div><div id="plist"></div>
+   <div class="row" id="bots" style="margin-top:8px"><button id="bBotAdd">+ Бот</button><button id="bBotDel">− Бот</button></div>
+   <div class="lbl" style="margin-top:14px">Поле</div><div class="row" id="maps" style="gap:6px"></div>
+   <div class="row" style="margin-top:14px"><button class="ok" id="bStart">Начать игру</button><button id="bLeave">Выйти</button></div>
+   <div class="sub" id="lwait" style="text-align:center;margin-top:10px"></div>
+  </div>
+  <button id="bRules">Правила игры</button>
+ </div>
+ <div id="game">
+  <div class="top"><span class="badge" id="gcode"></span><span class="badge" id="gmode"></span><span class="sp"></span><button id="bLobby" style="padding:6px 12px;font-size:13px;display:none">В лобби</button></div>
+  <div class="sc" id="sc"></div>
+  <div class="msg" id="msg"></div><div id="log"></div>
+  <div id="bd"></div>
+  <div class="row" style="margin-top:10px" id="acts"></div>
+  <div id="hint">Пустая клетка рядом со своей — захватить · своя клетка дважды — усилить · своя, потом чужая — напасть</div>
+ </div>
+</div>
+<div class="modal" id="rules"><div class="box"><h2 style="margin:0 0 8px">Правила</h2><ul style="padding-left:18px;margin:0">
+<li>Поле — соты, каждый раз разной формы. Сначала все по очереди ставят по 3 стартовые клетки с зарядом 1.</li>
+<li>В свой ход ты получаешь столько зарядов, сколько у тебя клеток. Заряд можно потратить на усиление своей клетки (+1, максимум 8) или на захват пустой клетки рядом со своей.</li>
+<li>Нападать можно клеткой с зарядом 2 и больше на соседнюю клетку соперника. После атаки в твоей клетке остаётся 1.</li>
+<li>Твой заряд больше — клетка твоя, в ней остаётся разница (8 на 5 → твоя клетка с 3).</li>
+<li>Твой заряд меньше — клетка соперника слабеет на твой заряд (5 на 8 → у него 3).</li>
+<li>Заряды равны — 50 на 50: либо ты забираешь клетку с зарядом 1, либо она остаётся у соперника с зарядом 1.</li>
+<li>Остался без клеток — выбыл. Побеждает тот, кто останется на поле один.</li></ul>
+<div class="sub" style="text-align:center;margin-top:12px">Нажми, чтобы закрыть</div></div></div>
+<div id="toast"></div>
+<script src="../mq.js"></script>
+<script>
+/* ===== «Игры разума»: правила (исполняет хозяин комнаты) ===== */
+const TOPIC='ymmind1',MAXP=6,MAXCH=8,START=3;
+const COLS=['#ff5d6c','#4da3ff','#ffd23f','#36e0a0','#c77dff','#ff9a3c'];
+const DIRS=[[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
+const MAPS={rand:'Случайное',hex:'Шестиугольник',ring:'Кольцо',rect:'Прямоугольник',tri:'Треугольник',two:'Два острова',holes:'С дырами',star:'Звезда'};
+const BOTN=['Бот Альфа','Бот Бета','Бот Гамма','Бот Дельта','Бот Омега'];
+function genMap(kind,n){
+  const R=n<=2?3:n<=4?4:5,S=new Set(),K=(q,r)=>q+','+r,hx=(cq,cr,rad)=>{for(let q=-rad;q<=rad;q++)for(let r=-rad;r<=rad;r++)if(Math.abs(q+r)<=rad)S.add(K(q+cq,r+cr));};
+  if(kind==='rand'){const ks=Object.keys(MAPS).filter(k=>k!=='rand');kind=ks[Math.floor(Math.random()*ks.length)];}
+  if(kind==='ring'){hx(0,0,R+(n<=2?1:0));for(let q=-1;q<=1;q++)for(let r=-1;r<=1;r++)if(Math.abs(q+r)<=1)S.delete(K(q,r));}
+  else if(kind==='rect'){const h=R,w=R;for(let r=-h;r<=h;r++)for(let c=-w;c<=w;c++)S.add(K(c-Math.floor(r/2),r));}
+  else if(kind==='tri'){const N=R*2+3;for(let q=0;q<=N;q++)for(let r=0;r<=N-q;r++)S.add(K(q-Math.floor(N/3),r-Math.floor(N/3)));}
+  else if(kind==='two'){hx(-R,0,R-1);hx(R,0,R-1);for(let q=-1;q<=1;q++){S.add(K(q,0));S.add(K(q,-1));S.add(K(q-1,1));}}
+  else if(kind==='star'){hx(0,0,R-1);DIRS.forEach((d,i)=>{const e=DIRS[(i+2)%6];for(let a=1;a<=2;a++)for(let b=0;b<=2-a;b++)S.add(K(d[0]*(R-1+a)+e[0]*b,d[1]*(R-1+a)+e[1]*b));});}
+  else{hx(0,0,R);if(kind==='holes'){const all=[...S];let k=Math.floor(all.length*0.16);while(k-->0)S.delete(all[Math.floor(Math.random()*all.length)]);}}
+  // оставляем самый большой связный кусок
+  let best=[];const seen=new Set();
+  for(const s of S){if(seen.has(s))continue;const comp=[s];seen.add(s);for(let i=0;i<comp.length;i++){const [q,r]=comp[i].split(',').map(Number);for(const d of DIRS){const k=K(q+d[0],r+d[1]);if(S.has(k)&&!seen.has(k)){seen.add(k);comp.push(k);}}}if(comp.length>best.length)best=comp;}
+  const cells=best.map(s=>s.split(',').map(Number)).sort((a,b)=>a[1]-b[1]||a[0]-b[0]);
+  if(cells.length<n*7&&kind!=='hex')return genMap('hex',n);
+  return {kind,cells};
+}
+function buildNb(cells){const ix={};cells.forEach((c,i)=>{ix[c[0]+','+c[1]]=i;});return cells.map(c=>DIRS.map(d=>ix[(c[0]+d[0])+','+(c[1]+d[1])]).filter(v=>v!==undefined));}
+function newGame(){return {players:[],phase:'lobby',cfg:{map:'rand'},cells:[],own:[],ch:[],turn:0,pts:0,left:[],out:[],msg:'',fx:null,win:-1,round:0};}
+function hostJoin(id,name,bot){const used=G.players.map(p=>p.col);let c=0;while(used.includes(c))c++;G.players.push({id,name,col:c,bot:!!bot});}
+let NB=[];
+function cnt(G,i){let n=0;for(const o of G.own)if(o===i)n++;return n;}
+function startGame(G){const n=G.players.length,m=genMap(G.cfg.map,n);G.cells=m.cells;G.kind=m.kind;NB=buildNb(G.cells);G.own=G.cells.map(()=>-1);G.ch=G.cells.map(()=>0);
+  G.left=G.players.map(()=>START);G.out=G.players.map(()=>false);G.turn=Math.floor(Math.random()*n);G.phase='place';G.pts=0;G.win=-1;G.round=0;G.fx=null;G.msg='Расставьте по '+START+' стартовые клетки';}
+function nextTurn(G){const n=G.players.length;
+  if(G.phase==='place'){for(let k=1;k<=n;k++){const j=(G.turn+k)%n;if(G.left[j]>0){G.turn=j;return;}}G.phase='play';G.round=1;G.turn=(G.turn+1)%n;G.pts=cnt(G,G.turn);G.msg='Игра началась!';return;}
+  for(let k=1;k<=n;k++){const j=(G.turn+k)%n;if(!G.out[j]){if(j<=G.turn)G.round++;G.turn=j;G.pts=cnt(G,j);return;}}}
+function checkOut(G){G.players.forEach((p,i)=>{if(!G.out[i]&&cnt(G,i)===0){G.out[i]=true;G.msg=p.name+' выбывает!';}});
+  const al=G.players.map((p,i)=>i).filter(i=>!G.out[i]);if(al.length===1){G.phase='end';G.win=al[0];G.msg='🏆 '+G.players[al[0]].name+' захватил всё поле!';return true;}return false;}
+// действие игрока i: {t:'put',c} | {t:'atk',a,b} | {t:'end'}
+function act(G,i,m){
+  if(G.phase!=='place'&&G.phase!=='play')return 'Игра не идёт.';
+  if(i!==G.turn)return 'Сейчас не твой ход.';
+  const nm=G.players[i].name;NB=NB.length===G.cells.length?NB:buildNb(G.cells);
+  if(G.phase==='place'){if(m.t!=='put')return 'Поставь стартовую клетку.';const c=m.c|0;if(G.own[c]!==-1||c<0||c>=G.cells.length)return 'Эта клетка занята.';
+    G.own[c]=i;G.ch[c]=1;G.left[i]--;G.fx={c:[c],k:'put'};nextTurn(G);return;}
+  if(m.t==='end'){nextTurn(G);G.fx=null;G.msg='';return;}
+  if(m.t==='put'){const c=m.c|0;if(c<0||c>=G.cells.length)return 'Нет такой клетки.';if(G.pts<=0)return 'Заряды закончились — нажми «Конец хода».';
+    if(G.own[c]===i){if(G.ch[c]>=MAXCH)return 'В клетке уже максимум — '+MAXCH+'.';G.ch[c]++;G.pts--;G.fx={c:[c],k:'put'};return;}
+    if(G.own[c]!==-1)return 'Чужую клетку можно только атаковать.';
+    if(!NB[c].some(x=>G.own[x]===i))return 'Новая клетка должна касаться твоих.';
+    G.own[c]=i;G.ch[c]=1;G.pts--;G.fx={c:[c],k:'put'};return;}
+  if(m.t==='atk'){const a=m.a|0,b=m.b|0;if(G.own[a]!==i)return 'Выбери свою клетку.';if(G.own[b]===i||G.own[b]===-1||G.own[b]===undefined)return 'Атаковать можно только клетку соперника.';
+    if(!NB[a].includes(b))return 'Клетки должны быть соседними.';if(G.ch[a]<2)return 'Для атаки нужно хотя бы 2 заряда.';
+    const A=G.ch[a],D=G.ch[b],d=G.own[b],dn=G.players[d].name;G.ch[a]=1;let k;
+    if(A>D){G.own[b]=i;G.ch[b]=A-D;k='cap';G.msg=nm+': '+A+' на '+D+' — захват! Осталось '+(A-D)+'.';}
+    else if(A<D){G.ch[b]=D-A;k='hit';G.msg=nm+': '+A+' на '+D+' — у «'+dn+'» осталось '+(D-A)+'.';}
+    else if(Math.random()<0.5){G.own[b]=i;G.ch[b]=1;k='cap';G.msg=nm+': '+A+' на '+D+' — повезло, захват!';}
+    else{G.ch[b]=1;k='hit';G.msg=nm+': '+A+' на '+D+' — клетка устояла с 1 зарядом.';}
+    G.fx={c:[a,b],k};checkOut(G);return;}
+  return 'Неизвестное действие.';
+}
+// ход бота: возвращает одно действие
+function botMove(G,i){NB=NB.length===G.cells.length?NB:buildNb(G.cells);const N=G.cells.length;
+  if(G.phase==='place'){let best=-1,bs=-1e9;for(let c=0;c<N;c++){if(G.own[c]!==-1)continue;let s=Math.random()*2+NB[c].length*0.5;for(const x of NB[c]){if(G.own[x]===i)s+=3;else if(G.own[x]!==-1)s-=2.5;}if(s>bs){bs=s;best=c;}}return {t:'put',c:best};}
+  // 1) выгодные атаки
+  let ba=null,bs=0;for(let a=0;a<N;a++){if(G.own[a]!==i||G.ch[a]<2)continue;for(const b of NB[a]){const o=G.own[b];if(o===i||o===-1)continue;const A=G.ch[a],D=G.ch[b];let s=A>D?10+D*2+(A-D):A===D?(A>=3?2:0):(G.pts===0&&A>=D-1&&A>=4?0.5:0);if(s>bs){bs=s;ba={t:'atk',a,b};}}}
+  if(ba)return ba;
+  if(G.pts>0){ // 2) расширение и усиление границы
+    let best=-1,sc=-1e9;for(let c=0;c<N;c++){let s=-1e9;
+      if(G.own[c]===-1&&NB[c].some(x=>G.own[x]===i)){s=5+Math.random()*2;for(const x of NB[c])if(G.own[x]===-1)s+=0.6;else if(G.own[x]!==i)s-=G.ch[x]*0.5;}
+      else if(G.own[c]===i&&G.ch[c]<MAXCH){let thr=0,mx=0;for(const x of NB[c])if(G.own[x]!==i&&G.own[x]!==-1){thr++;mx=Math.max(mx,G.ch[x]);}if(thr){s=3+mx-G.ch[c]*0.6+thr*0.4+Math.random();}else s=-5+Math.random();}
+      if(s>sc){sc=s;best=c;}}
+    if(best>=0&&sc>-1e8)return {t:'put',c:best};}
+  return {t:'end'};
+}
+/* ===== общая сеть (хост хранит игру, остальные получают вид) ===== */
+const $=id=>document.getElementById(id);
+let mq=null,isHost=false,code='',myId=rnd(8),V=null,G=null,lastHost=0,seen={},joined=false,hbTimer=null;
+const ALPH='ABCDEFGHJKLMNPQRSTUVWXYZ';
+const brokerOf=c=>Math.max(0,ALPH.indexOf(String(c||'')[0]))%BROKERS.length;
+const TP=c=>TOPIC+'/'+c+'/';
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const qp=new URLSearchParams(location.search);
+$('nm').value=(qp.get('name')||LS.get('hub_name','')||'').slice(0,16);
+const myName=()=>($('nm').value.trim()||'Игрок'+Math.floor(Math.random()*900+100)).slice(0,16);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2800)}
+function newCode(bi){const r=new Uint32Array(4);crypto.getRandomValues(r);const f=[...ALPH].filter((c,i)=>i%BROKERS.length===bi);let s=f[r[0]%f.length];for(let i=1;i<4;i++)s+=ALPH[r[i]%ALPH.length];return s}
+function pubTo(id,m){if(mq)mq.pub(TP(code)+'p/'+id,JSON.stringify(m))}
+function resetNet(){clearInterval(hbTimer);try{mq&&mq.close()}catch(e){}mq=null;isHost=false;joined=false;V=null;G=null;seen={}}
+async function createRoom(){
+  $('lerr').textContent='Подключаюсь к серверу…';let ok=false;
+  for(let bi=0;bi<BROKERS.length&&!ok;bi++){const m=new MQ(BROKERS[bi]);if(await m.start(6000)){mq=m;code=newCode(bi);ok=true}else m.close()}
+  if(!ok){$('lerr').textContent='Нет связи с сервером игр. Проверь интернет и попробуй ещё раз.';return}
+  $('lerr').textContent='';isHost=true;LS.set('hub_name',myName());
+  G=newGame();hostJoin(myId,myName());
+  mq.onMsg=(t,b)=>{let m;try{m=JSON.parse(td.decode(b))}catch(e){return}if(m&&m.from)hostIn(m.from,m)};
+  mq.sub(TP(code)+'h');
+  hbTimer=setInterval(()=>{const now=Date.now();G.players.slice().forEach(p=>{if(p.id!==myId&&seen[p.id]&&now-seen[p.id]>45000)hostLeft(p.id)});G.players.forEach(p=>{if(p.id!==myId)pubTo(p.id,{t:'hb',tok:G.tok})});if(typeof hostTick==='function')hostTick(now)},5000);
+  broadcast();
+}
+async function joinRoom(c){
+  c=(c||'').toUpperCase().replace(/[^A-Z]/g,'');
+  if(c.length!==4){$('lerr').textContent='Код — 4 латинские буквы.';return}
+  $('lerr').textContent='Подключаюсь…';code=c;LS.set('hub_name',myName());
+  const m=new MQ(BROKERS[brokerOf(c)]);
+  if(!(await m.start(8000))){m.close();$('lerr').textContent='Нет связи с сервером игр.';return}
+  mq=m;isHost=false;joined=false;lastHost=Date.now();
+  mq.onMsg=(t,b)=>{let o;try{o=JSON.parse(td.decode(b))}catch(e){return}lastHost=Date.now();
+    if(o.t==='view'){joined=true;V=o.v;$('lerr').textContent='';render()}
+    else if(o.t==='err'){toast(o.m);if(!joined){$('lerr').textContent=o.m;clientCleanup()}}
+    else if(o.t==='hb'){if(V&&V.tok!==o.tok)send({t:'sync'})}};
+  mq.onState=ok=>{if(ok&&joined)send({t:'sync'})};
+  mq.sub(TP(c)+'p/'+myId);
+  const tryJoin=()=>mq&&mq.pub(TP(c)+'h',JSON.stringify({from:myId,t:'join',name:myName()}));
+  tryJoin();let n=0;clearInterval(hbTimer);
+  hbTimer=setInterval(()=>{if(!mq)return;
+    if(!joined){if(++n>6){$('lerr').textContent='Комната не найдена. Проверь код.';clientCleanup()}else tryJoin();return}
+    send({t:'ping'});if(Date.now()-lastHost>25000){toast('Связь потеряна');clientCleanup()}},3000);
+}
+function clientCleanup(){resetNet();render()}
+function send(m){if(isHost)hostIn(myId,m);else if(mq)mq.pub(TP(code)+'h',JSON.stringify(Object.assign({from:myId},m)))}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&mq){mq.nudge();if(!isHost&&joined)send({t:'sync'})}});
+const gi=id=>G.players.findIndex(p=>p.id===id);
+function reply(id,m){if(id===myId){if(m.t==='err')toast(m.m)}else pubTo(id,m)}
+function broadcast(){G.tok=(G.tok||0)+1;G.tAt=Date.now();for(const p of G.players){if(p.id===myId)V=viewFor(myId);else pubTo(p.id,{t:'view',v:viewFor(p.id)})}render()}
+function hostIn(from,m){
+  if(from!==myId)seen[from]=Date.now();
+  if(m.t==='ping')return;
+  if(m.t==='sync')return gi(from)>=0&&pubTo(from,{t:'view',v:viewFor(from)});
+  if(m.t==='bye')return hostLeft(from);
+  if(m.t==='join'){if(gi(from)>=0)return pubTo(from,{t:'view',v:viewFor(from)});
+    if(G.phase!=='lobby')return reply(from,{t:'err',m:'Игра уже идёт.'});
+    if(G.players.length>=MAXP)return reply(from,{t:'err',m:'Комната заполнена.'});
+    hostJoin(from,String(m.name||'Игрок').slice(0,16));return broadcast()}
+  if(gi(from)<0)return;
+  const e=hostMsg(from,m,from===myId);
+  if(typeof e==='string'&&e)return reply(from,{t:'err',m:e});
+  if(e!==false)broadcast();
+}
+function hostLeft(pid){const i=gi(pid);if(i<0)return;delete seen[pid];const nm=G.players[i].name;G.players.splice(i,1);
+  if(G.phase!=='lobby'){G.phase='lobby';G.note='Игрок «'+nm+'» вышел — игра остановлена.'}broadcast()}
+$('bCreate').onclick=createRoom;
+$('bJoin').onclick=()=>joinRoom($('cin').value);
+$('bLeave').onclick=()=>{if(!isHost)send({t:'bye'});setTimeout(clientCleanup,100)};
+$('bShare').onclick=()=>{const u=location.origin+location.pathname+'?join='+code;try{navigator.clipboard.writeText(u);toast('Ссылка скопирована')}catch(e){toast(u)}};
+{const jq=qp.get('join');if(jq)$('cin').value=jq.toUpperCase().slice(0,4)}
+/* ===== «Игры разума»: сеть и экран ===== */
+function hostMsg(from,m,host){const i=gi(from);
+  if(m.t==='cfg'){if(!host||G.phase!=='lobby')return false;if(MAPS[m.map])G.cfg.map=m.map;return;}
+  if(m.t==='bot'){if(!host||G.phase!=='lobby')return false;if(m.add){if(G.players.length>=MAXP)return 'Комната заполнена.';const k=G.players.filter(p=>p.bot).length;hostJoin('bot'+Date.now()+k,BOTN[k%BOTN.length],true);}else{const j=G.players.map(p=>p.bot).lastIndexOf(true);if(j>=0)G.players.splice(j,1);}return;}
+  if(m.t==='start'){if(!host)return false;if(G.players.length<2)return 'Нужно минимум 2 игрока — позови друга или добавь бота.';startGame(G);return;}
+  if(m.t==='lobby'){if(!host)return false;G.phase='lobby';G.note='';return;}
+  if(m.t==='again'){if(!host)return false;startGame(G);return;}
+  return act(G,i,m);
+}
+function viewFor(pid){return {code,me:pid,hostId:myId,tok:G.tok,phase:G.phase,note:G.note||'',cfg:G.cfg,kind:G.kind,players:G.players.map(p=>({id:p.id,name:p.name,col:p.col,bot:p.bot})),cells:G.cells,own:G.own,ch:G.ch,turn:G.turn,pts:G.pts,left:G.left,out:G.out,msg:G.msg,fx:G.fx,win:G.win,round:G.round};}
+// боты ходят у хозяина комнаты
+setInterval(()=>{if(!isHost||!G||(G.phase!=='place'&&G.phase!=='play'))return;const p=G.players[G.turn];if(!p||!p.bot)return;const e=act(G,G.turn,botMove(G,G.turn));if(typeof e==='string')act(G,G.turn,{t:'end'});broadcast();},650);
+let sel=-1,lastTok=-1,vNb=[],vKey='';
+function tap(c){if(!V)return;const me=V.players.findIndex(p=>p.id===V.me);if(V.turn!==me||(V.phase!=='place'&&V.phase!=='play')){toast('Сейчас ход другого игрока');return;}
+  if(V.phase==='place'){if(V.own[c]!==-1)return toast('Эта клетка занята');send({t:'put',c});return;}
+  const o=V.own[c];
+  if(o===me){if(sel===c){send({t:'put',c});}else{sel=c;render();}return;}
+  if(o===-1){send({t:'put',c});return;}
+  if(sel>=0&&vNb[sel].includes(c)){send({t:'atk',a:sel,b:c});return;}
+  const src=vNb[c].filter(x=>V.own[x]===me&&V.ch[x]>=2).sort((a,b)=>V.ch[b]-V.ch[a]);
+  if(src.length===1){send({t:'atk',a:src[0],b:c});sel=src[0];}else if(src.length>1){sel=src[0];toast('Выбери, какой своей клеткой напасть, потом нажми на соперника');render();}else toast('Рядом нет твоей клетки с 2+ зарядами');}
+function render(){
+  const inRoom=!!V,play=inRoom&&V.phase!=='lobby';
+  $('home').style.display=inRoom?'none':'';$('room').style.display=inRoom?'':'none';
+  $('lobby').style.display=play?'none':'';$('game').style.display=play?'block':'none';
+  if(!inRoom)return;
+  const host=V.me===V.hostId,me=V.players.findIndex(p=>p.id===V.me),n=V.players.length;
+  if(!play){
+    $('lcode').textContent=V.code;$('pc').textContent=n;
+    $('plist').innerHTML=V.players.map(p=>`<div class="pl"><span class="dot" style="background:${COLS[p.col]}"></span>${esc(p.name)}<span class="r">${p.id===V.hostId?'хозяин':p.bot?'бот':''}${p.id===V.me?' · ты':''}</span></div>`).join('');
+    $('maps').innerHTML=Object.keys(MAPS).map(k=>`<button data-m="${k}" class="${V.cfg.map===k?'on':''}" ${host?'':'disabled'} style="flex:0 0 auto;padding:8px 12px;font-size:13px">${MAPS[k]}</button>`).join('');
+    $('maps').querySelectorAll('button').forEach(b=>b.onclick=()=>send({t:'cfg',map:b.dataset.m}));
+    $('bots').style.display=host?'':'none';$('bStart').style.display=host?'':'none';
+    $('lwait').textContent=V.note||(host?(n<2?'Позови друга по коду или добавь бота.':'Можно начинать!'):'Ждём, пока хозяин начнёт игру…');return;}
+  const key=V.cells.length+'|'+V.cells[0]+'|'+V.cells[V.cells.length-1]+'|'+V.kind;if(key!==vKey){vKey=key;vNb=buildNb(V.cells);sel=-1;}
+  if(sel>=0&&(V.own[sel]!==me||V.turn!==me||V.phase!=='play'))sel=-1;
+  $('gcode').textContent='Комната '+V.code;$('gmode').textContent=V.phase==='place'?'Расстановка':V.phase==='end'?'Финал':'Раунд '+V.round;
+  $('bLobby').style.display=host?'':'none';
+  const cn=V.players.map((p,i)=>V.own.filter(o=>o===i).length),sm=V.players.map((p,i)=>V.ch.reduce((a,v,c)=>a+(V.own[c]===i?v:0),0));
+  $('sc').innerHTML=V.players.map((p,i)=>`<div class="pc ${i===V.turn&&V.phase!=='end'?'tn':''} ${V.out[i]?'dead':''}" style="--c:${COLS[p.col]}"><b>${esc(p.name)}${i===me?' (ты)':''}</b><span>⬢ ${cn[i]} · ⚡ ${sm[i]}</span></div>`).join('');
+  const my=V.turn===me,tn=V.players[V.turn]?V.players[V.turn].name:'';
+  let msg='';
+  if(V.phase==='end')msg=V.msg;
+  else if(V.phase==='place')msg=my?'Твой ход: поставь стартовую клетку (осталось '+V.left[me]+')':'Ставит клетку: '+esc(tn);
+  else msg=my?'Твой ход · зарядов: '+V.pts:'Ходит: '+esc(tn);
+  $('msg').innerHTML=msg;$('log').textContent=V.phase==='end'?'':(V.msg||'');
+  // поле
+  const S=30,W3=Math.sqrt(3);let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;const P=V.cells.map(c=>{const x=S*W3*(c[0]+c[1]/2),y=S*1.5*c[1];x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);return [x,y];});
+  const hex=(x,y,r)=>{let d='';for(let k=0;k<6;k++){const a=Math.PI/180*(60*k-30);d+=(k?'L':'M')+(x+r*Math.cos(a)).toFixed(1)+' '+(y+r*Math.sin(a)).toFixed(1);}return d+'Z';};
+  const fx=V.fx&&V.tok!==lastTok?V.fx:null;let h='';
+  V.cells.forEach((c,i)=>{const o=V.own[i],[x,y]=P[i],col=o>=0?COLS[V.players[o]?V.players[o].col:0]:'';
+    let cls='hx';if(o===-1)cls+=' em';if(i===sel)cls+=' sel';
+    if(my&&V.phase==='play'){if(o===-1&&V.pts>0&&vNb[i].some(x2=>V.own[x2]===me))cls+=' can';if(sel>=0&&o!==me&&o!==-1&&vNb[sel].includes(i)&&V.ch[sel]>=2)cls+=' tg';}
+    if(my&&V.phase==='place'&&o===-1)cls+=' can';
+    if(fx&&fx.c.includes(i))cls+=' fx-'+fx.k;
+    h+=`<g class="${cls}" data-c="${i}"><path d="${hex(x,y,S-1.5)}" ${o>=0?`fill="${col}"`:''}/>${o>=0?`<text x="${x.toFixed(1)}" y="${(y+7).toFixed(1)}">${V.ch[i]}</text>`:''}</g>`;});
+  const pad=S+4;$('bd').innerHTML=`<svg viewBox="${(x0-pad).toFixed(0)} ${(y0-pad).toFixed(0)} ${(x1-x0+pad*2).toFixed(0)} ${(y1-y0+pad*2).toFixed(0)}" xmlns="http://www.w3.org/2000/svg">${h}</svg>`;
+  $('bd').querySelectorAll('g').forEach(g=>g.onclick=()=>tap(+g.dataset.c));
+  lastTok=V.tok;
+  const acts=$('acts');acts.innerHTML='';
+  if(V.phase==='play'&&my){const b1=document.createElement('button');b1.textContent=sel>=0?'Усилить выбранную +1':'Выбери свою клетку';b1.disabled=sel<0||V.pts<=0||V.ch[sel]>=MAXCH;b1.onclick=()=>send({t:'put',c:sel});
+    const b2=document.createElement('button');b2.className='ok';b2.textContent='Конец хода';b2.onclick=()=>{sel=-1;send({t:'end'});};acts.append(b1,b2);}
+  if(V.phase==='end'&&host){const b=document.createElement('button');b.className='ok';b.textContent='Сыграть ещё раз';b.onclick=()=>send({t:'again'});acts.append(b);}
+  $('hint').style.display=V.phase==='end'?'none':'';
+}
+$('bStart').onclick=()=>send({t:'start'});$('bLobby').onclick=()=>send({t:'lobby'});
+$('bBotAdd').onclick=()=>send({t:'bot',add:1});$('bBotDel').onclick=()=>send({t:'bot'});
+$('bRules').onclick=()=>{$('rules').style.display='grid'};$('rules').onclick=()=>{$('rules').style.display='none'};
+render();
+
+</script>
+<script src="../voice.js"></script>
+<script>YMVoice.init({prefix:'mind',getRoom:function(){return (typeof V!=='undefined'&&V&&V.code)||''}});</script>
+</body>
+</html>
