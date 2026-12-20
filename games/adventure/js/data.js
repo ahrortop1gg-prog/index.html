@@ -10,7 +10,9 @@ const WORLDS = [
   { id: 'marsh', n: 'Светящиеся топи', cx: -2400, cz: 0, R: 175, b: 7, lv: [34, 43] },
   { id: 'sky', n: 'Небесные острова', cx: -3100, cz: 0, R: 175, b: 8, lv: [42, 51] },
   { id: 'dream', n: 'Царство тёмных снов', cx: -3800, cz: 0, R: 175, b: 9, lv: [54, 64] },
-  { id: 'astral', n: 'Звёздный предел', cx: -4500, cz: 0, R: 175, b: 10, lv: [70, 82] }
+  { id: 'astral', n: 'Звёздный предел', cx: -4500, cz: 0, R: 175, b: 10, lv: [70, 82] },
+  { id: 'clock', n: 'Заводной город', cx: -5200, cz: 0, R: 175, b: 11, lv: [112, 122] },
+  { id: 'sea', n: 'Затонувшее царство', cx: -5900, cz: 0, R: 175, b: 12, lv: [126, 136] }
 ];
 function worldAt(x, z) { return x > -500 ? WORLDS[0] : WORLDS[clamp(Math.round((-x - 1000) / 700) + 1, 1, WORLDS.length - 1)]; }
 const VILLAGES = [
@@ -24,7 +26,9 @@ const VILLAGES = [
   { id: 'glow', n: 'Грибная слобода', x: -2400, z: 0, r: 14, b: 7 },
   { id: 'aerie', n: 'Облачная гавань', x: -3100, z: 0, r: 14, b: 8 },
   { id: 'dreamcamp', n: 'Привал сновидцев', x: -3800, z: 0, r: 14, b: 9 },
-  { id: 'beacon', n: 'Маяк Вечности', x: -4500, z: 0, r: 14, b: 10 }
+  { id: 'beacon', n: 'Маяк Вечности', x: -4500, z: 0, r: 14, b: 10 },
+  { id: 'cogtown', n: 'Медный квартал', x: -5200, z: 0, r: 14, b: 11 },
+  { id: 'pearl', n: 'Жемчужная гавань', x: -5900, z: 0, r: 14, b: 12 }
 ];
 const VIL = {}; VILLAGES.forEach(v => { VIL[v.id] = v; });
 // особые места с боссами
@@ -55,6 +59,14 @@ const LANDMARKS = [
   { id: 'crater', n: 'Кратер кометы', x: -4500 - 110, z: 24, r: 19, boss: 'cometbeast', l: 88, mk: 'cometling', ml: 82, gen: 1 },
   { id: 'eclipse', n: 'Чёрное солнце', x: -4500 - 6, z: 118, r: 20, boss: 'eclipse', l: 92, mk: 'voidwalker', ml: 82, mn: 5, gen: 1 },
   { id: 'worldend', n: 'Край миров', x: -4500 + 4, z: -116, r: 24, boss: 'worldeater', l: 110, mk: 'starmaw', ml: 84, mn: 6, gen: 1 },
+  { id: 'workshop', n: 'Мастерская Часовщика', x: -5200 + 112, z: 12, r: 19, boss: 'clockmaker', l: 124, mk: 'clocksol', ml: 120, gen: 1 },
+  { id: 'boiler', n: 'Великая котельная', x: -5200 - 110, z: 24, r: 19, boss: 'steamcol', l: 126, mk: 'steamgolem', ml: 122, gen: 1 },
+  { id: 'gearthrone', n: 'Трон шестерёнок', x: -5200 - 6, z: 118, r: 20, boss: 'gearqueen', l: 128, mk: 'drone', ml: 122, mn: 5, gen: 1 },
+  { id: 'coremech', n: 'Сердце механизма', x: -5200 + 4, z: -116, r: 24, boss: 'greatmech', l: 138, mk: 'mechhound', ml: 124, mn: 6, gen: 1 },
+  { id: 'krakenpit', n: 'Логово кракена', x: -5900 + 112, z: 12, r: 19, boss: 'kraken', l: 138, mk: 'crabk', ml: 134, gen: 1 },
+  { id: 'sirenreef', n: 'Поющий риф', x: -5900 - 110, z: 24, r: 19, boss: 'sirenqueen', l: 140, mk: 'siren', ml: 136, mn: 5, gen: 1 },
+  { id: 'seathrone', n: 'Дворец Морского царя', x: -5900 - 6, z: 118, r: 20, boss: 'seaking', l: 142, mk: 'shark', ml: 136, mn: 5, gen: 1 },
+  { id: 'abyss', n: 'Бездна Левиафана', x: -5900 + 4, z: -116, r: 24, boss: 'leviathan', l: 160, mk: 'deepone', ml: 138, mn: 6, gen: 1 },
   { id: 'hellgate', n: 'Врата преисподней', x: 77, z: 119, r: 17, boss: 'cerberus', l: 31, mk: 'hound', ml: 29, gen: 1, leg: 1 },
   { id: 'wtower', n: 'Башня колдуна', x: -1814, z: 85, r: 20, boss: 'warlock', l: 44, mk: 'acolyte', ml: 40, mn: 7, gen: 1, leg: 1 },
   { id: 'coven', n: 'Ведьмин шабаш', x: -2283, z: 80, r: 18, boss: 'witchq', l: 45, mk: 'myconid', ml: 43, mn: 5, gen: 1, leg: 1 },
@@ -73,7 +85,11 @@ const GATES = [
   { id: 'g_drm', n: 'Врата тёмных снов', x: -3100 + 4, z: -118 - 15, to: { x: -3800, z: 35.5 }, lv: 0, w: 9, key: 1 },
   { id: 'g_drm2', n: 'Врата назад: Небесные острова', x: -3800, z: 30, to: { x: -3100 + 4, z: -118 - 9.5 }, lv: 0, w: 0, back: 9 },
   { id: 'g_ast', n: 'Звёздный портал', x: -3798 + 36, z: -112, to: { x: -4500, z: 35.5 }, lv: 0, w: 10, need: 'nightlord' },
-  { id: 'g_ast2', n: 'Портал назад: Царство тёмных снов', x: -4500, z: 30, to: { x: -3798 + 36, z: -112 + 5.5 }, lv: 0, w: 0, back: 10 }
+  { id: 'g_ast2', n: 'Портал назад: Царство тёмных снов', x: -4500, z: 30, to: { x: -3798 + 36, z: -112 + 5.5 }, lv: 0, w: 0, back: 10 },
+  { id: 'g_clk', n: 'Медные врата', x: -4496 + 38, z: -110, to: { x: -5200, z: 35.5 }, lv: 0, w: 11, need: 'worldeater' },
+  { id: 'g_clk2', n: 'Врата назад: Звёздный предел', x: -5200, z: 30, to: { x: -4496 + 38, z: -110 + 5.5 }, lv: 0, w: 0, back: 11 },
+  { id: 'g_sea', n: 'Шлюз в глубину', x: -5196 + 38, z: -110, to: { x: -5900, z: 35.5 }, lv: 0, w: 12, need: 'greatmech' },
+  { id: 'g_sea2', n: 'Шлюз назад: Заводной город', x: -5900, z: 30, to: { x: -5196 + 38, z: -110 + 5.5 }, lv: 0, w: 0, back: 12 }
 ];
 // каким путём идти из мира в мир: ближайшие врата по цепочке
 function gateToward(Wa, Wb) {
@@ -108,11 +124,13 @@ const BIOMES = [
   { n: 'Светящиеся топи', col: [0.16, 0.36, 0.36], mobs: ['sporeling', 'fungor', 'firefly', 'marshhound', 'myconid'] },
   { n: 'Небесные острова', col: [0.30, 0.50, 0.66], mobs: ['harpy', 'cloudgolem', 'windsp', 'griffin', 'skyknight'] },
   { n: 'Царство тёмных снов', col: [0.30, 0.14, 0.24], mobs: ['nightmare', 'dreameater', 'phantom', 'mirror', 'horror'] },
-  { n: 'Звёздный предел', col: [0.16, 0.14, 0.22], mobs: ['starhound', 'voidwalker', 'cometling', 'astralkn', 'starmaw'] }
+  { n: 'Звёздный предел', col: [0.16, 0.14, 0.22], mobs: ['starhound', 'voidwalker', 'cometling', 'astralkn', 'starmaw'] },
+  { n: 'Заводной город', col: [0.42, 0.30, 0.18], mobs: ['clocksol', 'gearbug', 'steamgolem', 'drone', 'mechhound'] },
+  { n: 'Затонувшее царство', col: [0.10, 0.30, 0.36], mobs: ['crabk', 'siren', 'jelly', 'shark', 'deepone'] }
 ];
 const SECT = [0, Math.PI, 0, -Math.PI / 2, Math.PI / 2];
 function biomeW(x, z) {
-  if (x < -500) { const w = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; w[worldAt(x, z).b] = 1; return w; }
+  if (x < -500) { const w = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; w[worldAt(x, z).b] = 1; return w; }
   const d = Math.hypot(x, z);
   const out = sstep(60, 92, d + (vnoise(x * 0.02 + 3, z * 0.02 + 7) - 0.5) * 30);
   const a = Math.atan2(z, x) + (vnoise(x * 0.012 + 11, z * 0.012 + 5) - 0.5) * 0.9;
@@ -131,7 +149,7 @@ function terrainH(x, z) {
   return h;
 }
 function terrainHW(x, z) {
-  const W = worldAt(x, z), lx = x - W.cx, lz = z - W.cz, d = Math.hypot(lx, lz), k = [0, 0, 0, 0, 0, 0.8, 1.25, 0.7, 1.5, 1.3, 1.1][W.b];
+  const W = worldAt(x, z), lx = x - W.cx, lz = z - W.cz, d = Math.hypot(lx, lz), k = [0, 0, 0, 0, 0, 0.8, 1.25, 0.7, 1.5, 1.3, 1.1, 0.6, 1.2][W.b];
   let h = (Math.sin(lx * 0.05 + 2.1) * Math.cos(lz * 0.044 - 0.4) * 2.2 + Math.sin(lx * 0.1 + lz * 0.08 + W.b) * 0.9 + (vnoise(x * 0.06 + 31, z * 0.06 + 17) - 0.5) * 2.4) * k;
   h *= sstep(14, 46, d); h *= 1 - 0.85 * sstep(9, 3, Math.abs(lx)) * sstep(48, 34, Math.abs(lz));
   if (d > W.R - 30) { const t = (d - (W.R - 30)) / 30; h += t * t * 40; }
@@ -212,7 +230,25 @@ const MOBS = {
   astromancer: { n: 'Звездочёт Орион', b: 'human', look: 'astromancer', hp: 60, dmg: 3.8, spd: 5.2, rg: 12, ar: 22, cd: 1.2, s: 2.1, c1: 0x1a1a5a, c2: 0xffe08a, boss: 1, xp: 100, g: 60, sp: 'arcane', ranged: 1 },
   cometbeast: { n: 'Кометный зверь', b: 'quad', hp: 70, dmg: 4.0, spd: 6.4, rg: 3.8, ar: 22, cd: 1.1, s: 3.2, c1: 0x4ac8ff, c2: 0xffffff, boss: 1, xp: 110, g: 60, sp: 'tri', glow: 1 },
   eclipse: { n: 'Затмение', b: 'float', hp: 80, dmg: 4.2, spd: 4.6, rg: 13, ar: 23, cd: 1.2, s: 3.4, c1: 0x2a2018, c2: 0xffb040, boss: 1, xp: 120, g: 60, sp: 'void', ranged: 1 },
-  worldeater: { n: 'Пожиратель миров', b: 'dragon', hp: 900, dmg: 2.4, spd: 5.6, rg: 5.2, ar: 26, cd: 1.0, s: 3.8, c1: 0x7a4ae0, c2: 0xffe08a, boss: 1, xp: 300, g: 30, sp: 'worlds', leg: 1, xl: 10 },
+  worldeater: { n: 'Пожиратель миров', b: 'dragon', hp: 1200, dmg: 3.6, spd: 5.6, rg: 5.2, ar: 26, cd: 1.0, s: 3.8, c1: 0x7a4ae0, c2: 0xffe08a, boss: 1, xp: 300, g: 30, sp: 'worlds', leg: 1, xl: 10 },
+  clocksol: { n: 'Заводной солдат', b: 'human', hp: 3.0, dmg: 2.2, spd: 5.4, rg: 2.6, ar: 15, cd: 1.2, s: 1.2, c1: 0xb87a30, c2: 0xffd24a, look: 'clocksol' },
+  gearbug: { n: 'Шестерёнчатый жук', b: 'bug', hp: 2.0, dmg: 1.9, spd: 6.0, rg: 2.1, ar: 14, cd: 1.0, s: 1.4, c1: 0xc88a3a, c2: 0x4ad0ff },
+  steamgolem: { n: 'Паровой голем', b: 'brute', hp: 3.6, dmg: 2.4, spd: 4.2, rg: 3.0, ar: 13, cd: 1.8, s: 1.7, c1: 0x9a6a3a, c2: 0xff8a2a, glow: 1 },
+  drone: { n: 'Дрон-наблюдатель', b: 'float', hp: 1.5, dmg: 2.0, spd: 5.4, rg: 12, ar: 17, cd: 1.4, s: 1.1, c1: 0xd8b040, c2: 0xff3a2a, ranged: 1 },
+  mechhound: { n: 'Механический пёс', b: 'quad', hp: 2.1, dmg: 2.1, spd: 7.2, rg: 2.2, ar: 16, cd: 1.0, s: 1.4, c1: 0xa87838, c2: 0xff3a2a, glow: 1 },
+  clockmaker: { n: 'Часовщик', b: 'human', look: 'clockmaker', hp: 140, dmg: 3.0, spd: 5.2, rg: 12, ar: 22, cd: 1.2, s: 2.1, c1: 0x5a3a1a, c2: 0xffd24a, boss: 1, xp: 100, g: 4, sp: 'arcane', ranged: 1 },
+  steamcol: { n: 'Паровой колосс', b: 'brute', hp: 180, dmg: 3.2, spd: 4.6, rg: 4.4, ar: 22, cd: 1.5, s: 3.6, c1: 0x8a5a2a, c2: 0xff6a1a, boss: 1, xp: 110, g: 4, sp: 'nova', glow: 1 },
+  gearqueen: { n: 'Королева шестерёнок', b: 'human', look: 'gearqueen', hp: 170, dmg: 3.1, spd: 5.4, rg: 12, ar: 23, cd: 1.2, s: 2.2, c1: 0xd8a830, c2: 0x4ad0ff, boss: 1, xp: 120, g: 4, sp: 'hex', ranged: 1 },
+  greatmech: { n: 'Великий механизм', b: 'brute', hp: 800, dmg: 3.2, spd: 4.8, rg: 5.0, ar: 26, cd: 1.1, s: 4.6, c1: 0xb8862a, c2: 0x4ad0ff, boss: 1, xp: 260, g: 2.5, sp: 'worlds', leg: 1, xl: 6, glow: 1 },
+  crabk: { n: 'Краб-латник', b: 'bug', hp: 3.0, dmg: 2.2, spd: 5.0, rg: 2.2, ar: 14, cd: 1.2, s: 1.6, c1: 0xe0562a, c2: 0xffd8b0 },
+  siren: { n: 'Сирена', b: 'human', hp: 2.4, dmg: 2.2, spd: 5.6, rg: 11, ar: 16, cd: 1.4, s: 1.15, c1: 0x2aa8a0, c2: 0xff8fd8, look: 'siren', ranged: 1 },
+  jelly: { n: 'Жгучая медуза', b: 'float', hp: 1.7, dmg: 2.1, spd: 4.6, rg: 11, ar: 16, cd: 1.5, s: 1.3, c1: 0xff8fd8, c2: 0x8ad8ff, ranged: 1 },
+  shark: { n: 'Акула-страж', b: 'quad', hp: 2.6, dmg: 2.4, spd: 7.4, rg: 2.3, ar: 17, cd: 1.0, s: 1.6, c1: 0x6a8aa0, c2: 0xf4f8ff },
+  deepone: { n: 'Глубинник', b: 'brute', hp: 3.8, dmg: 2.5, spd: 4.4, rg: 3.0, ar: 13, cd: 1.7, s: 1.7, c1: 0x1a4a5a, c2: 0x7dffb0, glow: 1 },
+  kraken: { n: 'Кракен', b: 'blob', hp: 200, dmg: 3.2, spd: 4.2, rg: 5.0, ar: 23, cd: 1.3, s: 4.2, c1: 0x8a2a6a, c2: 0xff8fd8, boss: 1, xp: 120, g: 4, sp: 'tri' },
+  sirenqueen: { n: 'Королева сирен', b: 'human', look: 'sirenqueen', hp: 190, dmg: 3.1, spd: 5.4, rg: 12, ar: 23, cd: 1.2, s: 2.2, c1: 0x2aa8a0, c2: 0xff8fd8, boss: 1, xp: 125, g: 4, sp: 'hex', ranged: 1 },
+  seaking: { n: 'Морской царь', b: 'human', look: 'seaking', hp: 220, dmg: 3.3, spd: 5.4, rg: 4.2, ar: 23, cd: 1.2, s: 2.6, c1: 0x1a6a8a, c2: 0xffd24a, boss: 1, xp: 130, g: 4, sp: 'rain' },
+  leviathan: { n: 'Левиафан', b: 'dragon', hp: 1800, dmg: 3.2, spd: 5.6, rg: 5.4, ar: 27, cd: 1.0, s: 4.2, c1: 0x1a8a9a, c2: 0x7dffb0, boss: 1, xp: 300, g: 1.2, sp: 'worlds', leg: 1, xl: 10 },
   acolyte: { n: 'Приспешник колдуна', b: 'human', hp: 1.5, dmg: 1.6, spd: 4.4, rg: 11, ar: 16, cd: 1.8, s: 1.05, c1: 0x1a2a4a, c2: 0x4ad0ff, look: 'acolyte', ranged: 1 },
   stonesn: { n: 'Каменный лев', b: 'quad', hp: 1.6, dmg: 1.7, spd: 5.6, rg: 2.0, ar: 14, cd: 1.2, s: 1.1, c1: 0x7a8a6a, c2: 0x4a5a3a },
   cerberus: { n: 'Цербер', b: 'quad', hp: 40, dmg: 3.6, spd: 6.0, rg: 3.6, ar: 20, cd: 1.1, s: 3.0, c1: 0x2a1414, c2: 0xff5a1a, boss: 1, xp: 60, g: 30, sp: 'tri', leg: 1, heads: 3, glow: 1 },
@@ -248,8 +284,9 @@ const MOBS = {
 };
 const BOSSES = [{ k: 'ent', x: -204, z: 12, l: 13 }, { k: 'scorpking', x: 204, z: -14, l: 15 }, { k: 'icegiant', x: -12, z: -204, l: 17 }, { k: 'dragon', x: 14, z: 204, l: 19 }];
 // после 16 уровня рост мягче: он подогнан под то, как растут сила и золото героя
-function mobHp(k, l) { return Math.round(34 * Math.pow(1.2, Math.min(l, 16) - 1) * Math.pow(1.15, Math.max(0, l - 16)) * MOBS[k].hp); }
-function mobDmg(k, l) { return 7 * Math.pow(1.15, Math.min(l, 16) - 1) * Math.pow(1.065, Math.max(0, l - 16)) * MOBS[k].dmg; }
+function mobHp(k, l) { return Math.round(34 * Math.pow(1.2, Math.min(l, 16) - 1) * Math.pow(1.15, clamp(l - 16, 0, 74)) * Math.pow(1.125, Math.max(0, l - 90)) * MOBS[k].hp); }
+// после 90 уровня урон и здоровье монстров растут медленнее — в темпе героя, иначе обычный монстр убивал бы с одного удара
+function mobDmg(k, l) { return 7 * Math.pow(1.15, Math.min(l, 16) - 1) * Math.pow(1.065, clamp(l - 16, 0, 74)) * Math.pow(1.024, Math.max(0, l - 90)) * MOBS[k].dmg; }
 // опыт за босса ограничен: один босс даёт не больше 2–3 уровней (финальный — 10)
 function mobXp(k, l) { const K = MOBS[k], x = Math.round(10 * Math.pow(l, 1.5) * (K.xp || 1) * (0.8 + K.hp * 0.25)); return K.boss ? Math.min(x, Math.round(xpNeed(l) * (K.xl || (K.leg ? 3 : 2)))) : x; }
 function mobGold(k, l) { return Math.round(4 * Math.pow(l, 1.25) * Math.pow(1.25, Math.max(0, l - 16)) * (MOBS[k].g || 1) * (0.8 + MOBS[k].hp * 0.25)); }
@@ -306,8 +343,8 @@ const NPCS = [
 ];
 const OHOUSES = [];
 VILLAGES.forEach(v => { if (!v.b) return;
-  NPCS.push({ id: 'trade', n: ['', 'Торговка Ива', 'Купец Заир-младший', 'Меховщик Тур', 'Скупщик Кром', 'Торговец Кэндзи', 'Скупщик Морт', 'Торговка Плесея', 'Купец Зефир', 'Скупщик снов', 'Звёздный меняла'][v.b], role: 'Скупка трофеев', x: v.x + 3.6, z: v.z - 1.6, rot: -0.9, look: 'trade' });
-  NPCS.push({ id: 'smith', n: ['', 'Кузнец Лан', 'Кузнец Фарух', 'Кузнец Ульф', 'Кузнец Грым', 'Мастер клинков Хаято', 'Кузнец Вальд', 'Кузнец Мох', 'Кузнец Аэрон', 'Кузнец Морфей', 'Кузнец Сириус'][v.b], role: 'Оружие и броня', x: v.x - 3.6, z: v.z - 1.6, rot: 0.9, look: 'smith' });
+  NPCS.push({ id: 'trade', n: ['', 'Торговка Ива', 'Купец Заир-младший', 'Меховщик Тур', 'Скупщик Кром', 'Торговец Кэндзи', 'Скупщик Морт', 'Торговка Плесея', 'Купец Зефир', 'Скупщик снов', 'Звёздный меняла', 'Старьёвщик Винт', 'Ловец жемчуга'][v.b], role: 'Скупка трофеев', x: v.x + 3.6, z: v.z - 1.6, rot: -0.9, look: 'trade' });
+  NPCS.push({ id: 'smith', n: ['', 'Кузнец Лан', 'Кузнец Фарух', 'Кузнец Ульф', 'Кузнец Грым', 'Мастер клинков Хаято', 'Кузнец Вальд', 'Кузнец Мох', 'Кузнец Аэрон', 'Кузнец Морфей', 'Кузнец Сириус', 'Механик Гайка', 'Кузнец Коралл'][v.b], role: 'Оружие и броня', x: v.x - 3.6, z: v.z - 1.6, rot: 0.9, look: 'smith' });
   NPCS.push({ id: 'way', n: 'Путевой камень', x: v.x, z: v.z - 5, way: 1 });
   [0.5, 2.64, 4.3].forEach((a, i) => OHOUSES.push({ x: v.x + Math.cos(a) * 8.6, z: v.z + Math.sin(a) * 8.6, rot: -a + Math.PI / 2 + Math.PI, w: 4.2, d: 3.6, h: 2.3, c: i, b: v.b }));
 });
@@ -323,7 +360,7 @@ OHOUSES.forEach((h, i) => { h.t = i % 3 === 0 ? 'tavern' : 'home'; });
 
 /* ---------- помещения: в дома можно заходить ---------- */
 const ROOMS = [], RSIZE = { tavern: [14, 10], tailor: [11, 8], home: [9, 7] };
-const TAVERN_N = ['«Золотой карась»', '«Под старым дубом»', '«Оазис»', '«Тёплый очаг»', '«Наковальня»', '«Цветущая ветвь»', '«Последняя свеча»', '«Светлячок»', '«Седьмое небо»', '«Колыбельная»', '«Млечный путь»'];
+const TAVERN_N = ['«Золотой карась»', '«Под старым дубом»', '«Оазис»', '«Тёплый очаг»', '«Наковальня»', '«Цветущая ветвь»', '«Последняя свеча»', '«Светлячок»', '«Седьмое небо»', '«Колыбельная»', '«Млечный путь»', '«Ржавый чайник»', '«Тихая заводь»'];
 const RES_N = ['Бабушка Агата', 'Рыбак Томас', 'Пекарь Ганс', 'Ткачиха Мила', 'Старик Освальд', 'Охотник Берн', 'Травница Зоя', 'Плотник Яр', 'Пастушка Лина', 'Гончар Фома', 'Вдова Эльза', 'Дед Мирон', 'Садовница Ада', 'Шахтёр Грог', 'Музыкант Лель', 'Сказитель Нестор', 'Швея Рута', 'Бортник Кузьма', 'Знахарка Вера', 'Кожевник Бром'];
 const GOSSIP = [
   'Говорят, Король слизней живёт в лощине к юго-западу от деревни. Корона у него настоящая, золотая!',
@@ -354,7 +391,7 @@ function doorOf(h) { return { x: h.x + Math.sin(h.rot) * (h.d / 2 + 1.1), z: h.z
     NPCS.push({ id: 'door', n: t === 'home' ? 'Дом' : R.n, x: dr.x, z: dr.z, door: 1, room: id, ic, shop: t !== 'home' });
     NPCS.push({ id: 'door', n: 'Выход', x: R.x, z: R.z + R.d / 2 - 0.9, door: 1, room: id, out: 1, ic: '🚪' });
     const bz = R.z - R.d / 2;
-    if (t === 'tavern') { NPCS.push({ id: 'tavern', n: 'Трактирщик ' + ['Бруно', 'Ольха', 'Саид', 'Хельга', 'Горн', 'Юки', 'Эдгар', 'Гифа', 'Аура', 'Сомн', 'Астра'][vb], role: 'Еда', x: R.x, z: bz + 1.5, rot: 0, look: 'cook', room: id }); NPCS.push({ id: 'talk', n: RES_N[(id + 7) % RES_N.length], role: 'Посетитель', x: R.x - 4.2, z: R.z + 0.6, rot: 1.2, look: 'v' + (id % 8), room: id, g: id }); NPCS.push({ id: 'talk', n: RES_N[(id + 11) % RES_N.length], role: 'Посетитель', x: R.x + 4.4, z: R.z + 1.8, rot: -1.5, look: 'v' + ((id + 3) % 8), room: id, g: id + 5 }); }
+    if (t === 'tavern') { NPCS.push({ id: 'tavern', n: 'Трактирщик ' + ['Бруно', 'Ольха', 'Саид', 'Хельга', 'Горн', 'Юки', 'Эдгар', 'Гифа', 'Аура', 'Сомн', 'Астра', 'Поршень', 'Нерей'][vb], role: 'Еда', x: R.x, z: bz + 1.5, rot: 0, look: 'cook', room: id }); NPCS.push({ id: 'talk', n: RES_N[(id + 7) % RES_N.length], role: 'Посетитель', x: R.x - 4.2, z: R.z + 0.6, rot: 1.2, look: 'v' + (id % 8), room: id, g: id }); NPCS.push({ id: 'talk', n: RES_N[(id + 11) % RES_N.length], role: 'Посетитель', x: R.x + 4.4, z: R.z + 1.8, rot: -1.5, look: 'v' + ((id + 3) % 8), room: id, g: id + 5 }); }
     else if (t === 'tailor') NPCS.push({ id: 'tailor', n: 'Портниха Агнес', role: 'Одежда', x: R.x - 1.2, z: bz + 1.5, rot: 0, look: 'tailor', room: id });
     else NPCS.push({ id: 'talk', n: RES_N[id % RES_N.length], role: 'Житель', x: R.x + 1.6, z: bz + 2.2, rot: -0.3, look: 'v' + (id % 8), room: id, g: id });
   };
@@ -398,6 +435,8 @@ const FOODS = {
   nightpie: { n: 'Пирог полуночи', ic: '🥮', p: 520, sat: 90, buff: ['all', 0.15, 600], d: 'Сытость +90 и +15% ко всему на 10 минут', vb: 6 },
   glowsoup: { n: 'Светящийся суп', ic: '🥣', p: 620, sat: 90, buff: ['regen', 0.03, 600], d: 'Сытость +90 и быстрое восстановление здоровья на 10 минут', vb: 7 },
   ambrosia: { n: 'Амброзия', ic: '🍯', p: 760, sat: 100, heal: 1, buff: ['all', 0.2, 600], d: 'Полная сытость и здоровье, +20% ко всему на 10 минут', vb: 8 },
+  oilcake: { n: 'Медовая шестерёнка', ic: '🥮', p: 2200, sat: 90, buff: ['def', 0.3, 600], d: 'Сытость +90 и +30% к защите на 10 минут', vb: 11 },
+  pearlsoup: { n: 'Жемчужная уха', ic: '🍜', p: 3200, sat: 100, buff: ['atk', 0.4, 600], d: 'Сытость +100 и +40% к урону на 10 минут', vb: 12 },
   starnectar: { n: 'Звёздный нектар', ic: '🍷', p: 1400, sat: 90, buff: ['atk', 0.35, 600], d: 'Сытость +90 и +35% к урону на 10 минут', vb: 10 },
   dreamtea: { n: 'Чай сновидцев', ic: '🍵', p: 900, sat: 80, buff: ['atk', 0.3, 600], d: 'Сытость +80 и +30% к урону на 10 минут', vb: 9 },
   chili: { n: 'Огненный перец', ic: '🌶️', p: 150, sat: 60, buff: ['spd', 0.12, 600], d: 'Сытость +60 и +12% к скорости на 10 минут', vb: 4 }
@@ -460,6 +499,14 @@ const ARTS = {
   a_comet: { n: 'Коготь кометы', ic: '☄️', w: 'dagger', col: 0x4ad0ff, dmg: 7.2, dot: [1.6, 5], d: 'Жжёт звёздным огнём. +720% к урону', from: 'cometbeast' },
   a_eclipse: { n: 'Клинок затмения', ic: '🌘', w: 'sword', col: 0xffb040, dmg: 7.8, leech: 0.18, dot: [1.2, 4], d: 'Крадёт жизнь и жжёт. +780% к урону', from: 'eclipse' },
   a_world: { n: 'Сердце миров', ic: '🌌', w: 'staff', col: 0xb08aff, dmg: 10, leech: 0.2, slow: [0.6, 3], dot: [2, 5], stunN: 3, d: 'Сильнейшее оружие во всех мирах. +1000% к урону', from: 'worldeater' },
+  a_clock: { n: 'Стрелка времени', ic: '🕰️', w: 'dagger', col: 0xffd24a, dmg: 11, stunN: 3, d: 'Каждый третий удар останавливает врага. +1100% к урону', from: 'clockmaker' },
+  a_steam: { n: 'Паровой молот', ic: '🔨', w: 'hammer', col: 0xff6a1a, dmg: 12, dot: [1.8, 5], stunN: 4, d: 'Жжёт паром и оглушает. +1200% к урону', from: 'steamcol' },
+  a_gear: { n: 'Скипетр шестерёнок', ic: '⚙️', w: 'staff', col: 0x4ad0ff, dmg: 13, slow: [0.6, 3], leech: 0.15, d: 'Замедляет и крадёт жизнь. +1300% к урону', from: 'gearqueen' },
+  a_mech: { n: 'Сердце механизма', ic: '🔩', w: 'sword', col: 0x4ad0ff, dmg: 15, leech: 0.2, dot: [2, 5], stunN: 3, d: 'Клинок из сердца машины. +1500% к урону', from: 'greatmech' },
+  a_kraken: { n: 'Щупальце кракена', ic: '🐙', w: 'scythe', col: 0xff8fd8, dmg: 16, slow: [0.6, 4], dot: [2, 5], d: 'Замедляет и травит чернилами. +1600% к урону', from: 'kraken' },
+  a_siren: { n: 'Арфа сирены', ic: '🎐', w: 'bow', col: 0x7dffe0, dmg: 17, stunN: 3, leech: 0.15, d: 'Очаровывает каждым третьим выстрелом. +1700% к урону', from: 'sirenqueen' },
+  a_trident: { n: 'Трезубец Морского царя', ic: '🔱', w: 'spear', col: 0xffd24a, dmg: 18, dot: [2.2, 5], slow: [0.5, 3], d: 'Бьёт молнией и волной. +1800% к урону', from: 'seaking' },
+  a_levi: { n: 'Чешуя Левиафана', ic: '🐉', w: 'sword', col: 0x7dffb0, dmg: 24, leech: 0.25, slow: [0.6, 3], dot: [3, 5], stunN: 3, d: 'Сильнейшее оружие из всех. +2400% к урону', from: 'leviathan' },
   a_night: { n: 'Коса кошмаров', ic: '🌑', w: 'scythe', col: 0xff2a6a, dmg: 6.0, leech: 0.15, slow: [0.5, 3], dot: [1.5, 5], stunN: 4, d: 'Сильнейшее оружие: всё сразу. +600% к урону', from: 'nightlord' },
   a_lich: { n: 'Посох Короля-лича', ic: '💀', w: 'staff', col: 0x7be06a, dmg: 0.8, leech: 0.1, slow: [0.6, 2], d: 'Крадёт много жизни и замедляет. +80% к урону', from: 'lichking' }
 };
@@ -482,7 +529,7 @@ const VCOL = [{ x: 0, z: 0, r: 2.7 }].concat(HOUSES.map(h => ({ x: h.x, z: h.z, 
 let _props = null;
 function genProps() {
   if (_props) return _props;
-  const P = { gshroom: [], column: [], cloud: [], thorn: [], orb: [], sakura: [], bamboo: [], lantern: [], grave: [], oak: [], pine: [], cactus: [], palm: [], snowpine: [], dead: [], rock: [], crystal: [], bush: [], flower: [], shroom: [], grass: [], lava: [] };
+  const P = { gear: [], coral: [], gshroom: [], column: [], cloud: [], thorn: [], orb: [], sakura: [], bamboo: [], lantern: [], grave: [], oak: [], pine: [], cactus: [], palm: [], snowpine: [], dead: [], rock: [], crystal: [], bush: [], flower: [], shroom: [], grass: [], lava: [] };
   const col = new Map();
   const addCol = (x, z, r) => { const k = (Math.floor(x / 8) + 64) * 128 + (Math.floor(z / 8) + 64); let a = col.get(k); if (!a) col.set(k, a = []); a.push(x, z, r); };
   const C = 4.6, N = Math.ceil(WR / C);
@@ -514,6 +561,8 @@ function genProps() {
       else if (W.b === 6) { if (h3 < 0.12) { t = 'dead'; cr = 0.35; } else if (h3 < 0.17) { t = 'grave'; cr = 0.45; } else if (h3 < 0.24) { t = 'rock'; cr = 0.7; } else if (h3 < 0.275) { t = 'crystal'; cr = 0.5; } else if (h3 < 0.31) t = 'shroom'; }
       else if (W.b === 7) { if (h3 < 0.14) { t = 'gshroom'; cr = 0.5; } else if (h3 < 0.2) { t = 'dead'; cr = 0.35; } else if (h3 < 0.26) { t = 'rock'; cr = 0.7; } else if (h3 < 0.36) t = 'shroom'; else if (h3 < 0.44) t = 'orb'; else if (h3 < 0.7) t = 'grass'; }
       else if (W.b === 8) { if (h3 < 0.07) { t = 'column'; cr = 0.5; } else if (h3 < 0.2) t = 'cloud'; else if (h3 < 0.25) { t = 'rock'; cr = 0.7; } else if (h3 < 0.29) { t = 'crystal'; cr = 0.5; } else if (h3 < 0.45) t = 'flower'; }
+      else if (W.b === 11) { if (h3 < 0.1) { t = 'gear'; cr = 0.5; } else if (h3 < 0.15) { t = 'column'; cr = 0.5; } else if (h3 < 0.2) { t = 'lantern'; cr = 0.4; } else if (h3 < 0.27) { t = 'rock'; cr = 0.7; } }
+      else if (W.b === 12) { if (h3 < 0.15) { t = 'coral'; cr = 0.5; } else if (h3 < 0.21) { t = 'rock'; cr = 0.7; } else if (h3 < 0.3) t = 'orb'; else if (h3 < 0.38) t = 'shroom'; else if (h3 < 0.6) t = 'grass'; }
       else if (W.b === 10) { if (h3 < 0.1) { t = 'crystal'; cr = 0.5; } else if (h3 < 0.15) { t = 'column'; cr = 0.5; } else if (h3 < 0.21) { t = 'rock'; cr = 0.7; } else if (h3 < 0.31) t = 'orb'; else if (h3 < 0.36) t = 'cloud'; }
       else { if (h3 < 0.14) { t = 'thorn'; cr = 0.5; } else if (h3 < 0.21) { t = 'dead'; cr = 0.35; } else if (h3 < 0.27) { t = 'rock'; cr = 0.7; } else if (h3 < 0.31) { t = 'crystal'; cr = 0.5; } else if (h3 < 0.37) t = 'orb'; }
       if (!t) continue; P[t].push(o); if (cr) addCol(x, z, cr * s);
@@ -667,12 +716,96 @@ const HEROES = [
       { n: 'Вихрь ног', ic: '🦵', d: 'Круговой удар по всем вокруг.', t: 'aoe', at: 'self', rad: 4, m: 2.2, cd: 7, mp: 16, el: 'phys', u: 150 },
       { n: 'Медитация', ic: '🧘', d: 'Лечение, защита и восстановление.', t: 'buff', dur: 6, heal: 0.2, def: 0.35, regen: 0.05, cd: 18, mp: 20, el: 'holy', u: 600 }],
     look: { skin: 0xe8b888, body: 0xe07a1a, acc: 0x8a2a1a, hair: 0x1a1410, bald: 1, weapon: 'none', robe: 1 } }
+  ,{ id: 'samurai', n: 'Самурай', ic: '⚔️', role: 'Мастер меча', d: 'Быстрая катана, рывки сквозь врагов и стойка воина.', hp: 120, mp: 80, atk: 1.1, def: 0.12, spd: 7.0,
+    basic: { t: 'melee', rg: 2.7, arc: 1.0, m: 1.0, cd: 0.42, el: 'phys' },
+    ab: [{ n: 'Иайдо', ic: '🗡️', d: 'Молниеносный широкий взмах, вызывает кровотечение.', t: 'melee', rg: 3.4, arc: 1.3, m: 2.2, dot: [0.4, 3], cd: 5, mp: 12, el: 'phys', u: 0 },
+      { n: 'Рывок клинка', ic: '💨', d: 'Проносится сквозь врагов, раня их.', t: 'dash', dist: 9, m: 2.4, cd: 7, mp: 14, el: 'phys', u: 150 },
+      { n: 'Путь воина', ic: '🎌', d: 'Урон +35% и защита +20% на 8 секунд.', t: 'buff', dur: 8, atk: 0.35, def: 0.2, cd: 18, mp: 18, el: 'holy', u: 600 }],
+    look: { skin: 0xf0c8a0, body: 0x8a1a1a, acc: 0xd8b040, hair: 0x101014, metal: 1, hat: 'helmet', weapon: 'katana', cape: 0x1a1a22 } }
+  ,{ id: 'witch', n: 'Ведьма', ic: '🧙‍♀️', role: 'Проклятия', d: 'Травит и замедляет врагов, а от беды улетает на метле.', hp: 85, mp: 135, atk: 1.05, def: 0, spd: 6.8,
+    basic: { t: 'proj', sp: 22, rg: 14, rad: 0.6, m: 1.0, cd: 0.6, el: 'poison' },
+    ab: [{ n: 'Порча', ic: '☠️', d: 'Сгусток яда взрывается и долго травит.', t: 'proj', sp: 20, rg: 14, rad: 0.7, expl: 3, m: 1.6, dot: [0.5, 5], cd: 5, mp: 16, el: 'poison', u: 0 },
+      { n: 'Кипящий котёл', ic: '🍲', d: 'Зелье впереди: урон и замедление.', t: 'aoe', at: 'ahead', dist: 8, rad: 4.8, delay: 0.6, m: 2.4, slow: [0.5, 4], cd: 10, mp: 22, el: 'poison', u: 150 },
+      { n: 'Полёт на метле', ic: '🧹', d: 'Мгновенно переносится далеко вперёд.', t: 'dash', dist: 12, blink: 1, cd: 9, mp: 16, el: 'dark', u: 600 }],
+    look: { skin: 0xc8e0b0, body: 0x3a1a4a, acc: 0x7be06a, hair: 0x2a1a3a, hat: 'wizard', weapon: 'staff', robe: 1, longhair: 1, fem: 1, hover: 0.3, iris: 0x7be06a } }
+  ,{ id: 'robot', n: 'Робот-страж', ic: '🤖', role: 'Лазеры', d: 'Крепкий корпус, лазеры и ракеты. Закрывается силовым полем.', hp: 140, mp: 90, atk: 1.05, def: 0.2, spd: 6.2,
+    basic: { t: 'proj', sp: 40, rg: 14, rad: 0.45, m: 1.05, cd: 0.55, el: 'arcane' },
+    ab: [{ n: 'Лазерный залп', ic: '🔫', d: 'Три луча пробивают врагов насквозь.', t: 'proj', cnt: 3, spr: 0.3, sp: 40, rg: 16, rad: 0.5, pierce: 1, m: 1.2, cd: 5, mp: 14, el: 'arcane', u: 0 },
+      { n: 'Ракета', ic: '🚀', d: 'Ракета падает впереди и оглушает.', t: 'aoe', at: 'ahead', dist: 9, rad: 4.6, delay: 0.7, m: 3.0, stun: 0.8, meteor: 1, cd: 10, mp: 20, el: 'fire', u: 150 },
+      { n: 'Силовое поле', ic: '🔵', d: 'Защита +55% и ремонт на 6 секунд.', t: 'buff', dur: 6, def: 0.55, regen: 0.04, cd: 18, mp: 20, el: 'arcane', u: 600 }],
+    look: { skin: 0x9aa8b8, body: 0x5a6a7a, acc: 0x4ad0ff, hair: 0x3a4450, metal: 1, hat: 'helmet', weapon: 'pistol', eyes: 0x4ad0ff, bald: 1, w: 1.15 } }
+  ,{ id: 'angel', n: 'Ангел', ic: '😇', role: 'Свет и исцеление', d: 'Лечит всех рядом и карает врагов светом с небес.', hp: 100, mp: 130, atk: 1.0, def: 0.08, spd: 7.0,
+    basic: { t: 'proj', sp: 28, rg: 14, rad: 0.55, m: 1.0, cd: 0.55, el: 'holy' },
+    ab: [{ n: 'Луч света', ic: '🌤️', d: 'Луч пробивает всех на пути.', t: 'proj', sp: 34, rg: 18, rad: 0.7, pierce: 1, m: 2.0, cd: 5, mp: 14, el: 'holy', u: 0 },
+      { n: 'Исцеление', ic: '💗', d: 'Лечит тебя и друзей рядом на 30%.', t: 'buff', dur: 1, heal: 0.3, rad: 9, cd: 14, mp: 26, el: 'holy', u: 150 },
+      { n: 'Небесная кара', ic: '⚡', d: 'Столб света впереди оглушает врагов.', t: 'aoe', at: 'ahead', dist: 9, rad: 4.8, delay: 0.7, m: 2.8, stun: 1, meteor: 1, cd: 12, mp: 26, el: 'holy', u: 600 }],
+    look: { skin: 0xf8e0c8, body: 0xf4f0e0, acc: 0xffd24a, hair: 0xffe9a0, robe: 1, longhair: 1, wings: 'dragon', wingc: 0xffffff, weapon: 'wand', hover: 0.6, iris: 0x4aa8ff } }
+  ,{ id: 'hunter', n: 'Охотник на демонов', ic: '🎯', role: 'Меткий стрелок', d: 'Два пистолета, капканы и кувырок из-под удара.', hp: 100, mp: 85, atk: 1.1, def: 0.05, spd: 7.3,
+    basic: { t: 'proj', sp: 36, rg: 15, rad: 0.45, m: 1.1, cd: 0.6, el: 'shadow' },
+    ab: [{ n: 'Двойной выстрел', ic: '🔫', d: 'Две серебряные пули разом.', t: 'proj', cnt: 2, spr: 0.15, sp: 36, rg: 16, rad: 0.5, m: 1.5, cd: 4, mp: 12, el: 'shadow', u: 0 },
+      { n: 'Капкан', ic: '🪤', d: 'Капкан впереди оглушает врагов на 2 секунды.', t: 'aoe', at: 'ahead', dist: 6, rad: 3.8, delay: 0.4, m: 1.8, stun: 2, cd: 10, mp: 18, el: 'phys', u: 150 },
+      { n: 'Кувырок', ic: '🤸', d: 'Мгновенно уходит от удара.', t: 'dash', dist: 8, blink: 1, cd: 6, mp: 12, el: 'shadow', u: 600 }],
+    look: { skin: 0xe8c8a8, body: 0x2a2a30, acc: 0xc0c0c8, hair: 0x8a8a92, hood: 0x1e1e24, weapon: 'pistol', cape: 0x1a1a1e, scarf: 0x8a1420 } }
+  ,{ id: 'wolf', n: 'Оборотень', ic: '🐺', role: 'Зверь', d: 'Быстрые когти лечат его самого. Воет — и становится сильнее.', hp: 135, mp: 70, atk: 1.12, def: 0.08, spd: 7.8,
+    basic: { t: 'melee', rg: 2.4, arc: 1.1, m: 0.9, cd: 0.36, el: 'phys', leech: 0.08 },
+    ab: [{ n: 'Рваная рана', ic: '🩸', d: 'Широкий удар когтями, вызывает кровотечение.', t: 'melee', rg: 2.7, arc: 1.2, m: 1.8, dot: [0.5, 4], cd: 4.5, mp: 10, el: 'blood', u: 0 },
+      { n: 'Бросок', ic: '🐾', d: 'Прыгает на врагов и оглушает их.', t: 'dash', dist: 9, land: 3.4, m: 2.2, stun: 0.6, cd: 7, mp: 14, el: 'phys', u: 150 },
+      { n: 'Вой', ic: '🌕', d: 'Урон +40%, скорость и лечение на 8 секунд.', t: 'buff', dur: 8, atk: 0.4, spd: 0.3, regen: 0.03, cd: 18, mp: 18, el: 'dark', u: 600 }],
+    look: { skin: 0x7a7a86, body: 0x4a3a30, acc: 0xd8d8e0, hair: 0x5a5a66, h: 1.05, w: 1.15, head: 1.1, ears: 'cat', tail: 3, weapon: 'none', belly: 0xb8b8c4, bare: 1, eyes: 0xffd24a } }
+  ,{ id: 'alch', n: 'Алхимик', ic: '⚗️', role: 'Зелья и взрывы', d: 'Кидает колбы с кислотой и огнём, а друзей поит эликсиром.', hp: 95, mp: 125, atk: 1.05, def: 0.03, spd: 6.8,
+    basic: { t: 'proj', sp: 20, rg: 12, rad: 0.6, expl: 2.2, m: 0.95, cd: 0.7, el: 'poison' },
+    ab: [{ n: 'Кислота', ic: '🧪', d: 'Колба взрывается и разъедает врагов.', t: 'proj', sp: 20, rg: 13, rad: 0.7, expl: 3.2, m: 1.7, dot: [0.5, 4], cd: 5, mp: 14, el: 'poison', u: 0 },
+      { n: 'Гремучая смесь', ic: '💥', d: 'Большой взрыв впереди, поджигает.', t: 'aoe', at: 'ahead', dist: 8, rad: 5, delay: 0.6, m: 3.0, dot: [0.3, 3], cd: 10, mp: 22, el: 'fire', u: 150 },
+      { n: 'Эликсир', ic: '🍶', d: 'Лечит всех рядом на 30% и даёт урон +20%.', t: 'buff', dur: 8, heal: 0.3, regen: 0.05, atk: 0.2, rad: 7, cd: 18, mp: 26, el: 'nature', u: 600 }],
+    look: { skin: 0xe0c098, body: 0x6a4a8a, acc: 0x7be06a, hair: 0xd8d8e0, h: 0.85, head: 1.12, bald: 1, beard: 0xd8d8e0, robe: 1, weapon: 'wand', nose: 1 } }
+  ,{ id: 'lizard', n: 'Ящер-копейщик', ic: '🦎', role: 'Ядовитое копьё', d: 'Длинное копьё с ядом, удар хвостом и крепкая чешуя.', hp: 125, mp: 80, atk: 1.08, def: 0.12, spd: 7.0,
+    basic: { t: 'melee', rg: 3.3, arc: 0.6, m: 1.05, cd: 0.5, el: 'phys' },
+    ab: [{ n: 'Ядовитый укол', ic: '🐍', d: 'Дальний укол копьём, отравляет.', t: 'melee', rg: 3.6, arc: 0.5, m: 1.9, dot: [0.6, 5], cd: 4.5, mp: 10, el: 'poison', u: 0 },
+      { n: 'Удар хвостом', ic: '🌀', d: 'Отбрасывает и замедляет всех вокруг.', t: 'aoe', at: 'self', rad: 4.2, m: 1.9, kb: 8, slow: [0.4, 3], cd: 7, mp: 14, el: 'earth', u: 150 },
+      { n: 'Чешуя', ic: '🛡️', d: 'Защита +45% и лечение на 7 секунд.', t: 'buff', dur: 7, def: 0.45, regen: 0.04, cd: 18, mp: 18, el: 'nature', u: 600 }],
+    look: { skin: 0x4a9a5a, body: 0x4a9a5a, acc: 0xd8a830, hair: 0x2a6a3a, snout: 1, tail: 2, weapon: 'spear', belly: 0xd8d890, nude: 1, eyes: 0xffd24a } }
+  ,{ id: 'bard', n: 'Бард', ic: '🎵', role: 'Музыка и поддержка', d: 'Усыпляет врагов песней, а друзей лечит и ведёт в бой.', hp: 95, mp: 125, atk: 0.98, def: 0.03, spd: 7.2,
+    basic: { t: 'proj', sp: 26, rg: 14, rad: 0.55, m: 0.95, cd: 0.5, el: 'arcane' },
+    ab: [{ n: 'Громкая нота', ic: '🎶', d: 'Три звонкие ноты веером.', t: 'proj', cnt: 3, spr: 0.5, sp: 26, rg: 13, rad: 0.6, m: 1.0, cd: 4, mp: 12, el: 'arcane', u: 0 },
+      { n: 'Колыбельная', ic: '😴', d: 'Усыпляет всех врагов вокруг на 2 секунды.', t: 'aoe', at: 'self', rad: 5.5, m: 1.0, stun: 2, cd: 12, mp: 22, el: 'arcane', u: 150 },
+      { n: 'Боевой марш', ic: '🥁', d: 'Тебе и друзьям рядом: урон +30%, скорость и лечение.', t: 'buff', dur: 10, atk: 0.3, spd: 0.25, heal: 0.15, rad: 10, cd: 20, mp: 26, el: 'holy', u: 600 }],
+    look: { skin: 0xf0c8a0, body: 0x8a2a5a, acc: 0xffd24a, hair: 0x8a4a1a, hat: 'tricorn', weapon: 'wand', cape: 0x2a5a8a, slick: 1 } }
+  ,{ id: 'viking', n: 'Викинг', ic: '🪓', role: 'Северный воин', d: 'Топор, щит и ледяная ярость. Очень живучий.', hp: 160, mp: 55, atk: 1.12, def: 0.18, spd: 6.1,
+    basic: { t: 'melee', rg: 2.8, arc: 1.1, m: 1.15, cd: 0.58, el: 'phys' },
+    ab: [{ n: 'Бросок топора', ic: '🪓', d: 'Топор летит во врага и замедляет его.', t: 'proj', sp: 26, rg: 12, rad: 0.7, m: 2.0, slow: [0.4, 3], cd: 5, mp: 10, el: 'phys', u: 0 },
+      { n: 'Стена щитов', ic: '🛡️', d: 'Защита +50% на 6 секунд.', t: 'buff', dur: 6, def: 0.5, cd: 16, mp: 14, el: 'holy', u: 150 },
+      { n: 'Ярость севера', ic: '❄️', d: 'Ледяной удар по всем вокруг: оглушает и отбрасывает.', t: 'aoe', at: 'self', rad: 5, m: 2.6, stun: 1, kb: 6, cd: 12, mp: 18, el: 'ice', u: 600 }],
+    look: { skin: 0xf0c8a0, body: 0x6a4a2a, acc: 0x9a9aa8, hair: 0xd89a3a, hat: 'horned', weapon: 'axe', shield: 1, beard: 0xd89a3a, bigbeard: 1, h: 1.08, w: 1.2, cape: 0x5a3a2a } }
+  ,{ id: 'phoenix', n: 'Феникс', ic: '🔥', role: 'Огонь и возрождение', d: 'Жжёт врагов огненными перьями и возрождается из пепла.', hp: 95, mp: 125, atk: 1.1, def: 0.03, spd: 7.3,
+    basic: { t: 'proj', sp: 26, rg: 14, rad: 0.6, m: 1.0, dot: [0.15, 2], cd: 0.55, el: 'fire' },
+    ab: [{ n: 'Огненные перья', ic: '🪶', d: 'Три пера веером, поджигают.', t: 'proj', cnt: 3, spr: 0.4, sp: 28, rg: 14, rad: 0.55, m: 1.0, dot: [0.3, 3], cd: 4, mp: 12, el: 'fire', u: 0 },
+      { n: 'Пылающий след', ic: '☄️', d: 'Проносится сквозь врагов огненной кометой.', t: 'dash', dist: 10, m: 2.2, cd: 7, mp: 16, el: 'fire', u: 150 },
+      { n: 'Возрождение', ic: '🐣', d: 'Лечение 40%, защита и восстановление.', t: 'buff', dur: 6, heal: 0.4, regen: 0.06, def: 0.2, cd: 22, mp: 28, el: 'fire', u: 600 }],
+    look: { skin: 0xff8a2a, body: 0xff8a2a, acc: 0xffe04a, hair: 0xd8401a, h: 0.95, wings: 'dragon', wingc: 0xffb02a, tail: 2, weapon: 'none', hover: 0.6, mohawk: 0xffe04a, belly: 0xffe04a, nude: 1, eyes: 0xffe04a } }
+  ,{ id: 'skel', n: 'Скелет-рыцарь', ic: '☠️', role: 'Нежить', d: 'Костяные копья, леденящий крик — и он никак не умирает.', hp: 120, mp: 85, atk: 1.08, def: 0.15, spd: 6.6,
+    basic: { t: 'melee', rg: 2.7, arc: 1.0, m: 1.05, cd: 0.5, el: 'dark' },
+    ab: [{ n: 'Костяное копьё', ic: '🦴', d: 'Копьё пробивает всех на пути.', t: 'proj', sp: 30, rg: 15, rad: 0.6, pierce: 1, m: 1.8, cd: 5, mp: 12, el: 'dark', u: 0 },
+      { n: 'Леденящий крик', ic: '😱', d: 'Замедляет и пугает всех вокруг.', t: 'aoe', at: 'self', rad: 5, m: 1.6, slow: [0.5, 4], stun: 0.6, cd: 9, mp: 16, el: 'dark', u: 150 },
+      { n: 'Не умру', ic: '💀', d: 'Защита +50% и лечение на 6 секунд.', t: 'buff', dur: 6, def: 0.5, heal: 0.2, regen: 0.04, cd: 20, mp: 20, el: 'dark', u: 600 }],
+    look: { skin: 0xe8e4d8, body: 0x3a3a44, acc: 0x7be06a, hair: 0xe8e4d8, skull: 1, bald: 1, metal: 1, weapon: 'sword', shield: 1, eyes: 0x7be06a, cape: 0x2a1a3a } }
 ];
 const HERO = {}; HEROES.forEach(h => { HERO[h.id] = h; });
 /* ---------- суперспособности героев: долгая перезарядка, половина маны ---------- */
 // гримуар из Башни колдуна: ещё одна способность, одна на всех героев
 const GRIM = { n: 'Чёрная звезда', ic: '📖', d: 'Тайная магия колдуна: звезда падает на врагов, оглушает и жжёт их.', t: 'aoe', at: 'ahead', dist: 9, rad: 7, delay: 0.7, m: 7, stun: 2, dot: [0.5, 4], cd: 24, mp: 45, el: 'arcane', meteor: 1, grim: 1 };
 const ULTS = {
+  samurai: { n: 'Тысяча клинков', ic: '⚔️', d: 'Огромный взмах катаной перед собой, рассекает всех.', t: 'melee', rg: 9, arc: 1.6, m: 9.5, dot: [0.6, 4], el: 'phys' },
+  witch: { n: 'Шабаш', ic: '🌿', d: 'Ядовитый туман вокруг: травит и сильно замедляет.', t: 'aoe', at: 'self', rad: 9, m: 6, dot: [0.7, 6], slow: [0.6, 5], el: 'poison' },
+  robot: { n: 'Орбитальный удар', ic: '🛰️', d: 'Луч с орбиты выжигает землю впереди и оглушает.', t: 'aoe', at: 'ahead', dist: 10, rad: 8, delay: 1.0, meteor: 1, m: 10.5, stun: 2, el: 'arcane' },
+  angel: { n: 'Крылья спасения', ic: '🕊️', d: 'Полностью лечит тебя и друзей рядом, даёт защиту и силу.', t: 'buff', dur: 10, heal: 1, def: 0.5, atk: 0.4, rad: 12, el: 'holy' },
+  hunter: { n: 'Серебряная буря', ic: '🎯', d: 'Двенадцать пробивающих пуль веером.', t: 'proj', cnt: 12, spr: 1.2, sp: 36, rg: 24, rad: 0.6, pierce: 1, m: 2.6, el: 'holy' },
+  wolf: { n: 'Полнолуние', ic: '🌕', d: 'Почти вдвое больше урона, скорость и лечение.', t: 'buff', dur: 12, atk: 0.9, spd: 0.5, heal: 0.4, regen: 0.04, el: 'dark' },
+  alch: { n: 'Философский камень', ic: '💎', d: 'Огромный взрыв вокруг: жжёт и оглушает.', t: 'aoe', at: 'self', rad: 9, m: 7.5, dot: [0.8, 6], stun: 1.5, el: 'fire' },
+  lizard: { n: 'Гнев болот', ic: '🐊', d: 'Струя яда далеко вперёд: травит и замедляет.', t: 'melee', rg: 10, arc: 0.5, cone: 1, m: 9, dot: [0.8, 6], slow: [0.5, 4], el: 'poison' },
+  bard: { n: 'Симфония', ic: '🎼', d: 'Лечит всех рядом и надолго даёт силу и скорость.', t: 'buff', dur: 14, heal: 0.6, atk: 0.6, spd: 0.4, regen: 0.04, rad: 14, el: 'holy' },
+  viking: { n: 'Рагнарёк', ic: '🌨️', d: 'Ледяной взрыв вокруг: оглушает и замораживает.', t: 'aoe', at: 'self', rad: 9, m: 7, stun: 2.5, slow: [0.6, 5], el: 'ice' },
+  phoenix: { n: 'Сверхновая', ic: '🌞', d: 'Вспышка пламени вокруг: жжёт и отбрасывает.', t: 'aoe', at: 'self', rad: 10, m: 8, dot: [0.8, 6], kb: 6, el: 'fire' },
+  skel: { n: 'Армия костей', ic: '🦴', d: 'Двенадцать костяных копий во все стороны.', t: 'proj', cnt: 12, spr: 6.0, sp: 24, rg: 14, rad: 0.7, pierce: 1, m: 3, el: 'dark' },
   knight: { n: 'Гнев паладина', ic: '⚜️', d: 'Столб света оглушает и сокрушает всех вокруг.', t: 'aoe', at: 'self', rad: 8.5, m: 6.5, stun: 2.5, kb: 6, el: 'holy' },
   goblin: { n: 'Тысяча порезов', ic: '🌪️', d: 'Вихрь отравленных клинков вокруг себя.', t: 'aoe', at: 'self', rad: 6.5, m: 6, dot: [0.5, 5], el: 'poison' },
   fairy: { n: 'Благословение фей', ic: '🌟', d: 'Полностью лечит тебя и союзников рядом и ускоряет.', t: 'buff', dur: 12, heal: 1, regen: 0.06, spd: 0.3, atk: 0.3, rad: 12, el: 'holy' },
@@ -699,6 +832,9 @@ const ULT_LV = 5;
 /* ---------- квами: маленький дух героя, с 25 уровня превращает в усиленный облик ---------- */
 const KW_LV = 25, KW_DUR = 600, KW_CD = 300;
 const KWAMI = {
+  samurai: { n: 'Клинок', col: 0xff4a4a, f: 'horn' }, witch: { n: 'Жабка', col: 0x7be06a, f: 'ear' }, robot: { n: 'Болтик', col: 0x4ad0ff, f: 'star' }, angel: { n: 'Нимбик', col: 0xffe08a, f: 'wing' },
+  hunter: { n: 'Патрон', col: 0xc8c8ff, f: 'ear' }, wolf: { n: 'Клык', col: 0xb8c8ff, f: 'ear' }, alch: { n: 'Колбочка', col: 0xb06aff, f: 'flame' }, lizard: { n: 'Хвостик', col: 0x5ae07a, f: 'horn' },
+  bard: { n: 'Нотка', col: 0xff8fd8, f: 'star' }, viking: { n: 'Рожок', col: 0x8fdcff, f: 'horn' }, phoenix: { n: 'Огонёк', col: 0xffa02a, f: 'flame' }, skel: { n: 'Черепок', col: 0x7be06a, f: 'ice' },
   knight: { n: 'Щитик', col: 0x4aa8ff, f: 'star' }, goblin: { n: 'Шмыг', col: 0x9be03a, f: 'ear' }, fairy: { n: 'Искорка', col: 0xff8fd8, f: 'wing' }, mage: { n: 'Архи', col: 0x8a6aff, f: 'flame' },
   archer: { n: 'Листик', col: 0x5ae07a, f: 'leaf' }, orc: { n: 'Громик', col: 0xff4a3a, f: 'horn' }, necro: { n: 'Косточка', col: 0x7be06a, f: 'flame' }, druid: { n: 'Желудь', col: 0x8ad04a, f: 'leaf' },
   ninja: { n: 'Тень', col: 0xb06aff, f: 'ear' }, dwarf: { n: 'Молоток', col: 0xffa02a, f: 'horn' }, imp: { n: 'Уголёк', col: 0xff6a1a, f: 'flame' }, frost: { n: 'Льдинка', col: 0x8fdcff, f: 'ice' },
@@ -722,14 +858,14 @@ const ITEMS = {
   fang: { n: 'Ледяной клык', ic: '🧊', v: 60 }, fur: { n: 'Мех йети', ic: '🧤', v: 85 }, frost: { n: 'Морозный кристалл', ic: '❄️', v: 80 },
   ember: { n: 'Уголёк беса', ic: '🔥', v: 85 }, core: { n: 'Лавовое ядро', ic: '🌋', v: 130 }, horn: { n: 'Рог демона', ic: '😈', v: 120 },
   heart: { n: 'Сердце леса', ic: '💚', v: 1500 }, crown: { n: 'Корона песков', ic: '👑', v: 1600 }, shard: { n: 'Осколок вечной зимы', ic: '💎', v: 1800 }, scale: { n: 'Драконья чешуя', ic: '🐉', v: 2500 },
-  spore: { n: 'Светящаяся спора', ic: '🍄', v: 560 }, feather: { n: 'Небесное перо', ic: '🪶', v: 760 }, ddust: { n: 'Пыль снов', ic: '✨', v: 1300 }, sdust: { n: 'Звёздная пыль', ic: '🌟', v: 3200 }, wheart: { n: 'Осколок сердца миров', ic: '🌌', v: 400000 },
+  spore: { n: 'Светящаяся спора', ic: '🍄', v: 560 }, feather: { n: 'Небесное перо', ic: '🪶', v: 760 }, ddust: { n: 'Пыль снов', ic: '✨', v: 1300 }, sdust: { n: 'Звёздная пыль', ic: '🌟', v: 3200 }, cog: { n: 'Золотая шестерёнка', ic: '⚙️', v: 9000 }, pearl: { n: 'Чёрная жемчужина', ic: '🫧', v: 16000 }, wheart: { n: 'Осколок сердца миров', ic: '🌌', v: 400000 },
   qspore: { n: 'Корона королевы спор', ic: '👑', v: 9000 }, wfang: { n: 'Клык болотного змея', ic: '🐍', v: 11000 }, ecap: { n: 'Шляпка древнего гриба', ic: '🍄', v: 13000 }, rocegg: { n: 'Яйцо птицы Рух', ic: '🥚', v: 17000 }, seye: { n: 'Око бури', ic: '🌩️', v: 20000 }, halo: { n: 'Нимб серафима', ic: '😇', v: 26000 }, ncrown: { n: 'Корона кошмаров', ic: '👑', v: 150000 },
   foxfur: { n: 'Мех кицунэ', ic: '🦊', v: 220 }, jade: { n: 'Нефрит', ic: '💚', v: 260 }, ebony: { n: 'Чёрная кость', ic: '🦴', v: 380 }, soul: { n: 'Тёмная душа', ic: '👻', v: 430 },
   foxtail: { n: 'Хвост девятихвостой', ic: '🦊', v: 2600 }, onihorn: { n: 'Рог владыки они', ic: '👹', v: 3200 }, shohelm: { n: 'Шлем сёгуна', ic: '⛩️', v: 4800 }, dskull: { n: 'Череп дракона', ic: '💀', v: 7000 }, bruby: { n: 'Кровавый рубин', ic: '♦️', v: 8500 }, dcrown: { n: 'Корона тьмы', ic: '👑', v: 16000 },
   kgoo: { n: 'Королевская слизь', ic: '👑', v: 300 }, kring: { n: 'Перстень атамана', ic: '💍', v: 500 }, mask: { n: 'Золотая маска фараона', ic: '🎭', v: 900 }, orb: { n: 'Ледяная сфера', ic: '🔮', v: 1100 }, sigil: { n: 'Печать Мора', ic: '🩸', v: 1400 }, voidheart: { n: 'Сердце Бездны', ic: '🖤', v: 6000 },
   coin: { n: 'Древняя монета', ic: '🪙', v: 100 }, map: { n: 'Старая карта', ic: '🗺️', v: 220 }, idol: { n: 'Золотой идол', ic: '🗿', v: 650 }
 };
-const DROPS = { starhound: 'sdust', voidwalker: 'sdust', cometling: 'sdust', astralkn: 'sdust', starmaw: 'sdust', astromancer: 'sdust', cometbeast: 'sdust', eclipse: 'sdust', worldeater: 'wheart', sporeling: 'spore', fungor: 'spore', firefly: 'spore', marshhound: 'spore', myconid: 'spore', harpy: 'feather', cloudgolem: 'feather', windsp: 'feather', griffin: 'feather', skyknight: 'feather', nightmare: 'ddust', dreameater: 'ddust', phantom: 'ddust', mirror: 'ddust', horror: 'ddust', sporequeen: 'qspore', swampwyrm: 'wfang', elderfungus: 'ecap', roc: 'rocegg', stormlord: 'seye', seraph: 'halo', nightlord: 'ncrown', kitsune: 'foxfur', oni: 'jade', samurai: 'jade', yurei: 'foxfur', kappa: 'jade', ghoul: 'ebony', gargoyle: 'soul', shade: 'soul', wraithd: 'soul', bat: 'ebony', ninetails: 'foxtail', onilord: 'onihorn', shogun: 'shohelm', bonedragon: 'dskull', vampq: 'bruby', darkking: 'dcrown', slimep: 'goo', bear: 'pelt', wisp: 'silk', mummy: 'bone', beetle: 'venom', frostling: 'frost', leopard: 'fang', cultist: 'ember', hound: 'horn', knightd: 'core', titan: 'idol', hydra: 'scale', lichking: 'voidheart', slime: 'goo', boar: 'tusk', hornet: 'sting', wolf: 'pelt', spider: 'silk', bandit: 'ring', scorp: 'venom', skel: 'bone', sandsp: 'glass', icewolf: 'fang', yeti: 'fur', frostsp: 'frost', imp: 'ember', lavag: 'core', demon: 'horn', ent: 'heart', scorpking: 'crown', icegiant: 'shard', dragon: 'scale', slimeking: 'kgoo', ataman: 'kring', pharaoh: 'mask', witch: 'orb', archdemon: 'sigil', voidlord: 'voidheart' };
+const DROPS = { clocksol: 'cog', gearbug: 'cog', steamgolem: 'cog', drone: 'cog', mechhound: 'cog', clockmaker: 'cog', steamcol: 'cog', gearqueen: 'cog', greatmech: 'cog', crabk: 'pearl', siren: 'pearl', jelly: 'pearl', shark: 'pearl', deepone: 'pearl', kraken: 'pearl', sirenqueen: 'pearl', seaking: 'pearl', leviathan: 'pearl', starhound: 'sdust', voidwalker: 'sdust', cometling: 'sdust', astralkn: 'sdust', starmaw: 'sdust', astromancer: 'sdust', cometbeast: 'sdust', eclipse: 'sdust', worldeater: 'wheart', sporeling: 'spore', fungor: 'spore', firefly: 'spore', marshhound: 'spore', myconid: 'spore', harpy: 'feather', cloudgolem: 'feather', windsp: 'feather', griffin: 'feather', skyknight: 'feather', nightmare: 'ddust', dreameater: 'ddust', phantom: 'ddust', mirror: 'ddust', horror: 'ddust', sporequeen: 'qspore', swampwyrm: 'wfang', elderfungus: 'ecap', roc: 'rocegg', stormlord: 'seye', seraph: 'halo', nightlord: 'ncrown', kitsune: 'foxfur', oni: 'jade', samurai: 'jade', yurei: 'foxfur', kappa: 'jade', ghoul: 'ebony', gargoyle: 'soul', shade: 'soul', wraithd: 'soul', bat: 'ebony', ninetails: 'foxtail', onilord: 'onihorn', shogun: 'shohelm', bonedragon: 'dskull', vampq: 'bruby', darkking: 'dcrown', slimep: 'goo', bear: 'pelt', wisp: 'silk', mummy: 'bone', beetle: 'venom', frostling: 'frost', leopard: 'fang', cultist: 'ember', hound: 'horn', knightd: 'core', titan: 'idol', hydra: 'scale', lichking: 'voidheart', slime: 'goo', boar: 'tusk', hornet: 'sting', wolf: 'pelt', spider: 'silk', bandit: 'ring', scorp: 'venom', skel: 'bone', sandsp: 'glass', icewolf: 'fang', yeti: 'fur', frostsp: 'frost', imp: 'ember', lavag: 'core', demon: 'horn', ent: 'heart', scorpking: 'crown', icegiant: 'shard', dragon: 'scale', slimeking: 'kgoo', ataman: 'kring', pharaoh: 'mask', witch: 'orb', archdemon: 'sigil', voidlord: 'voidheart' };
 Object.keys(DROPS).forEach(k => { MOBS[k].drop = DROPS[k]; });
 const PETS = {
   wolf: { n: 'Волчонок', ic: '🐺', base: 'wolf', s: 0.5, price: 400, d: 'Урон героя', bonus: 'atk', v: 0.05 },
@@ -846,7 +982,24 @@ const STORY = [
   { ch: 'Глава 14. Слуги Пожирателя', t: 'kill', k: 'cometling', n: 8, o: 'Разбей 8 осколков кометы на западе Звёздного предела', done: 'Осколки остыли. Теперь зверь остался в кратере один.' },
   { ch: 'Глава 14. Слуги Пожирателя', t: 'boss', k: 'cometbeast', o: 'Победи Кометного зверя в кратере на западе', done: 'Зверь рассыпался звёздной пылью. Третий слуга — Затмение. Он висит на юге и закрывает собой свет маяка.' },
   { ch: 'Глава 14. Слуги Пожирателя', t: 'boss', k: 'eclipse', o: 'Победи Затмение у Чёрного солнца на юге', done: 'Свет вернулся. Маяк снова виден из всех миров. Остался сам Пожиратель: он ждёт на севере, на Краю миров. Сильнее него нет никого и нигде.' },
-  { ch: 'Глава 15. Край миров', t: 'boss', k: 'worldeater', o: 'Победи Пожирателя миров на Краю миров', done: 'Пожиратель миров распался на тысячи звёзд, и они вернулись на небо. Все семь миров спасены. Теперь ты — легенда среди звёзд!' }
+  { ch: 'Глава 15. Край миров', t: 'boss', k: 'worldeater', o: 'Победи Пожирателя миров на Краю миров', done: 'Пожиратель миров распался на тысячи звёзд. Но среди звёздной пыли лежит медная шестерёнка. Пожиратель не родился — его кто-то собрал. Рядом с Краем миров открылись Медные врата.' },
+  { ch: 'Глава 16. Заводной город', t: 'visit', v: 'cogtown', o: 'Пройди через Медные врата у Края миров и дойди до Медного квартала', done: 'Здесь всё тикает: дома, деревья, даже птицы. Жители шепчут, что город строит чудовищ для чужих миров. Заводные солдаты никого не выпускают за стену.' },
+  { ch: 'Глава 16. Заводной город', t: 'kill', k: 'clocksol', n: 8, o: 'Сломай 8 заводных солдат вокруг Медного квартала', done: 'Патрули остановились. Механик Гайка говорит: солдат заводит Часовщик. Его мастерская на востоке.' },
+  { ch: 'Глава 16. Заводной город', t: 'kill', k: 'gearbug', n: 8, o: 'Раздави 8 шестерёнчатых жуков — они чинят солдат', done: 'Чинить солдат больше некому. Пора к Часовщику.' },
+  { ch: 'Глава 16. Заводной город', t: 'boss', k: 'clockmaker', o: 'Победи Часовщика в его мастерской на востоке', done: 'Часы Часовщика остановились. В его чертежах — Пожиратель миров и ещё одна машина, куда больше. Пар для неё дают котлы на западе.' },
+  { ch: 'Глава 17. Пар и медь', t: 'kill', k: 'steamgolem', n: 6, o: 'Разбей 6 паровых големов у котельной на западе', done: 'Давление падает. Остался страж котлов — Паровой колосс.' },
+  { ch: 'Глава 17. Пар и медь', t: 'boss', k: 'steamcol', o: 'Победи Парового колосса в Великой котельной', done: 'Котлы остыли. За всем следит Королева шестерёнок: её дроны видят каждый шаг. Её трон на юге.' },
+  { ch: 'Глава 17. Пар и медь', t: 'kill', k: 'drone', n: 8, o: 'Сбей 8 дронов-наблюдателей', done: 'Королева ослепла. Теперь она тебя не увидит, пока ты не войдёшь в тронный зал.' },
+  { ch: 'Глава 17. Пар и медь', t: 'boss', k: 'gearqueen', o: 'Победи Королеву шестерёнок на её троне на юге', done: 'Королева рассыпалась на винтики. Но город всё ещё тикает: на севере бьётся Сердце механизма. Это и есть та самая большая машина.' },
+  { ch: 'Глава 18. Великий механизм', t: 'boss', k: 'greatmech', o: 'Победи Великий механизм в Сердце механизма на севере', done: 'Механизм замер. Внутри него не пружина, а чёрная жемчужина — и она пахнет морем. Машину заводил кто-то из глубины. За Сердцем механизма открылся шлюз.' },
+  { ch: 'Глава 19. Затонувшее царство', t: 'visit', v: 'pearl', o: 'Спустись через Шлюз в глубину и дойди до Жемчужной гавани', done: 'Гавань накрыта пузырём воздуха. Ловцы жемчуга рассказывают: на дне спит Левиафан, и всё, что ему снится, становится чудовищем. Его сон стерегут трое.' },
+  { ch: 'Глава 19. Затонувшее царство', t: 'kill', k: 'crabk', n: 10, o: 'Победи 10 крабов-латников у Жемчужной гавани', done: 'Крабы отступили. Первый страж — Кракен, он живёт в яме на востоке.' },
+  { ch: 'Глава 19. Затонувшее царство', t: 'kill', k: 'shark', n: 6, o: 'Отгони 6 акул-стражей', done: 'Путь к логову свободен.' },
+  { ch: 'Глава 19. Затонувшее царство', t: 'boss', k: 'kraken', o: 'Победи Кракена в его логове на востоке', done: 'Кракен ушёл на дно. На западе поёт Королева сирен: её песня не даёт Левиафану проснуться и не даёт ему уснуть крепче.' },
+  { ch: 'Глава 20. Песня глубин', t: 'kill', k: 'jelly', n: 8, o: 'Убей 8 жгучих медуз у Поющего рифа', done: 'Риф потемнел. Королева сирен осталась без света.' },
+  { ch: 'Глава 20. Песня глубин', t: 'boss', k: 'sirenqueen', o: 'Победи Королеву сирен на Поющем рифе на западе', done: 'Песня смолкла. Третий страж — Морской царь. Его дворец на юге.' },
+  { ch: 'Глава 20. Песня глубин', t: 'boss', k: 'seaking', o: 'Победи Морского царя в его дворце на юге', done: 'Морской царь сложил трезубец. Перед тем как уйти, он сказал: Левиафана нельзя разбудить, его можно только победить во сне. Бездна на севере.' },
+  { ch: 'Глава 21. Левиафан', t: 'boss', k: 'leviathan', o: 'Победи Левиафана в его бездне на севере', done: 'Левиафан перестал видеть сны — и чудовища перестали рождаться. Все девять миров свободны. Тебя запомнят навсегда: ты прошёл путь от слизней на лугу до владыки глубин!' }
 ];
 function storyReward(i) { return { gold: nice(60 * Math.pow(i + 1, 1.45)), xp: Math.round(40 * Math.pow(i + 1, 2.1)) }; }
 

@@ -9,8 +9,9 @@
   const others = new Map(), mobs = [], projs = [], delayed = [], texts = [], npcs = [], chests = [];
   const joy = { x: 0, y: 0, id: null }, K = { up: 0, down: 0, left: 0, right: 0 }, held = { atk: false, mouse: false }, mouse = { x: 0, y: 0 };
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const bossSeen = {};
   const FU = ['к', ' млн', ' млрд', ' трлн', ' квдрлн', ' квнтлн', ' скстлн', ' сптлн'];
-  const fmt = n => { if (!(n >= 10000)) return String(Math.round(n || 0)); let i = -1; while (n >= 1000 && i < FU.length - 1) { n /= 1000; i++; } return (n >= 100 ? n.toFixed(0) : n.toFixed(1)) + FU[i]; };
+  const fmt = n => { if (!(n >= 10000)) return String(Math.round(n || 0)); let i = -1; if (n >= 1e27) return n.toExponential(1).replace('e+', '·10^'); while (n >= 1000 && i < FU.length - 1) { n /= 1000; i++; } return (n >= 100 ? n.toFixed(0) : n.toFixed(1)) + FU[i]; };
   const inSafe = p => p.x > 400 || !!villageAt(p.x, p.z, 1);
   const lerpAng = (a, b, t) => a + angDiff(b, a) * t;
 
@@ -143,13 +144,15 @@
   let cardT = null;
   function storyCard(title, text, ms) { const c = $('scard'); c.innerHTML = '<b>' + esc(title) + '</b>' + esc(text); c.classList.add('on'); clearTimeout(cardT); cardT = setTimeout(() => c.classList.remove('on'), ms || 11000); }
   function storyAdvance() {
-    const s = S.save, i = s.story, st = STORY[i]; if (!st) return; const r = storyReward(i); s.story++; s.sk = 0; s.gold += r.gold; SFX.lvl();
+    const s = S.save, i = s.story, st = STORY[i]; if (!st) return; const r = storyReward(i); if (i >= 28) { r.xp = Math.max(r.xp, xpNeed(s.lv)); r.gold = Math.max(r.gold, Math.round(mobGold('wolf', s.lv) * 12)); } s.story++; s.sk = 0; s.gold += r.gold; SFX.lvl();
     toast('Сюжет: +' + fmt(r.gold) + ' 💰 и +' + fmt(r.xp) + ' опыта'); GFX.pillar(ME.x, ME.y, ME.z, 0xffe06a, 8, 1.2);
     if (st.key) { s.key = 1; toast('🗝️ Получен Ключ снов! Врата тёмных снов теперь откроются'); }
     const nx = STORY[s.story];
     if (st.done) storyCard(st.ch, st.done + (nx ? ' Дальше: ' + nx.o + '.' : ''), 14000); else if (nx) storyCard(nx.ch, nx.o + '.', 8000);
-    if (!nx) banner('Легенда завершена!', 'Ты спас Земли Легенд');
+    if (!nx) banner('Легенда завершена!', 'Ты спас все миры');
     gainXp(r.xp); markDirty(true);
+    // босс сюжета уже побеждён несколько минут назад (например, заодно с его слугами) — засчитываем, не заставляя ждать возрождения
+    if (nx && nx.t === 'boss' && bossSeen[nx.k] && Date.now() - bossSeen[nx.k] < 600000) { delete bossSeen[nx.k]; setTimeout(() => { if (S.phase === 'play' && storyStep() === nx) { toast('Ты уже победил этого босса — засчитано'); const ak = ART_OF[nx.k]; if (ak && !S.save.arts[ak]) giveArt(ak, ME.x, ME.y + 3, ME.z); storyAdvance(); } }, 3500); }
   }
   function giveArt(id, x, y, z) { const s = S.save, A = ARTS[id]; if (!A || s.arts[id]) return; s.arts[id] = 1; floatText(x, y, z, A.ic + ' ' + A.n, '#ffb0ff', true); banner('Найден артефакт!', A.n); storyCard('Магический артефакт', A.n + ': ' + A.d + '. Открой рюкзак 🎒 и возьми его в руки.', 12000); SFX.lvl(); GFX.pillar(x, y - 5, z, A.col, 8, 1.4); markDirty(true); }
   function addItem(id, x, y, z) { const s = S.save; s.inv[id] = (s.inv[id] || 0) + 1; floatText(x, y, z, ITEMS[id].ic + ' ' + ITEMS[id].n, '#7dffb0'); }
@@ -205,8 +208,8 @@
   }
   function die(src) {
     const s = S.save; ME.dead = true; ME.hp = 0; ME.respT = 5; ME.buffs = []; ME.dots = []; ME.dash = null; ME.silT = 0; if (ME.stoneT > 0) { ME.stoneT = 0; GFX.stone(ME.model, false); } ME.stunT = 0; SFX.die(); GFX.burst(ME.x, ME.y + 1, ME.z, 0xff4050, 30, 6, 0.6, 0.9);
-    if (src.by) { const g = s.gold; s.gold = 0; Net.ev(['pk', ME.id, src.by, Math.floor(g / 2), Store.login]); const o = others.get(src.by); toast('Тебя победил игрок ' + (o ? o.name : '') + '. Всё золото потеряно: ' + g + ' 💰'); }
-    else { const g = s.gold; s.gold = 0; toast('Ты пал в бою. Всё золото потеряно: ' + g + ' 💰. Трофеи остались при тебе'); }
+    if (src.by) { const g = s.gold; s.gold = 0; Net.ev(['pk', ME.id, src.by, Math.floor(g / 2), Store.login]); const o = others.get(src.by); toast('Тебя победил игрок ' + (o ? o.name : '') + '. Всё золото потеряно: ' + fmt(g) + ' 💰'); }
+    else { const g = s.gold; s.gold = 0; toast('Ты пал в бою. Всё золото потеряно: ' + fmt(g) + ' 💰. Трофеи остались при тебе'); }
     $('dead').classList.remove('hidden'); markDirty(true);
   }
   function respawn() { const v = VIL[S.save.home] || VILLAGES[0]; ME.dead = false; ME.x = v.x; ME.z = v.z + (v.b ? 3 : 6); ME.vx = ME.vz = ME.kx = ME.kz = 0; ME.hp = ME.mhp; ME.mp = ME.mmp; ME.hurtT = -9; $('dead').classList.add('hidden'); GFX.cam(ME.x, terrainH(ME.x, ME.z), ME.z, 0, true); GFX.pillar(ME.x, terrainH(ME.x, ME.z), ME.z, 0x9fe8ff, 8, 1); }
@@ -420,7 +423,8 @@
       if (m.K.boss) { banner('Босс повержен!', m.K.n); const p = 2 + Math.floor(Math.random() * 3); s.pot = Math.min(20, s.pot + p); toast('Трофеи босса: +' + g + ' 💰 и ' + p + ' зелья'); }
       if (s.q && s.q.k === m.k) { s.q.have++; if (s.q.have >= s.q.need) { s.gold += s.q.gold; toast('Задание выполнено! +' + s.q.gold + ' 💰 и +' + s.q.xp + ' опыта'); SFX.lvl(); const qx = s.q.xp; s.q = newQuest(s.lv, Math.random); gainXp(qx); } }
       { const ak = ART_OF[m.k], sx = storyStep(); if (ak && !s.arts[ak] && (Math.random() < (m.K.leg ? 0.35 : 0.4) || (sx && sx.t === 'boss' && sx.k === m.k))) giveArt(ak, m.x, y + 5.6, m.z); }
-      const sst = storyStep(); if (sst && sst.k === m.k) { if (sst.t === 'boss') storyAdvance(); else if (sst.t === 'kill' && ++s.sk >= sst.n) storyAdvance(); }
+      if (m.K.boss) bossSeen[m.k] = Date.now();
+      const sst = storyStep(); if (sst && sst.k === m.k) { if (sst.t === 'boss') { delete bossSeen[m.k]; storyAdvance(); } else if (sst.t === 'kill' && ++s.sk >= sst.n) storyAdvance(); }
       gainXp(xp); markDirty(m.K.boss);
     }
   }
@@ -562,7 +566,7 @@
     ME.vx = ME.vz = ME.kx = ME.kz = 0; ME.dash = null; ME.y = terrainH(ME.x, ME.z); GFX.cam(ME.x, ME.y, ME.z, 0, true); lastZone = null;
   }
   function goGate(n) {
-    const g = GATES[n.gate]; if (!g) return; if (g.need && S.save.story <= STORY.findIndex(q => q.k === g.need)) { toast('Портал спит. Он проснётся, когда падёт Повелитель кошмаров'); SFX.err(); return; } if (g.key && !S.save.key) { toast('Врата заперты. Нужен Ключ снов: его отдаёт Серафим-привратник тому, кто прошёл весь сюжет'); SFX.err(); return; } if (S.save.lv < g.lv) { toast('Эти врата откроются герою ' + g.lv + ' уровня. Сейчас у тебя ' + S.save.lv); SFX.err(); return; }
+    const g = GATES[n.gate]; if (!g) return; if (g.need && S.save.story <= STORY.findIndex(q => q.k === g.need)) { toast('Проход закрыт. Он откроется, когда падёт ' + MOBS[g.need].n); SFX.err(); return; } if (g.key && !S.save.key) { toast('Врата заперты. Нужен Ключ снов: его отдаёт Серафим-привратник тому, кто прошёл весь сюжет'); SFX.err(); return; } if (S.save.lv < g.lv) { toast('Эти врата откроются герою ' + g.lv + ' уровня. Сейчас у тебя ' + S.save.lv); SFX.err(); return; }
     GFX.pillar(ME.x, ME.y, ME.z, 0xd8b0ff, 10, 1); ME.x = g.to.x; ME.z = g.to.z; ME.vx = ME.vz = ME.kx = ME.kz = 0; ME.dash = null; ME.y = terrainH(ME.x, ME.z); GFX.cam(ME.x, ME.y, ME.z, 0, true); lastZone = null; SFX.cast();
     const W = worldAt(ME.x, ME.z); banner(W.n, W.b ? 'Монстры ' + W.lv[0] + '+ уровня' : 'Ты вернулся домой'); GFX.pillar(ME.x, ME.y, ME.z, 0xd8b0ff, 10, 1.2); markDirty(false);
   }
@@ -612,7 +616,7 @@
           if (l && !e2) b += row('', '', '', 'Поставить в ячейку гримуара', 'sl2:' + id, false); if (l && !e1 && e2) b += row('', '', '', 'Переставить в ячейку руны', 'sl1:' + id, false); } } }
     } else if (k === 'way') {
       t = '🌀 Путевой камень'; b += '<div class="sub">Переносит в деревни, где ты уже был. Последняя посещённая деревня — место твоего возрождения.</div>';
-      for (const v of VILLAGES) { const here = villageAt(ME.x, ME.z, 2) === v, kn = s.vis.indexOf(v.id) >= 0; b += row(v.b ? ['', '🌲', '🏜️', '🏔️', '🌋', '🌸', '🏰', '🍄', '☁️', '🌑', '🌌'][v.b] : '🏠', esc(kn ? v.n : '???'), kn ? (v.b ? BIOMES[v.b].n : 'Главная деревня') + (s.home === v.id ? ' · <em>ты возрождаешься здесь</em>' : '') : 'Ещё не открыта — дойди до неё пешком (' + ['', 'запад', 'восток', 'север', 'юг'][v.b || 0] + ')', here ? 'Ты здесь' : 'Перенестись', 'tp:' + v.id, here || !kn); }
+      for (const v of VILLAGES) { const here = villageAt(ME.x, ME.z, 2) === v, kn = s.vis.indexOf(v.id) >= 0; b += row(v.b ? ['', '🌲', '🏜️', '🏔️', '🌋', '🌸', '🏰', '🍄', '☁️', '🌑', '🌌', '⚙️', '🌊'][v.b] : '🏠', esc(kn ? v.n : '???'), kn ? (v.b ? BIOMES[v.b].n : 'Главная деревня') + (s.home === v.id ? ' · <em>ты возрождаешься здесь</em>' : '') : 'Ещё не открыта — дойди до неё пешком (' + ['', 'запад', 'восток', 'север', 'юг'][v.b || 0] + ')', here ? 'Ты здесь' : 'Перенестись', 'tp:' + v.id, here || !kn); }
     } else if (k === 'alch') {
       t = '🧪 Алхимик Лия'; const p = potPrice(s.lv);
       b += row('🧪', 'Зелье исцеления', 'Лечит 40% здоровья и 35% маны. У тебя: <em>' + s.pot + ' из 20</em>', p + ' 💰', 'p1', can(p) || s.pot >= 20) + row('🧪', 'Пять зелий', 'Запас в дорогу', p * 5 + ' 💰', 'p5', can(p * 5) || s.pot > 15);
