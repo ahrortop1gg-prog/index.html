@@ -9,7 +9,8 @@
   const others = new Map(), mobs = [], projs = [], delayed = [], texts = [], npcs = [], chests = [];
   const joy = { x: 0, y: 0, id: null }, K = { up: 0, down: 0, left: 0, right: 0 }, held = { atk: false, mouse: false }, mouse = { x: 0, y: 0 };
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const fmt = n => n >= 10000 ? (n / 1000).toFixed(n >= 100000 ? 0 : 1) + 'к' : String(Math.round(n));
+  const FU = ['к', ' млн', ' млрд', ' трлн', ' квдрлн', ' квнтлн', ' скстлн', ' сптлн'];
+  const fmt = n => { if (!(n >= 10000)) return String(Math.round(n || 0)); let i = -1; while (n >= 1000 && i < FU.length - 1) { n /= 1000; i++; } return (n >= 100 ? n.toFixed(0) : n.toFixed(1)) + FU[i]; };
   const inSafe = p => p.x > 400 || !!villageAt(p.x, p.z, 1);
   const lerpAng = (a, b, t) => a + angDiff(b, a) * t;
 
@@ -162,6 +163,7 @@
     $('bAtk').firstChild.textContent = h.basic.t === 'proj' ? (h.basic.arrow ? '🏹' : '✨') : '⚔️';
     h.ab.forEach((a, i) => { const b = $('bA' + (i + 1)); b.innerHTML = a.ic + '<small></small>'; });
     const rn = RUNES[S.save.rune]; $('bA4').classList.toggle('hidden', !rn); if (rn) $('bA4').innerHTML = rn.ic + '<small></small>';
+    { const r2 = RUNES[S.save.rune2]; $('bG').innerHTML = (r2 ? r2.ic : '📖') + '<small></small>'; }
     $('bU').innerHTML = h.ult.ic + '<small></small>'; { const pt = S.save.pet && PETS[S.save.pet.k]; $('bPet').classList.toggle('hidden', !pt); if (pt) $('bPet').innerHTML = pt.sup.ic + '<small></small>'; }
     $('portI').textContent = h.ic; $('meN').textContent = Store.login;
   }
@@ -228,23 +230,24 @@
   function tryCast(idx, useMouse) {
     if (!ME || S.phase !== 'play' || ME.dead || ME.stunT > 0 || S.panel || ME.dash) return;
     const s = S.save, h = HERO[s.cls], pt = s.pet && PETS[s.pet.k] ? s.pet : null;
-    if (idx === 7 && !s.grim) { toast('Эту способность даёт Гримуар колдуна. Он спрятан в его башне в Тёмном царстве'); return; }
+    if (idx === 7 && !s.grim) { toast('Вторую ячейку заклинаний даёт Гримуар колдуна. Он спрятан в его башне в Тёмном царстве'); return; }
+    if (idx === 7 && !RUNES[s.rune2]) { toast('Ячейка гримуара пуста. Выбери заклинание у Духа колдуна в его башне'); return; }
     if (idx && idx !== 6 && ME.silT > 0) { toast('Порча: заклинания вернутся через ' + Math.ceil(ME.silT) + ' с'); return; }
     if (idx === 6 && !pt) { toast('Сначала заведи питомца у зверолова в Тихой Гавани'); return; }
     if (idx === 5 && s.lv < ULT_LV) { toast('Суперспособность откроется на ' + ULT_LV + ' уровне'); SFX.err(); return; }
-    const ab = idx === 7 ? GRIM : idx === 6 ? PETS[pt.k].sup : idx === 5 ? h.ult : idx === 4 ? RUNES[s.rune] : idx ? h.ab[idx - 1] : h.basic, lvl = idx === 6 ? pt.l : idx === 5 || idx === 7 ? 1 + Math.floor(s.lv / 5) : idx === 4 ? (s.runes[s.rune] || 0) : idx ? s.ab[idx - 1] : 1;
+    const ab = idx === 7 ? RUNES[s.rune2] : idx === 6 ? PETS[pt.k].sup : idx === 5 ? h.ult : idx === 4 ? RUNES[s.rune] : idx ? h.ab[idx - 1] : h.basic, lvl = idx === 6 ? pt.l : idx === 5 ? 1 + Math.floor(s.lv / 5) : idx === 7 ? (s.runes[s.rune2] || 0) : idx === 4 ? (s.runes[s.rune] || 0) : idx ? s.ab[idx - 1] : 1;
     if (idx === 4 && !ab) { toast('Руну можно изучить у чародейки в Тихой Гавани'); return; }
     if (idx && lvl < 1) { toast('«' + ab.n + '» ещё не открыта — загляни к наставнику в деревне'); SFX.err(); return; }
     const kon = !!ME.kwOn && idx !== 6; const ab0 = ab;
     const cost = ab.mpP ? Math.round(ME.mmp * ab.mpP) : (ab.mp || 0);
-    if (ME.cds[idx] > 0) { if (idx >= 5) toast((idx === 5 ? 'Суперспособность' : idx === 7 ? 'Чёрная звезда' : 'Сила питомца') + ' будет готова через ' + Math.ceil(ME.cds[idx]) + ' с'); return; } if (idx && ME.mp < cost) { toast(idx === 5 ? 'Нужна половина маны' : 'Не хватает маны'); return; }
+    if (ME.cds[idx] > 0) { if (idx >= 5) toast((idx === 5 ? 'Суперспособность' : idx === 7 ? '«' + ab.n + '»' : 'Сила питомца') + ' будет готова через ' + Math.ceil(ME.cds[idx]) + ' с'); return; } if (idx && ME.mp < cost) { toast(idx === 5 ? 'Нужна половина маны' : 'Не хватает маны'); return; }
     const a = aim(abRange(kon ? kwAb(ab0) : ab0), useMouse);
     ME.cds[idx] = ab.cd * (kon ? 0.7 : 1); if (idx) ME.mp -= cost; ME.rot = Math.atan2(a.dx, a.dz); ME.faceT = 0.4;
     if (idx === 5) { banner(ab.ic + ' ' + ab.n + '!', 'Суперспособность'); GFX.shake(0.5); } else if (idx === 6) toast(ab.ic + ' ' + PETS[pt.k].n + ': ' + ab.n + '!');
     if (idx >= 5 || ab.t === 'buff' || ab.t === 'aoe' || (idx && ab.t === 'proj')) ME.cast = 0; else { ME.atk = 0; ME.atkDur = Math.min(0.45, Math.max(0.24, ab.cd * 0.75)); }
     if (!ab.inv) for (const b of ME.buffs) if (b.inv) b.t = 0;
     const pw = ME.pw * ME.atkM;
-    const ck = idx === 7 ? '$g' : idx === 6 ? '#' + pt.k : idx === 5 ? '!' + s.cls : idx === 4 ? '@' + s.rune : s.cls;
+    const ck = idx === 7 ? '@' + s.rune2 : idx === 6 ? '#' + pt.k : idx === 5 ? '!' + s.cls : idx === 4 ? '@' + s.rune : s.cls;
     Net.ev(['c', ME.id, ck, idx, lvl, r1(ME.x), r1(ME.z), r2(a.dx), r2(a.dz), r1(a.tx), r1(a.tz), Math.round(pw), kon ? 1 : 0]);
     doCast({ id: ME.id, local: true, pw, kw: kon }, ck, idx, lvl, ME.x, ME.z, a.dx, a.dz, a.tx, a.tz);
   }
@@ -326,7 +329,7 @@
   /* ---------- мой герой: движение ---------- */
   function updMe(dt) {
     const s = S.save, h = HERO[s.cls], m = ME.model;
-    for (let i = 0; i < 7; i++) if (ME.cds[i] > 0) ME.cds[i] -= dt; if (ME.potCd > 0) ME.potCd -= dt;
+    for (let i = 0; i < ME.cds.length; i++) if (ME.cds[i] > 0) ME.cds[i] -= dt; if (ME.potCd > 0) ME.potCd -= dt;
     let atkM = 1, defA = 0, spdM = 1, regen = 0, inv = false;
     for (let i = ME.buffs.length - 1; i >= 0; i--) { const b = ME.buffs[i]; b.t -= dt; if (b.t <= 0) { ME.buffs.splice(i, 1); continue; } atkM += b.atk || 0; defA += b.def || 0; spdM += b.spd || 0; regen += b.regen || 0; if (b.inv) inv = true; }
     ME.atkM = atkM; ME.defA = defA; ME.inv = inv;
@@ -434,6 +437,7 @@
       else if (sp === 'gaze') { Z(t.x, t.z, 5.4, 0.7, 1.35, 'p'); vol(rage ? 5 : 3); if (rage) { const a = Math.random() * 6.28; Z(t.x + Math.cos(a) * 7, t.z + Math.sin(a) * 7, 4.6, 0.7, 1.9, 'p'); } }
       else if (sp === 'hex') { rain(rage ? 5 : 3); Z(t.x, t.z, 5, 0.9, 1.6, 's'); if (rage && m.n % 6 === 0) Z(m.x, m.z, 10, 1.6, 1.7); }
       else if (sp === 'arcane') { if (m.n % 6 === 0) { Z(m.x, m.z, 11, 1.7, 1.7); vol(7); } else { rain(rage ? 6 : 4); Z(t.x, t.z, 4.6, 0.9, 1.7, 's'); } if (rage && m.n % 2 === 0) { const a = Math.random() * 6.28; GFX.burst(m.x, terrainH(m.x, m.z) + 1.5, m.z, 0x4ad0ff, 30, 6, 0.5, 0.7); m.x = m.hx + Math.cos(a) * 7; m.z = m.hz + 2 + Math.sin(a) * 7; } }
+      else if (sp === 'worlds') { const q = m.n % 12; if (q === 0) { Z(m.x, m.z, 13, 1.8, 1.9); vol(9); } else if (q === 3) { for (let i = 0; i < 6; i++) { const a = i * 1.047 + m.n; Z(m.x + Math.cos(a) * 9, m.z + Math.sin(a) * 9, 4.6, 1.4, 1.2 + i * 0.12); } Z(t.x, t.z, 5, 0.8, 1.6, 's'); } else if (q === 6) { rain(rage ? 8 : 5); Z(t.x, t.z, 5.4, 0.7, 1.5, 'p'); } else { rain(rage ? 5 : 3); vol(rage ? 7 : 5); } }
       else if (sp === 'void') { if (m.n % 6 === 0) { Z(m.x, m.z, 11, 1.7, 1.7); vol(7); } else rain(rage ? 6 : 4); }
       else { Z(t.x, t.z, 5.5, 1.5, 1.1); if (rage) Z(m.x, m.z, 7, 1.3, 1.6); }
       for (const e of evs) { Net.ev(e); onEvent(e, true); } return;
@@ -521,7 +525,7 @@
 
   /* ---------- NPC ---------- */
   function buildNpcs() {
-    const ic = { smith: '⚒️', alch: '🧪', mentor: '📜', guard: '❗', trade: '💰', beast: '🐾', mage: '🔮' };
+    const ic = { smith: '⚒️', alch: '🧪', mentor: '📜', guard: '❗', trade: '💰', beast: '🐾', mage: '🔮', wspell: '📖' };
     Object.assign(ic, { tavern: '🍖', tailor: '👕', talk: '💬' });
     for (const n of NPCS) { if (n.gate != null) { const m = GFX.mkDoor('🌀', false), y = terrainH(n.x, n.z); m.position.set(n.x, y, n.z); GFX.add(m); const t = GFX.mkTag(n.n, '#e8c8ff'); t.position.set(n.x, y + 4.4, n.z); GFX.add(t); GFX.setTag(t, n.n, -1); npcs.push({ n, m }); continue; }
       if (n.spot) { const m = GFX.mkDoor(n.ic, false), y = terrainH(n.x, n.z); m.position.set(n.x, y, n.z); GFX.add(m); const t = GFX.mkTag(n.n, '#9fe8ff'); t.position.set(n.x, y + 4.2, n.z); GFX.add(t); GFX.setTag(t, n.n, -1); npcs.push({ n, m }); continue; }
@@ -552,20 +556,20 @@
     }
   }
   function goDoor(n) {
-    const R = ROOMS[n.room]; if (!R) return; if (n.lock && !S.save[n.lock]) { toast('Дверь запечатана магией. Победи Колдуна — и печать спадёт'); SFX.err(); return; } SFX.buy(); closePanel();
+    const R = ROOMS[n.room]; if (!R) return; if (n.lock && !S.save[n.lock] && !S.save.grim) { toast('Дверь запечатана магией. Победи Колдуна — и печать спадёт'); SFX.err(); return; } SFX.buy(); closePanel();
     if (n.out) { ME.x = R.ex.x; ME.z = R.ex.z; banner(VILLAGES[R.vi] ? VILLAGES[R.vi].n : R.n, 'Ты вышел на улицу'); }
     else { ME.x = R.x; ME.z = R.z + R.d / 2 - 2.4; ME.rot = Math.PI; banner(R.n, R.t === 'tavern' ? 'Здесь можно поесть' : R.t === 'tailor' ? 'Здесь шьют одежду' : R.t === 'tower' ? 'Где-то здесь спрятан гримуар' : 'Здесь безопасно'); }
     ME.vx = ME.vz = ME.kx = ME.kz = 0; ME.dash = null; ME.y = terrainH(ME.x, ME.z); GFX.cam(ME.x, ME.y, ME.z, 0, true); lastZone = null;
   }
   function goGate(n) {
-    const g = GATES[n.gate]; if (!g) return; if (g.key && !S.save.key) { toast('Врата заперты. Нужен Ключ снов: его отдаёт Серафим-привратник тому, кто прошёл весь сюжет'); SFX.err(); return; } if (S.save.lv < g.lv) { toast('Эти врата откроются герою ' + g.lv + ' уровня. Сейчас у тебя ' + S.save.lv); SFX.err(); return; }
+    const g = GATES[n.gate]; if (!g) return; if (g.need && S.save.story <= STORY.findIndex(q => q.k === g.need)) { toast('Портал спит. Он проснётся, когда падёт Повелитель кошмаров'); SFX.err(); return; } if (g.key && !S.save.key) { toast('Врата заперты. Нужен Ключ снов: его отдаёт Серафим-привратник тому, кто прошёл весь сюжет'); SFX.err(); return; } if (S.save.lv < g.lv) { toast('Эти врата откроются герою ' + g.lv + ' уровня. Сейчас у тебя ' + S.save.lv); SFX.err(); return; }
     GFX.pillar(ME.x, ME.y, ME.z, 0xd8b0ff, 10, 1); ME.x = g.to.x; ME.z = g.to.z; ME.vx = ME.vz = ME.kx = ME.kz = 0; ME.dash = null; ME.y = terrainH(ME.x, ME.z); GFX.cam(ME.x, ME.y, ME.z, 0, true); lastZone = null; SFX.cast();
     const W = worldAt(ME.x, ME.z); banner(W.n, W.b ? 'Монстры ' + W.lv[0] + '+ уровня' : 'Ты вернулся домой'); GFX.pillar(ME.x, ME.y, ME.z, 0xd8b0ff, 10, 1.2); markDirty(false);
   }
   function takeGrim() {
-    const s = S.save; if (s.grim) { toast('Гримуар уже изучен. «Чёрная звезда»: кнопка 📖 или клавиша 8'); return; }
+    const s = S.save; if (s.grim) { toast('Гримуар уже твой. Заклинания для него продаёт Дух колдуна — он стоит рядом'); return; }
     s.grim = 1; SFX.lvl(); GFX.pillar(ME.x, ME.y, ME.z, 0x4ad0ff, 14, 2); GFX.burst(ME.x, ME.y + 1.4, ME.z, 0x4ad0ff, 60, 8, 0.7, 1.1);
-    storyCard('Гримуар колдуна', 'Ты прочёл гримуар и выучил новую способность — «Чёрную звезду». Она падает на врагов, оглушает и жжёт их. Кнопка 📖 или клавиша 8.', 15000); markDirty(true);
+    s.rune2 = null; setupButtons(); hc.k7 = null; storyCard('Гримуар колдуна', 'Гримуар твой: у тебя появилась вторая ячейка заклинаний (кнопка 📖, клавиша 8). Поговори с Духом колдуна рядом: купи у него любое заклинание и усиливай его за золото.', 16000); markDirty(true);
   }
   function useSpot(n) { if (!n) return false; if (n.spot) takeGrim(); else if (n.chest) openChest(n.chest); else if (n.gate != null) goGate(n); else if (n.door) goDoor(n); else { S.npc = n; openPanel(n.id); } return true; }
   function nearNpc() { let b = null, bd = 3.6; for (const o of npcs) { let d = Math.hypot(o.n.x - ME.x, o.n.z - ME.z); if (o.n.door) { if (d > 2.3) continue; d += 0.9; } if (d < bd) { bd = d; b = o.n; } } if (!b) for (const o of chests) if (o.m && chestReady(o.c) && Math.hypot(o.c.x - ME.x, o.c.z - ME.z) < 2.8) return { id: 'chest', n: 'Сундук', chest: o.c, x: o.c.x, z: o.c.z }; return b; }
@@ -597,10 +601,18 @@
       for (const id in PETS) { const P = PETS[id]; if (P.quest || (pt && pt.k === id)) continue; b += row(P.ic, esc(P.n), esc(petBonusText(id, 1)), fmt(P.price) + ' 💰', 'pet:' + id, can(P.price)); }
     } else if (k === 'mage') {
       t = '🔮 Чародейка Ивэн'; b += '<div class="sub">Руна — четвёртая способность для любого героя. Изучить можно все, а в бой взять одну.</div>';
-      for (const id in RUNES) { const R = RUNES[id], l = s.runes[id] || 0, eq = s.rune === id, pr = l ? abPrice(2, l) : R.u; b += row(R.ic, esc(R.n) + (l ? ' · ур. ' + l : '') + (eq ? ' · в бою' : ''), esc(R.d), !l ? 'Изучить ' + fmt(pr) + ' 💰' : eq ? (R.t === 'recall' ? 'Выбрана' : 'Усилить ' + fmt(pr) + ' 💰') : 'Взять в бой', 'rune:' + id, !l ? can(pr) : eq ? (R.t === 'recall' || can(pr)) : false); }
+      for (const id in RUNES) { const R = RUNES[id]; if (R.tw) continue; const l = s.runes[id] || 0, eq = s.rune === id, pr = l ? runeUp(id, l) : R.u; b += row(R.ic, esc(R.n) + (l ? ' · ур. ' + l : '') + (eq ? ' · в бою' : ''), esc(R.d), !l ? 'Изучить ' + fmt(pr) + ' 💰' : eq ? (R.t === 'recall' ? 'Выбрана' : 'Усилить ' + fmt(pr) + ' 💰') : 'Взять в бой', 'rune:' + id, !l ? can(pr) : eq ? (R.t === 'recall' || can(pr)) : false); }
+    } else if (k === 'wspell') {
+      t = '📖 Дух колдуна';
+      if (!s.grim) b += '<div class="sub">«Ты победил меня, смертный. Возьми гримуар с пьедестала — тогда я научу тебя своей магии».</div>';
+      else { b += '<div class="sub">Гримуар дал тебе вторую ячейку заклинаний (кнопка 📖, клавиша 8). Купи любое заклинание, усиливай его за золото и поставь в ячейку. Вместе с руной у тебя две дополнительные способности сразу.</div>';
+        const r1 = RUNES[s.rune], r2 = RUNES[s.rune2]; b += '<div class="sub">Ячейка руны (4): <b>' + (r1 ? r1.ic + ' ' + esc(r1.n) : 'пусто') + '</b> · Ячейка гримуара (8): <b>' + (r2 ? r2.ic + ' ' + esc(r2.n) : 'пусто') + '</b></div>';
+        for (const pass of [1, 0]) { b += '<div class="hd">' + (pass ? 'Магия колдуна' : 'Руны чародейки') + '</div>'; for (const id in RUNES) { const R = RUNES[id]; if (!!R.tw !== !!pass) continue; const l = s.runes[id] || 0, e2 = s.rune2 === id, e1 = s.rune === id, pr = l ? runeUp(id, l) : R.u;
+          b += row(R.ic, esc(R.n) + (l ? ' · ур. ' + l : '') + (e2 ? ' · в ячейке гримуара' : e1 ? ' · в ячейке руны' : ''), esc(R.d) + ' Перезарядка ' + R.cd + ' с.', !l ? 'Купить ' + fmt(pr) + ' 💰' : R.t === 'recall' ? '' : 'Усилить ' + fmt(pr) + ' 💰', 'sp2:' + id, can(pr));
+          if (l && !e2) b += row('', '', '', 'Поставить в ячейку гримуара', 'sl2:' + id, false); if (l && !e1 && e2) b += row('', '', '', 'Переставить в ячейку руны', 'sl1:' + id, false); } } }
     } else if (k === 'way') {
       t = '🌀 Путевой камень'; b += '<div class="sub">Переносит в деревни, где ты уже был. Последняя посещённая деревня — место твоего возрождения.</div>';
-      for (const v of VILLAGES) { const here = villageAt(ME.x, ME.z, 2) === v, kn = s.vis.indexOf(v.id) >= 0; b += row(v.b ? ['', '🌲', '🏜️', '🏔️', '🌋', '🌸', '🏰', '🍄', '☁️', '🌑'][v.b] : '🏠', esc(kn ? v.n : '???'), kn ? (v.b ? BIOMES[v.b].n : 'Главная деревня') + (s.home === v.id ? ' · <em>ты возрождаешься здесь</em>' : '') : 'Ещё не открыта — дойди до неё пешком (' + ['', 'запад', 'восток', 'север', 'юг'][v.b || 0] + ')', here ? 'Ты здесь' : 'Перенестись', 'tp:' + v.id, here || !kn); }
+      for (const v of VILLAGES) { const here = villageAt(ME.x, ME.z, 2) === v, kn = s.vis.indexOf(v.id) >= 0; b += row(v.b ? ['', '🌲', '🏜️', '🏔️', '🌋', '🌸', '🏰', '🍄', '☁️', '🌑', '🌌'][v.b] : '🏠', esc(kn ? v.n : '???'), kn ? (v.b ? BIOMES[v.b].n : 'Главная деревня') + (s.home === v.id ? ' · <em>ты возрождаешься здесь</em>' : '') : 'Ещё не открыта — дойди до неё пешком (' + ['', 'запад', 'восток', 'север', 'юг'][v.b || 0] + ')', here ? 'Ты здесь' : 'Перенестись', 'tp:' + v.id, here || !kn); }
     } else if (k === 'alch') {
       t = '🧪 Алхимик Лия'; const p = potPrice(s.lv);
       b += row('🧪', 'Зелье исцеления', 'Лечит 40% здоровья и 35% маны. У тебя: <em>' + s.pot + ' из 20</em>', p + ' 💰', 'p1', can(p) || s.pot >= 20) + row('🧪', 'Пять зелий', 'Запас в дорогу', p * 5 + ' 💰', 'p5', can(p * 5) || s.pot > 15);
@@ -616,7 +628,7 @@
       else b += '<div class="hd">Легенда завершена 👑</div><div class="sub">Владыка Бездны будет возвращаться — собирай друзей и бей его снова ради добычи.</div>';
       if (q) b += row('📌', 'Задание: ' + esc(MOBS[q.k].n) + ' × ' + q.need, 'Убито: <em>' + q.have + ' из ' + q.need + '</em><br>Награда: ' + q.gold + ' 💰 и ' + q.xp + ' опыта', 'Другое', 'quest', false);
       b += '<div class="hd">Бои с игроками</div><div class="seg"><button data-act="pvp1" class="' + (s.pvp ? 'on' : '') + '">⚔ Сражаюсь с игроками</button><button data-act="pvp0" class="' + (s.pvp ? '' : 'on') + '">🕊 Мирный режим</button></div><div class="sub">В деревне никто никого не может ранить. Режим меняется только здесь.</div>';
-      b += '<div class="hd">Земли вокруг</div><div class="sub" style="text-align:left">Сюжет необязателен: ходи куда хочешь. За краем этих земель есть другие миры: Восточные врата за Золотыми песками ведут в Долину сакуры (с 15 уровня), Южные врата в Пепельных землях — в Тёмное царство (с 25 уровня). Оттуда врата ведут ещё дальше: в Светящиеся топи (с 32) и на Небесные острова (с 40). А за последними вратами, которые открывает только Ключ снов, лежит Царство тёмных снов. В углах мира стоят логова легендарных боссов — Титана (северо-восток), Гидры (северо-запад) и Короля-лича (юго-запад); они гораздо сильнее сюжетных. Запад — Шепчущий лес. Восток — Золотые пески. Север — Ледяные пики. Юг — Пепельные земли. В каждой земле есть своя деревня с кузнецом, торговцем и путевым камнем. Чем дальше от Тихой Гавани, тем сильнее монстры. По миру спрятаны сундуки 📦. Погибнешь — потеряешь всё золото, так что трать его вовремя. На краю каждой земли живёт босс 👑 — на него лучше идти вместе.</div>';
+      b += '<div class="hd">Земли вокруг</div><div class="sub" style="text-align:left">Сюжет необязателен: ходи куда хочешь. За краем этих земель есть другие миры: Восточные врата за Золотыми песками ведут в Долину сакуры (с 15 уровня), Южные врата в Пепельных землях — в Тёмное царство (с 25 уровня). Оттуда врата ведут ещё дальше: в Светящиеся топи (с 32) и на Небесные острова (с 40). А за последними вратами, которые открывает только Ключ снов, лежит Царство тёмных снов. Говорят, у трона его повелителя спит ещё один портал — к самым звёздам. В углах мира стоят логова легендарных боссов — Титана (северо-восток), Гидры (северо-запад) и Короля-лича (юго-запад); они гораздо сильнее сюжетных. Запад — Шепчущий лес. Восток — Золотые пески. Север — Ледяные пики. Юг — Пепельные земли. В каждой земле есть своя деревня с кузнецом, торговцем и путевым камнем. Чем дальше от Тихой Гавани, тем сильнее монстры. По миру спрятаны сундуки 📦. Погибнешь — потеряешь всё золото, так что трать его вовремя. На краю каждой земли живёт босс 👑 — на него лучше идти вместе.</div>';
     } else if (k === 'story') {
       const dl = S.dlg || { t: '', lines: [] }; t = '📖 ' + esc(dl.t); b = dl.lines.map((x, i) => i === 0 ? '<div class="hd">' + esc(x) + '</div>' : '<div class="say">' + esc(x) + '</div>').join('') + '<div class="seg"><button class="gold" data-act="plotok">Я готов!</button></div>';
     } else if (k === 'tavern') {
@@ -637,7 +649,7 @@
       const n = S.npc || { n: 'Житель', g: 0 }; t = '💬 ' + esc(n.n); b += '<div class="say">' + esc(GOSSIP[(n.g * 7 + Math.floor(S.rt / 40)) % GOSSIP.length]) + '</div><div class="seg"><button data-act="talkmore">Что ещё расскажешь?</button></div>';
     } else if (k === 'bag') {
       t = '🎒 Рюкзак'; const arts = Object.keys(s.arts), foods = Object.keys(s.bag).filter(i => s.bag[i] > 0), tr = Object.keys(s.inv).filter(i => s.inv[i] > 0 && ITEMS[i]).sort((a, c) => ITEMS[c].v - ITEMS[a].v);
-      if (s.grim) b += '<div class="hd">Реликвии</div>' + row('📖', 'Гримуар колдуна', 'Даёт способность «Чёрная звезда» (кнопка 📖 или клавиша 8)', '', '', true);
+      if (s.grim) b += '<div class="hd">Реликвии</div>' + row('📖', 'Гримуар колдуна', 'Вторая ячейка заклинаний' + (RUNES[s.rune2] ? ': ' + RUNES[s.rune2].ic + ' ' + RUNES[s.rune2].n + ' · ур. ' + s.runes[s.rune2] : ' пуста') + '. Заклинания продаёт Дух колдуна в башне', '', '', true);
       b += '<div class="hd">Магические артефакты</div>';
       if (!arts.length) b += '<div class="sub">Пока пусто. Артефакты падают с боссов и изредка лежат в сундуках. Артефакт в руках меняет оружие и даёт ударам особое свойство.</div>';
       else { if (s.art) b += row('✋', 'Обычное оружие', 'Убрать артефакт в рюкзак', 'Взять', 'art:', false); for (const id of arts) { const A = ARTS[id], on = s.art === id; b += row(A.ic, esc(A.n) + (on ? ' · в руках' : ''), esc(A.d), on ? 'В руках' : 'Взять', 'art:' + id, on); } }
@@ -666,7 +678,10 @@
     else if (a.slice(0, 4) === 'pet:') { const id = a.slice(4), P = PETS[id]; if (P && !P.quest && pay(P.price)) { s.pet = { k: id, l: 1 }; recalc(); toast('Теперь с тобой ' + P.n + '!'); } }
     else if (a === 'petup') { if (s.pet && pay(petUpPrice(s.pet.k, s.pet.l))) { s.pet.l++; recalc(); } }
     else if (a === 'petq') { if (!s.pq.done && s.pq.have >= PETQ) { s.pq.done = 1; s.pet = { k: 'moon', l: 1 }; recalc(); SFX.lvl(); toast('Лунный волк теперь твой питомец!'); } }
-    else if (a.slice(0, 5) === 'rune:') { const id = a.slice(5), R = RUNES[id], l = s.runes[id] || 0; if (!R) return; if (!l) { if (pay(R.u)) { s.runes[id] = 1; s.rune = id; toast('Изучена руна: ' + R.n); } } else if (s.rune !== id) { s.rune = id; ME.cds[4] = Math.max(ME.cds[4], 3); } else if (R.t !== 'recall' && pay(abPrice(2, l))) s.runes[id]++; setupButtons(); hc.k4 = null; }
+    else if (a.slice(0, 5) === 'rune:') { const id = a.slice(5), R = RUNES[id], l = s.runes[id] || 0; if (!R) return; if (!l) { if (pay(R.u)) { s.runes[id] = 1; s.rune = id; toast('Изучена руна: ' + R.n); } } else if (s.rune !== id) { if (s.rune2 === id) s.rune2 = null; s.rune = id; ME.cds[4] = Math.max(ME.cds[4], 3); } else if (R.t !== 'recall' && pay(runeUp(id, l))) s.runes[id]++; setupButtons(); hc.k4 = null; }
+    else if (a.slice(0, 4) === 'sp2:') { const id = a.slice(4), R = RUNES[id], l = s.runes[id] || 0; if (!R || !s.grim) return; if (!l) { if (pay(R.u)) { s.runes[id] = 1; if (!s.rune2 && s.rune !== id) s.rune2 = id; toast('Изучено заклинание: ' + R.n); SFX.lvl(); } } else if (pay(runeUp(id, l))) { s.runes[id]++; toast('«' + R.n + '» теперь ' + s.runes[id] + ' уровня'); } setupButtons(); hc.k4 = hc.k7 = null; }
+    else if (a.slice(0, 4) === 'sl2:') { const id = a.slice(4); if (!RUNES[id] || !s.runes[id] || !s.grim) return; if (s.rune === id) { s.rune = s.rune2 && s.runes[s.rune2] ? s.rune2 : null; ME.cds[4] = Math.max(ME.cds[4], 3); } s.rune2 = id; ME.cds[7] = Math.max(ME.cds[7], 3); toast('«' + RUNES[id].n + '» — в ячейке гримуара'); setupButtons(); hc.k4 = hc.k7 = null; }
+    else if (a.slice(0, 4) === 'sl1:') { const id = a.slice(4); if (!RUNES[id] || !s.runes[id]) return; if (s.rune2 === id) s.rune2 = s.rune && s.runes[s.rune] ? s.rune : null; s.rune = id; ME.cds[4] = Math.max(ME.cds[4], 3); ME.cds[7] = Math.max(ME.cds[7], 3); toast('«' + RUNES[id].n + '» — в ячейке руны'); setupButtons(); hc.k4 = hc.k7 = null; }
     else if (a.slice(0, 3) === 'tp:') { const v = VIL[a.slice(3)]; if (v && s.vis.indexOf(v.id) >= 0) { closePanel(); GFX.pillar(ME.x, ME.y, ME.z, 0x9fe8ff, 9, 1); ME.x = v.x; ME.z = v.z + (v.b ? 3 : 6); ME.vx = ME.vz = 0; const y = terrainH(ME.x, ME.z); GFX.cam(ME.x, y, ME.z, 0, true); GFX.pillar(ME.x, y, ME.z, 0x9fe8ff, 9, 1); SFX.cast(); } return; }
     else if (a === 'w') { if (pay(wPrice(s.wt + 1))) { s.wt++; recalc(); buildMyModel(); GFX.pillar(ME.x, ME.y, ME.z, tierCol(s.wt), 6, 0.9); toast('Куплено: ' + weaponName(s.cls, s.wt)); } }
     else if (a === 'a') { if (pay(aPrice(s.at + 1))) { s.at++; const f = ME.hp / ME.mhp; recalc(); ME.hp = ME.mhp * f; toast('Куплено: ' + armorName(s.at)); } }
@@ -707,7 +722,7 @@
     setTxt('lvl', String(s.lv)); setTxt('goldB', '💰 ' + fmt(s.gold) + '  ' + (s.food < 20 ? '🍽️' : '🍖') + ' ' + Math.round(s.food) + (s.fb ? ' ✨' : '')); setTxt('potN', String(s.pot));
     const cd = (id, v, mx) => { const f = v > 0 ? clamp(v / mx, 0, 1).toFixed(2) : '0'; if (hc['c' + id] !== f) { hc['c' + id] = f; $(id).style.setProperty('--cd', f); } };
     { const ks = kwState(), kk = ks + (ks === 'on' ? Math.ceil((s.kw.a - Date.now()) / 60000) : ''), b = $('bKw'); if (hc.kw !== kk) { hc.kw = kk; b.classList.toggle('hidden', ks === 'lock'); b.classList.toggle('rdy', ks === 'ready'); b.classList.toggle('on', ks === 'on'); b.lastElementChild.textContent = ks === 'on' ? Math.ceil((s.kw.a - Date.now()) / 60000) + ' мин' : ks === 'hungry' ? '🍽️' : ''; } cd('bKw', ks === 'cd' ? (s.kw.c - Date.now()) / 1000 : 0, KW_CD); }
-    if (hc.grim !== s.grim) { hc.grim = s.grim; $('bG').classList.toggle('hidden', !s.grim); } if (s.grim) cd('bG', ME.cds[7], GRIM.cd);
+    if (hc.grim !== s.grim) { hc.grim = s.grim; $('bG').classList.toggle('hidden', !s.grim); } if (s.grim) { const r2 = RUNES[s.rune2]; cd('bG', ME.cds[7], r2 ? r2.cd : 1); const k7 = !r2 ? 'E' : ME.mp < r2.mp ? 'M' : ''; if (hc.k7 !== k7) { hc.k7 = k7; $('bG').classList.toggle('nomp', k7 === 'M'); $('bG').lastElementChild.textContent = k7 === 'E' ? '➕' : ''; } }
     cd('bAtk', ME.cds[0], h.basic.cd); cd('bPot', ME.potCd, 6); cd('bU', ME.cds[5], h.ult.cd); { const lk = s.lv < ULT_LV, nm = !lk && ME.mp < ME.mmp * h.ult.mpP, key = (lk ? 'L' : '') + (nm ? 'M' : '') + (ME.cds[5] > 0 ? '' : 'R'); if (hc.ku !== key) { hc.ku = key; const b = $('bU'); b.classList.toggle('lock', lk); b.classList.toggle('nomp', nm); b.classList.toggle('rdy', !lk && !nm && ME.cds[5] <= 0); b.lastElementChild.textContent = lk ? '🔒' : ''; } } { const pk = s.pet && PETS[s.pet.k] ? s.pet.k : ''; if (hc.pk !== pk) { hc.pk = pk; setupButtons(); } if (pk) cd('bPet', ME.cds[6], PETS[pk].sup.cd); } { const rn = RUNES[s.rune]; if (rn) { cd('bA4', ME.cds[4], rn.cd); const nm = ME.mp < rn.mp; if (hc.k4 !== nm) { hc.k4 = nm; $('bA4').classList.toggle('nomp', nm); } } }
     h.ab.forEach((a, i) => { const b = $('bA' + (i + 1)); cd('bA' + (i + 1), ME.cds[i + 1], a.cd); const lk = s.ab[i] < 1, nm = !lk && ME.mp < a.mp, key = (lk ? 'L' : '') + (nm ? 'M' : ''); if (hc['k' + i] !== key) { hc['k' + i] = key; b.classList.toggle('lock', lk); b.classList.toggle('nomp', nm); b.lastElementChild.textContent = lk ? '🔒' : ''; } });
     const n = S.panel ? null : nearNpc(), ak = n ? n.n + n.x : ''; if (hc.act !== ak) { hc.act = ak; const b = $('bAct'); b.classList.toggle('hidden', !n); if (n) b.textContent = (n.spot ? n.ic + ' ' + n.n : n.chest ? '📦 Открыть сундук' : n.way ? '🌀 Путевой камень' : n.gate != null ? '🌀 Войти во врата' : n.door ? (n.out ? '🚪 Выйти на улицу' : n.ic + ' Войти: ' + n.n) : '💬 ' + n.n.split(' ')[0]) + (TOUCH ? '' : ' (E)'); }

@@ -77,7 +77,7 @@ const Store = (function () {
 })();
 
 const Net = (function () {
-  const TS = 'ymadv6/w1/s', TE = 'ymadv6/w1/e';
+  const TS = 'ymadv7/w1/s', TE = 'ymadv7/w1/e';
   let mq = null, up = false; const id = rnd(6);
   let onState = () => { }, onEvent = () => { };
   async function start() {
