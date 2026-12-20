@@ -1548,10 +1548,10 @@ const BFig = (() => {
     };
   }
   function headShape(f) {
-    const sx = f ? 0.077 : 0.082, sy = f ? 0.11 : 0.116, sz = f ? 0.097 : 0.102, D = headDeltaOf(f);
+    const sx = f ? 0.077 : 0.082, sy = f ? 0.11 : 0.116, sz = f ? 0.097 : 0.102, D0 = headDeltaOf(f), D = (x, y, z) => 0.5 * D0(x, y, z);
     return (x, y, z) => {
       const lowF = sm(-0.35, -0.95, y), front = sm(0.1, 0.9, z);
-      const kx = (1 - lowF * ((f ? 0.12 : 0.07) + (f ? 0.36 : 0.32) * front)) * (1 - 0.08 * sm(0.45, 1, y));
+      const kx = (1 - lowF * ((f ? 0.2 : 0.12) + (f ? 0.4 : 0.34) * front)) * (1 - 0.08 * sm(0.45, 1, y));
       const kz = (1 + 0.1 * sm(0.1, -0.8, z) * sm(-0.5, 0.4, y)) * (1 - 0.05 * front * sm(-0.7, 0.4, y));
       const ky = 1 - 0.15 * sm(-0.6, -1, y) * sm(-0.3, 0.6, z);
       const d = 1 + D(x, y, z);
@@ -1701,12 +1701,12 @@ const BFig = (() => {
         g.save(); try { g.filter = `blur(${2.5 * S}px)`; } catch (e) {} g.imageSmoothingEnabled = true; g.drawImage(cn, 0, 0, W, H); g.restore();
       };
       // объём: тени во впадинах и блики на выпуклостях
-      const SH = a => `rgba(80,34,24,${a * 0.72})`, HL = a => `rgba(255,242,228,${a})`;
-      { const gr = g.createLinearGradient(0, H * 0.8, 0, H); gr.addColorStop(0, 'rgba(70,30,20,0)'); gr.addColorStop(1, 'rgba(70,30,20,.3)'); g.fillStyle = gr; g.fillRect(0, H * 0.8, W, H * 0.2); }
+      const SH = a => `rgba(110,54,40,${a * 0.5})`, HL = a => `rgba(255,242,228,${a})`;
+      { const gr = g.createLinearGradient(0, H * 0.8, 0, H); gr.addColorStop(0, 'rgba(70,30,20,0)'); gr.addColorStop(1, 'rgba(70,30,20,.1)'); g.fillStyle = gr; g.fillRect(0, H * 0.8, W, H * 0.2); }
       [-1, 1].forEach(s => {
         blob([s * 0.36, 0.04, 0.93], 22, SH(0.2)); blob([s * 0.36, 0.12, 0.92], 16, SH(0.16));
         blob([s * 0.14, -0.2, 0.97], 10, SH(0.18)); blob([s * 0.8, 0.2, 0.56], 34, SH(0.1)); blob([s * 0.56, -0.5, 0.66], 26, SH(0.08));
-        blob([s * 0.56, -0.12, 0.82], 16, HL(0.12)); blob([s * 0.24, -0.66, 0.71], 6, SH(0.22));
+        blob([s * 0.56, -0.12, 0.82], 16, HL(0.12)); blob([s * 0.24, -0.58, 0.78], 5, SH(0.1));
         line([[s * 0.21, 0.13], [s * 0.37, 0.155], [s * 0.53, 0.12]], SH(0.3), 1.3);
       });
       blob([0, -0.5, 0.86], 9, SH(0.2)); blob([0, -0.75, 0.66], 13, SH(0.22));
@@ -1719,15 +1719,15 @@ const BFig = (() => {
       if (mk.liner) [-1, 1].forEach(s => line([[s * 0.5, 0.07], [s * 0.6, 0.13]], 'rgba(15,8,8,.75)', 2));
       // губы (под объёмными губами, чтобы не было щелей)
       const lc = sk.lips || mix(tone, '#9a4a44', 0.32);
-      { const ly = -0.6, lw = f ? 0.34 : 0.35, fu = f ? 1.25 : 0.9, lcc = sk.lips ? mix(sk.lips, tone, 0.18) : mix(tone, '#9a4a44', 0.42);
+      { const ly = -0.52, lw = f ? 0.25 : 0.27, fu = f ? 1.15 : 0.75, lcc = sk.lips ? mix(sk.lips, tone, 0.18) : mix(tone, '#9a4a44', 0.42);
         const poly = (pts, c) => { g.fillStyle = c; g.beginPath(); pts.forEach((q, i) => { const [px, py] = P(...onF(q[0], q[1])); if (i) g.lineTo(px, py); else g.moveTo(px, py); }); g.closePath(); g.fill(); };
         const arc = (y0, y1, n) => { const o = []; for (let i = 0; i <= n; i++) { const t = i / n, x = -lw + 2 * lw * t; o.push([x, y0 + (y1 - y0) * Math.pow(Math.sin(PI * t), 0.75)]); } return o; };
         const top = arc(ly - 0.004, ly + 0.052 * fu, 14).map(q => [q[0], q[1] + 0.02 * fu * Math.exp(-Math.pow((Math.abs(q[0]) - 0.065) / 0.045, 2)) - 0.012 * fu * Math.exp(-Math.pow(q[0] / 0.03, 2))]);
         g.save(); try { g.filter = `blur(${0.6 * S}px)`; } catch (e) {}
-        poly(top.concat(arc(ly - 0.004, ly - 0.006, 6).reverse()), rgba(shade(lcc, 0.9), f ? 0.95 : 0.7));
-        poly(arc(ly - 0.004, ly - 0.004 - 0.086 * fu, 14).concat(arc(ly - 0.004, ly - 0.008, 6).reverse()), rgba(lcc, f ? 0.95 : 0.7));
+        poly(top.concat(arc(ly - 0.004, ly - 0.006, 6).reverse()), rgba(shade(lcc, 0.92), f ? 0.95 : 0.5));
+        poly(arc(ly - 0.004, ly - 0.004 - 0.07 * fu, 14).concat(arc(ly - 0.004, ly - 0.008, 6).reverse()), rgba(lcc, f ? 0.95 : 0.5));
         g.restore();
-        line([[-lw, ly - 0.004], [-lw * 0.5, ly - 0.009], [0, ly - 0.005], [lw * 0.5, ly - 0.009], [lw, ly - 0.004]], 'rgba(60,20,20,.55)', 1.1);
+        line([[-lw - 0.03, ly + 0.022], [-lw, ly + 0.004], [-lw * 0.5, ly - 0.01], [0, ly - 0.008], [lw * 0.5, ly - 0.01], [lw, ly + 0.004], [lw + 0.03, ly + 0.022]], 'rgba(70,24,24,.5)', 1.1);
         const [hx, hy] = P(...onF(0, ly - 0.045 * fu)); const hg = g.createRadialGradient(hx, hy, 0, hx, hy, 7 * S); hg.addColorStop(0, `rgba(255,235,230,${f ? 0.38 : 0.16})`); hg.addColorStop(1, 'rgba(255,235,230,0)'); g.fillStyle = hg; g.fillRect(hx - 8 * S, hy - 8 * S, 16 * S, 16 * S); }
       // волосы на коже под причёской и бородой
       if (hairKeep) paintMask(hairKeep, mix(tone, hairC, scalpK || 0.78), 1);
@@ -1770,15 +1770,9 @@ const BFig = (() => {
       const BW = { thin: [1.0, 0.65], arch: [1.3, 0.8], mid: [1.8, 1], thick: [2.5, 1.15], bushy: [3.2, 1.35] }[sk.brow || (f ? 'arch' : 'mid')];
       const peak = (sk.brow === 'arch' || sk.brow === 'thin') ? 0.25 : 0.225;
       [-1, 1].forEach(s => {
-        const at = t => { const x = s * (0.1 + 0.44 * t), y = t < 0.62 ? 0.175 + (peak - 0.175) * Math.sin(t / 0.62 * PI / 2) : peak - (peak - 0.16) * ((t - 0.62) / 0.38) ** 1.3; return P(...onF(x, y)); };
-        const n = Math.round(90 * BW[1]);
-        for (let i = 0; i < n; i++) {
-          const t = Math.random(), [cx, cy] = at(t), th = (1 - t * 0.55) * BW[0] * 2.6 * S;
-          const a = 1.25 - t * 1.05, len = (3.2 + Math.random() * 2.6) * S * BW[1];
-          const x0 = cx + (Math.random() - 0.5) * th * 0.8, y0 = cy + (Math.random() - 0.3) * th;
-          g.strokeStyle = rgba(bc, 0.45 + Math.random() * 0.45); g.lineWidth = (0.7 + Math.random() * 0.7) * S;
-          g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + s * Math.cos(a) * len, y0 - Math.sin(a) * len); g.stroke();
-        }
+        const at = t => { const x = s * (0.14 + 0.44 * t), y = 0.045 + (t < 0.62 ? 0.2 + (peak - 0.175) * Math.sin(t / 0.62 * PI / 2) : peak - (peak - 0.16) * ((t - 0.62) / 0.38) ** 1.3); return P(...onF(x, y)); };
+        g.lineCap = 'round'; g.strokeStyle = rgba(bc, 0.9);
+        for (let i = 0; i < 14; i++) { const t0 = i / 14, t1 = (i + 1) / 14, p0 = at(t0), p1 = at(t1); g.lineWidth = ((1 - t0 * 0.62) * BW[0] * 1.5 + 0.9) * S; g.beginPath(); g.moveTo(p0[0], p0[1]); g.lineTo(p1[0], p1[1]); g.stroke(); }
       });
     });
   }
@@ -2017,15 +2011,15 @@ const BFig = (() => {
     const earM = skin;
     [-1, 1].forEach(s => { const e = Sp(s, -0.16, -0.08), k = f ? 0.88 : 1; hk.sph(earM, 1, [e.x + s * 0.003, e.y, e.z], [0.0065 * k, 0.027 * k, 0.017 * k], [0, s * 0.4, s * 0.08]); hk.sph(earM, 0.0068 * k, [e.x + s * 0.002, e.y - 0.02 * k, e.z + 0.005]); });
     // глаза
-    const ER = f ? 0.0128 : 0.0128, eyeM = new T.MeshStandardMaterial({ map: eyeTex(sk.eye || '#3b2616'), roughness: 0.12 }); mats.push(eyeM);
-    const eyeC = [-1, 1].map(s => { const sp = Sp(s * 0.36, 0.04, 0.93); return new T.Vector3(sp.x, sp.y, sp.z - ER * 0.5); });
+    const ER = f ? 0.0185 : 0.0165, eyeM = new T.MeshStandardMaterial({ map: eyeTex(sk.eye || '#3b2616'), roughness: 0.12 }); mats.push(eyeM);
+    const eyeC = [-1, 1].map(s => { const sp = Sp(s * 0.4, 0.02, 0.92); return new T.Vector3(sp.x, sp.y, sp.z - ER * 0.74); });
     eyeC.forEach((c, i) => hk.add(G('eyeball', () => new T.SphereGeometry(1, 16, 12, -PI / 2)), eyeM, [c.x, c.y, c.z], [0, (i ? -1 : 1) * 0.05, 0], [ER, ER, ER]));
     const lidSkin = sk.mk && sk.mk.sh ? M(mix(tone, '#7a5060', 0.18), { roughness: 0.5 }) : skin;
     const lowLid = 0.68 * PI;
     eyeC.forEach(c => hk.part(skin, ER * 1.1, PI / 2 - 1.2, 2.4, lowLid, 0.13 * PI, [c.x, c.y, c.z]));
     // верхние веки — отдельно, чтобы моргали
     const lids = new T.Group(); lids.position.set(0, eyeC[0].y, eyeC[0].z); head.add(lids);
-    const lk2 = new Kit(), open = f ? 0.35 * PI : (old ? 0.4 * PI : 0.375 * PI), lashM = M('#0d0909', { roughness: 0.6 });
+    const lk2 = new Kit(), open = f ? 0.25 * PI : (old ? 0.33 * PI : 0.28 * PI), lashM = M('#0d0909', { roughness: 0.6 });
     eyeC.forEach((c, i) => {
       const s = i ? 1 : -1, x = c.x;
       lk2.part(lidSkin, ER * 1.12, PI / 2 - 1.8, 3.6, 0, open, [x, 0, 0], null, [0, 0, s * (f ? 0.1 : 0.04)]);
@@ -2210,7 +2204,7 @@ const BChar = (() => {
   const HM = ['sidepart', 'crop', 'quiff', 'slick'], HMO = ['receding', 'buzz', 'sidepart', 'receding'];
   const HF = ['bob', 'long', 'ponytail', 'wavy'], HFO = ['granny', 'bun', 'bob', 'updo'];
   const EYES = ['#4a2c1a', '#3c6a8a', '#4a6a3a', '#3a2a22', '#6a4a2a', '#5a6a7a'];
-  const LIPS = ['#c8707a', '#c04a58', '#d08088', '#b85a66'];
+  const LIPS = ['#dc8a90', '#d4707c', '#e09aa0', '#cf7c86'];
 
   // описание фигуры для BFig.buildFigure
   function defOf(p, L) {
@@ -2368,6 +2362,7 @@ const BChar = (() => {
       fig = BFig.buildFigure({ def: def, tone: ti < 0 ? 1 : ti, toneC: L.skin }, def.top && def.top.nc || '#b8322a');
       extras(T, fig, L, p);
     }
+    fig.head.scale.setScalar(1.1); fig.head.rotation.x = -0.2;
     fig.root.traverse(o => { if (o.isMesh) { o.castShadow = true; } });
     fig.dispose = () => { fig.root.traverse(o => { if (o.isMesh && o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); }); fig.mats.forEach(m => m.dispose()); (fig.texs || []).forEach(t => t && t.dispose && t.dispose()); };
     return fig;
@@ -2690,7 +2685,7 @@ const Scene3D = (() => {
       const f3 = st.f3;
       if(f3){ const k = f3.sc*sc*(an.exile && op < 1 ? Math.max(.02, op) : 1); f3.root.scale.setScalar(k); f3.root.position.y = dy*1.6;
         const br = Math.sin(tt*1.5 + f3.ph); f3.up.rotation.x = .15 + br*.008 + (lvl > .035 ? Math.sin(tt*9)*.012 : 0);
-        f3.head.rotation.y = Math.sin(tt*.37 + f3.ph)*.16; f3.head.rotation.x = Math.sin(tt*.53 + f3.ph*2)*.04 + (lvl > .035 ? Math.sin(tt*11)*.03 : 0);
+        f3.head.rotation.y = Math.sin(tt*.37 + f3.ph)*.16; f3.head.rotation.x = -.2 + Math.sin(tt*.53 + f3.ph*2)*.04 + (lvl > .035 ? Math.sin(tt*11)*.03 : 0);
         if(fl > 1.02){ if(!f3.fl){ f3.fl = 1; f3.mats.forEach(m => { if(m.emissive){ m.userData.e0 = m.emissive.getHex(); } }); } f3.mats.forEach(m => { if(m.emissive) m.emissive.setScalar((fl - 1)*.16); }); }
         else if(f3.fl){ f3.fl = 0; f3.mats.forEach(m => { if(m.emissive) m.emissive.setHex(m.userData.e0 || 0); }); } }
       // ореол: зелёный — говорит, жёлтый — его ход

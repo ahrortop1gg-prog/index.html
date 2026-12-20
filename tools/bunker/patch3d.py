@@ -27,7 +27,7 @@ rep("      f.scale.set(sc, sc, 1); f.position.set(st.base.x, st.base.y + dy + (s
       const f3 = st.f3;
       if(f3){ const k = f3.sc*sc*(an.exile && op < 1 ? Math.max(.02, op) : 1); f3.root.scale.setScalar(k); f3.root.position.y = dy*1.6;
         const br = Math.sin(tt*1.5 + f3.ph); f3.up.rotation.x = .15 + br*.008 + (lvl > .035 ? Math.sin(tt*9)*.012 : 0);
-        f3.head.rotation.y = Math.sin(tt*.37 + f3.ph)*.16; f3.head.rotation.x = Math.sin(tt*.53 + f3.ph*2)*.04 + (lvl > .035 ? Math.sin(tt*11)*.03 : 0);
+        f3.head.rotation.y = Math.sin(tt*.37 + f3.ph)*.16; f3.head.rotation.x = -.2 + Math.sin(tt*.53 + f3.ph*2)*.04 + (lvl > .035 ? Math.sin(tt*11)*.03 : 0);
         if(fl > 1.02){ if(!f3.fl){ f3.fl = 1; f3.mats.forEach(m => { if(m.emissive){ m.userData.e0 = m.emissive.getHex(); } }); } f3.mats.forEach(m => { if(m.emissive) m.emissive.setScalar((fl - 1)*.16); }); }
         else if(f3.fl){ f3.fl = 0; f3.mats.forEach(m => { if(m.emissive) m.emissive.setHex(m.userData.e0 || 0); }); } }""")
 rep("st.halo.visible = f.visible || (talk && i !== S.meIdx);","st.halo.visible = !!st.show || (talk && i !== S.meIdx);")

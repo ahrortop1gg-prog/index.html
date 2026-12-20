@@ -10,7 +10,7 @@ const BChar = (() => {
   const HM = ['sidepart', 'crop', 'quiff', 'slick'], HMO = ['receding', 'buzz', 'sidepart', 'receding'];
   const HF = ['bob', 'long', 'ponytail', 'wavy'], HFO = ['granny', 'bun', 'bob', 'updo'];
   const EYES = ['#4a2c1a', '#3c6a8a', '#4a6a3a', '#3a2a22', '#6a4a2a', '#5a6a7a'];
-  const LIPS = ['#c8707a', '#c04a58', '#d08088', '#b85a66'];
+  const LIPS = ['#dc8a90', '#d4707c', '#e09aa0', '#cf7c86'];
 
   // описание фигуры для BFig.buildFigure
   function defOf(p, L) {
@@ -168,6 +168,7 @@ const BChar = (() => {
       fig = BFig.buildFigure({ def: def, tone: ti < 0 ? 1 : ti, toneC: L.skin }, def.top && def.top.nc || '#b8322a');
       extras(T, fig, L, p);
     }
+    fig.head.scale.setScalar(1.1); fig.head.rotation.x = -0.2;
     fig.root.traverse(o => { if (o.isMesh) { o.castShadow = true; } });
     fig.dispose = () => { fig.root.traverse(o => { if (o.isMesh && o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); }); fig.mats.forEach(m => m.dispose()); (fig.texs || []).forEach(t => t && t.dispose && t.dispose()); };
     return fig;
