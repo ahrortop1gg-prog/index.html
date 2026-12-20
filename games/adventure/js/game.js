@@ -10,6 +10,9 @@
   const joy = { x: 0, y: 0, id: null }, K = { up: 0, down: 0, left: 0, right: 0 }, held = { atk: false, mouse: false }, mouse = { x: 0, y: 0 };
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const bossSeen = {};
+  // на простой графике модели монстров и жителей появляются ближе: каждая такая модель — тысячи треугольников
+  let MOB_IN = 60, MOB_OUT = 72, NPC_V = 110, arT = -8, arN = 0, arK = 1, arUp = 0;
+  function perfDist() { const q = GFX.q; MOB_IN = q === 'low' ? 48 : q === 'med' ? 56 : 62; MOB_OUT = MOB_IN + 12; NPC_V = q === 'low' ? 56 : q === 'med' ? 80 : 120; }
   const FU = ['к', ' млн', ' млрд', ' трлн', ' квдрлн', ' квнтлн', ' скстлн', ' сптлн'];
   const fmt = n => { if (!(n >= 10000)) return String(Math.round(n || 0)); let i = -1; if (n >= 1e27) return n.toExponential(1).replace('e+', '·10^'); while (n >= 1000 && i < FU.length - 1) { n /= 1000; i++; } return (n >= 100 ? n.toFixed(0) : n.toFixed(1)) + FU[i]; };
   const inSafe = p => p.x > 400 || !!villageAt(p.x, p.z, 1);
@@ -491,8 +494,8 @@
     const s = S.save;
     for (const m of mobs) {
       const d = Math.hypot(m.x - ME.x, m.z - ME.z);
-      if (d > 66) { if (m.model) { GFX.dispose(m.model); GFX.dispose(m.tag); m.model = m.tag = null; } continue; }
-      if (!m.model) { m.model = GFX.mkMob(m.k); m.bs = m.model.scale.x; GFX.add(m.model); m.tag = GFX.mkTag(mobName(m), m.K.boss ? '#ffb040' : m.l >= s.lv + 3 ? '#ff8a8a' : m.l <= s.lv - 4 ? '#b8b8c8' : '#ffe9a8'); if (m.K.boss) m.tag.scale.set(4.6, 1.15, 1); GFX.add(m.tag); }
+      if (d > MOB_OUT) { if (m.model) { GFX.dispose(m.model); GFX.dispose(m.tag); m.model = m.tag = null; } continue; }
+      if (!m.model) { if (d > MOB_IN) continue; m.model = GFX.mkMob(m.k); m.bs = m.model.scale.x; GFX.add(m.model); m.tag = GFX.mkTag(mobName(m), m.K.boss ? '#ffb040' : m.l >= s.lv + 3 ? '#ff8a8a' : m.l <= s.lv - 4 ? '#b8b8c8' : '#ffe9a8'); if (m.K.boss) m.tag.scale.set(4.6, 1.15, 1); GFX.add(m.tag); }
       const y = terrainH(m.x, m.z); m.model.position.set(m.x, y, m.z); m.model.rotation.y = m.rot;
       if (m.st === 3) { if (m.dieT > 0) { m.dieT -= dt; m.model.scale.setScalar(m.bs * Math.max(0.02, m.dieT / 0.5)); m.model.visible = true; } else m.model.visible = false; m.tag.visible = false; continue; }
       if (m.flash > 0) m.flash -= dt; m.model.visible = true; m.model.scale.setScalar(m.bs * (m.flash > 0 ? 1.12 : 1));
@@ -531,10 +534,10 @@
   function buildNpcs() {
     const ic = { smith: '⚒️', alch: '🧪', mentor: '📜', guard: '❗', trade: '💰', beast: '🐾', mage: '🔮', wspell: '📖' };
     Object.assign(ic, { tavern: '🍖', tailor: '👕', talk: '💬' });
-    for (const n of NPCS) { if (n.gate != null) { const m = GFX.mkDoor('🌀', false), y = terrainH(n.x, n.z); m.position.set(n.x, y, n.z); GFX.add(m); const t = GFX.mkTag(n.n, '#e8c8ff'); t.position.set(n.x, y + 4.4, n.z); GFX.add(t); GFX.setTag(t, n.n, -1); npcs.push({ n, m }); continue; }
-      if (n.spot) { const m = GFX.mkDoor(n.ic, false), y = terrainH(n.x, n.z); m.position.set(n.x, y, n.z); GFX.add(m); const t = GFX.mkTag(n.n, '#9fe8ff'); t.position.set(n.x, y + 4.2, n.z); GFX.add(t); GFX.setTag(t, n.n, -1); npcs.push({ n, m }); continue; }
-      if (n.door) { const m = GFX.mkDoor(n.ic, n.out); m.position.set(n.x, terrainH(n.x, n.z), n.z); GFX.add(m); if (n.shop) { const t = GFX.mkTag(n.n, '#ffe9a8'); t.position.set(n.x, terrainH(n.x, n.z) + 4.3, n.z); GFX.add(t); GFX.setTag(t, n.n, -1); } npcs.push({ n, m }); continue; }
-      const y = terrainH(n.x, n.z), m = n.way ? GFX.mkWaystone() : GFX.mkNpc(n.look, ic[n.id]); m.position.set(n.x, y, n.z); m.rotation.y = n.rot || 0; GFX.add(m); const t = GFX.mkTag(n.n, n.way ? '#9fe8ff' : '#ffe9a8'); t.position.set(n.x, y + (n.way ? 3.4 : 2.75), n.z); GFX.add(t); GFX.setTag(t, n.n, -1); npcs.push({ n, m }); }
+    for (const n of NPCS) { if (n.gate != null) { const m = GFX.mkDoor('🌀', false), y = terrainH(n.x, n.z); m.position.set(n.x, y, n.z); GFX.add(m, 1); const t = GFX.mkTag(n.n, '#e8c8ff'); t.position.set(n.x, y + 4.4, n.z); GFX.add(t, 1); GFX.setTag(t, n.n, -1); npcs.push({ n, m }); continue; }
+      if (n.spot) { const m = GFX.mkDoor(n.ic, false), y = terrainH(n.x, n.z); m.position.set(n.x, y, n.z); GFX.add(m, 1); const t = GFX.mkTag(n.n, '#9fe8ff'); t.position.set(n.x, y + 4.2, n.z); GFX.add(t, 1); GFX.setTag(t, n.n, -1); npcs.push({ n, m }); continue; }
+      if (n.door) { const m = GFX.mkDoor(n.ic, n.out); m.position.set(n.x, terrainH(n.x, n.z), n.z); GFX.add(m, 1); if (n.shop) { const t = GFX.mkTag(n.n, '#ffe9a8'); t.position.set(n.x, terrainH(n.x, n.z) + 4.3, n.z); GFX.add(t, 1); GFX.setTag(t, n.n, -1); } npcs.push({ n, m }); continue; }
+      const y = terrainH(n.x, n.z), m = n.way ? GFX.mkWaystone() : GFX.mkNpc(n.look, ic[n.id]); m.position.set(n.x, y, n.z); m.rotation.y = n.rot || 0; GFX.add(m, 1); const t = GFX.mkTag(n.n, n.way ? '#9fe8ff' : '#ffe9a8'); t.position.set(n.x, y + (n.way ? 3.4 : 2.75), n.z); GFX.add(t, 1); GFX.setTag(t, n.n, -1); npcs.push({ n, m }); }
     for (const c of genChests()) chests.push({ c, m: null });
     { const q = GFX.q, r = mkRng(4242), per = v => v.b ? (q === 'low' ? 1 : q === 'med' ? 2 : 3) : (q === 'low' ? 4 : q === 'med' ? 7 : 10); let k = 0; for (const v of VILLAGES) for (let i = 0; i < per(v); i++, k++) { const a = r() * 6.283, d = 4 + r() * (v.r - 9); walkers.push({ v, k, x: v.x + Math.cos(a) * d, z: v.z + Math.sin(a) * d, tx: v.x, tz: v.z, wait: r() * 4, rot: 0, mv: 0, m: null, sp: 1.5 + r() * 0.7 }); } }
   }
@@ -806,10 +809,12 @@
     requestAnimationFrame(frame); const rdt = Math.min(1, (now - last) / 1000 || 0.016), dt = Math.min(0.1, rdt); last = now; S.time += dt; S.rt += rdt; S.rdt = rdt;
     if (S.phase === 'play') {
       if (!fpsDone && S.time > 4) { fpsN++; fpsT += rdt; if (fpsN >= 240 || fpsT > 12) { fpsDone = true; if (fpsT / fpsN > 0.045 && GFX.q !== 'low' && !document.hidden) toast('Игра идёт медленно? В меню ☰ можно выбрать графику попроще'); } }
+      // если устройство не успевает (например, нагрелось за долгую игру), картинка понемногу становится менее чёткой, зато игра остаётся плавной
+      if (!window.ADV_NO_AR && !document.hidden && rdt < 0.5) { arT += rdt; arN++; if (arT >= 3) { const avg = arT / arN; arT = arN = 0; if (avg > 0.042 && arK > 0.55) { arK = Math.max(0.55, arK - 0.15); arUp = 0; GFX.scale(arK); } else if (avg < 0.021 && arK < 1) { if (++arUp >= 4) { arUp = 0; arK = Math.min(1, arK + 0.15); GFX.scale(arK); } } else arUp = 0; } }
       updMe(dt); updOthers(dt); netTick(rdt); if (isHost) updMobsHost(dt); else updMobsClient(dt); updProjs(dt); drawMobs(dt); hud(dt);
       GFX.cam(ME.x, ME.y, ME.z, dt); GFX.ambient(dt, ME.x, ME.y, ME.z); GFX.updateEnv(dt, ME.x, ME.z, S.time);
       updWalkers(dt);
-      for (const o of npcs) { if (o.n.door || o.n.spot || o.n.gate != null) { if (Math.abs(o.n.x - ME.x) < 50 && Math.abs(o.n.z - ME.z) < 50) { o.m.userData.icon.position.y = (o.n.out ? 1.6 : 3.4) + Math.sin(S.time * 2.4) * 0.12; o.m.userData.ring.rotation.y = S.time; } continue; } if (o.n.way) { o.m.userData.cr.rotation.y = S.time * 1.5; o.m.userData.cr.position.y = 2.5 + Math.sin(S.time * 2) * 0.12; continue; } if (Math.abs(o.n.x - ME.x) > 60 || Math.abs(o.n.z - ME.z) > 60) continue; o.m.userData.icon.position.y = 3.9 + Math.sin(S.time * 2.4) * 0.12; GFX.animHero(o.m, { t: S.time + o.n.x, mv: 0, atk: -1, cast: -1, dead: false }); }
+      for (const o of npcs) { if (o.n.door || o.n.spot || o.n.gate != null) { if (Math.abs(o.n.x - ME.x) < 50 && Math.abs(o.n.z - ME.z) < 50) { o.m.userData.icon.position.y = (o.n.out ? 1.6 : 3.4) + Math.sin(S.time * 2.4) * 0.12; o.m.userData.ring.rotation.y = S.time; } continue; } if (o.n.way) { o.m.userData.cr.rotation.y = S.time * 1.5; o.m.userData.cr.position.y = 2.5 + Math.sin(S.time * 2) * 0.12; continue; } { const ax = Math.abs(o.n.x - ME.x), az = Math.abs(o.n.z - ME.z); o.m.visible = ax < NPC_V && az < NPC_V; if (ax > 60 || az > 60) continue; } o.m.userData.icon.position.y = 3.9 + Math.sin(S.time * 2.4) * 0.12; GFX.animHero(o.m, { t: S.time + o.n.x, mv: 0, atk: -1, cast: -1, dead: false }); }
       drawChests();
     } else if (S.phase === 'pick') {
       const port = window.innerWidth < window.innerHeight; if (port) GFX.camFix(0, 501.3, 9.4, 0, 499.5, 0); else GFX.camFix(1.9, 501.6, 6.0, 1.9, 501.05, 0); GFX.updateEnv(dt, 0, 0, S.time);
@@ -820,6 +825,7 @@
   function boot() {
     if (!window.THREE) { $('loadT').textContent = 'Не загрузилась графика. Проверь интернет и обнови страницу.'; return; }
     try { GFX.init($('cv'), Store.LS.get('adv_q', TOUCH ? 'med' : 'high')); } catch (e) { $('loadT').textContent = 'Устройство не смогло запустить 3D-графику: ' + e.message; return; }
+    perfDist();
     try { GFX.zoom(+Store.LS.get('adv_zoom', 0.9) || 0.9, true); } catch (e) {}
     buildNpcs(); initMobs(); bindUI(); requestAnimationFrame(frame); $('load').classList.add('hidden'); showAuth();
   }
