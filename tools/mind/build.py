@@ -17,13 +17,13 @@ body::before{content:"";position:fixed;inset:0;background:radial-gradient(700px 
 .pc b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pc span{color:var(--mut);font-weight:700;font-size:12px}
 .pc.tn{border-color:var(--c);background:rgba(255,255,255,.13);box-shadow:0 0 14px -2px var(--c)}.pc.dead{opacity:.35;text-decoration:line-through}
 #log{text-align:center;color:var(--mut);font-size:13px;min-height:18px;font-weight:600}
-#bd{width:100%;max-width:640px;margin:4px auto 0}#bd svg{width:100%;height:auto;max-height:62vh;display:block;touch-action:manipulation}
-.hx{cursor:pointer}.hx path{stroke:rgba(0,0,0,.45);stroke-width:2;transition:fill .25s}
-.hx.em path{fill:rgba(255,255,255,.07);stroke:rgba(255,255,255,.16)}
-.hx.em.can path{fill:rgba(255,255,255,.2);stroke:#fff;stroke-dasharray:5 4}
-.hx text{font:900 22px Inter,system-ui,sans-serif;fill:#10131f;text-anchor:middle;pointer-events:none}
-.hx.sel path{stroke:#fff;stroke-width:5}.hx.tg path{stroke:#ff2a4a;stroke-width:5;stroke-dasharray:6 4}
-@keyframes pop{0%{transform:scale(.6)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
+#bd{width:100%;max-width:640px;margin:4px auto 0}#bd svg{width:100%;height:auto;max-height:64vh;display:block;touch-action:manipulation}
+.hx{cursor:pointer}.hx path{stroke:rgba(0,0,0,.4);stroke-width:1.2;stroke-linejoin:round}
+.hx.em .tp{fill:#39416f;stroke:rgba(255,255,255,.22)}.hx.em.can .tp{fill:#3a4274;stroke:#fff;stroke-width:1.6;stroke-dasharray:5 4}
+.hx.em.go .tp{fill:#2f7a5c;stroke:#7dffc4;stroke-width:2.4;stroke-dasharray:6 4}
+.hx text{font:900 19px Inter,system-ui,sans-serif;fill:#10131f;text-anchor:middle;pointer-events:none}
+.hx.sel .tp{stroke:#fff;stroke-width:4}.hx.tg .tp{stroke:#ff2a4a;stroke-width:4;stroke-dasharray:6 4}
+@keyframes pop{0%{transform:translateY(14px)}60%{transform:translateY(-5px)}100%{transform:translateY(0)}}
 @keyframes shk{0%,100%{transform:translate(0,0)}25%{transform:translate(-3px,2px)}50%{transform:translate(3px,-2px)}75%{transform:translate(-2px,-2px)}}
 .hx{transform-box:fill-box;transform-origin:center}.hx.fx-put,.hx.fx-cap{animation:pop .35s}.hx.fx-hit{animation:shk .35s}
 #hint{text-align:center;color:var(--mut);font-size:12px;margin-top:8px}
@@ -59,12 +59,13 @@ body::before{content:"";position:fixed;inset:0;background:radial-gradient(700px 
   <div class="msg" id="msg"></div><div id="log"></div>
   <div id="bd"></div>
   <div class="row" style="margin-top:10px" id="acts"></div>
-  <div id="hint">Пустая клетка рядом со своей — захватить · своя клетка дважды — усилить · своя, потом чужая — напасть</div>
+  <div id="hint">Своя клетка дважды — усилить · выбрал свою (2+) и нажал пустую рядом — шаг вперёд · своя, потом чужая — напасть</div>
  </div>
 </div>
 <div class="modal" id="rules"><div class="box"><h2 style="margin:0 0 8px">Правила</h2><ul style="padding-left:18px;margin:0">
 <li>Поле — соты, каждый раз разной формы. Сначала все по очереди ставят по 3 стартовые клетки с зарядом 1.</li>
 <li>В свой ход ты получаешь столько зарядов, сколько у тебя клеток. Заряд можно потратить на усиление своей клетки (+1, максимум 8) или на захват пустой клетки рядом со своей.</li>
+<li>Клеткой с зарядом 2 и больше можно шагать на пустые клетки: в старой остаётся 1, остальное идёт дальше. Клетка с 5 зарядами пройдёт 4 клетки и оставит цепочку из единиц. По своим клеткам ходить нельзя.</li>
 <li>Нападать можно клеткой с зарядом 2 и больше на соседнюю клетку соперника. После атаки в твоей клетке остаётся 1.</li>
 <li>Твой заряд больше — клетка твоя, в ней остаётся разница (8 на 5 → твоя клетка с 3).</li>
 <li>Твой заряд меньше — клетка соперника слабеет на твой заряд (5 на 8 → у него 3).</li>

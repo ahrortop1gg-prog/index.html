@@ -41,13 +41,13 @@ h1{margin:0;font-size:32px;text-align:center}
 .pc b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pc span{color:var(--mut);font-weight:700;font-size:12px}
 .pc.tn{border-color:var(--c);background:rgba(255,255,255,.13);box-shadow:0 0 14px -2px var(--c)}.pc.dead{opacity:.35;text-decoration:line-through}
 #log{text-align:center;color:var(--mut);font-size:13px;min-height:18px;font-weight:600}
-#bd{width:100%;max-width:640px;margin:4px auto 0}#bd svg{width:100%;height:auto;max-height:62vh;display:block;touch-action:manipulation}
-.hx{cursor:pointer}.hx path{stroke:rgba(0,0,0,.45);stroke-width:2;transition:fill .25s}
-.hx.em path{fill:rgba(255,255,255,.07);stroke:rgba(255,255,255,.16)}
-.hx.em.can path{fill:rgba(255,255,255,.2);stroke:#fff;stroke-dasharray:5 4}
-.hx text{font:900 22px Inter,system-ui,sans-serif;fill:#10131f;text-anchor:middle;pointer-events:none}
-.hx.sel path{stroke:#fff;stroke-width:5}.hx.tg path{stroke:#ff2a4a;stroke-width:5;stroke-dasharray:6 4}
-@keyframes pop{0%{transform:scale(.6)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
+#bd{width:100%;max-width:640px;margin:4px auto 0}#bd svg{width:100%;height:auto;max-height:64vh;display:block;touch-action:manipulation}
+.hx{cursor:pointer}.hx path{stroke:rgba(0,0,0,.4);stroke-width:1.2;stroke-linejoin:round}
+.hx.em .tp{fill:#39416f;stroke:rgba(255,255,255,.22)}.hx.em.can .tp{fill:#3a4274;stroke:#fff;stroke-width:1.6;stroke-dasharray:5 4}
+.hx.em.go .tp{fill:#2f7a5c;stroke:#7dffc4;stroke-width:2.4;stroke-dasharray:6 4}
+.hx text{font:900 19px Inter,system-ui,sans-serif;fill:#10131f;text-anchor:middle;pointer-events:none}
+.hx.sel .tp{stroke:#fff;stroke-width:4}.hx.tg .tp{stroke:#ff2a4a;stroke-width:4;stroke-dasharray:6 4}
+@keyframes pop{0%{transform:translateY(14px)}60%{transform:translateY(-5px)}100%{transform:translateY(0)}}
 @keyframes shk{0%,100%{transform:translate(0,0)}25%{transform:translate(-3px,2px)}50%{transform:translate(3px,-2px)}75%{transform:translate(-2px,-2px)}}
 .hx{transform-box:fill-box;transform-origin:center}.hx.fx-put,.hx.fx-cap{animation:pop .35s}.hx.fx-hit{animation:shk .35s}
 #hint{text-align:center;color:var(--mut);font-size:12px;margin-top:8px}
@@ -83,12 +83,13 @@ h1{margin:0;font-size:32px;text-align:center}
   <div class="msg" id="msg"></div><div id="log"></div>
   <div id="bd"></div>
   <div class="row" style="margin-top:10px" id="acts"></div>
-  <div id="hint">Пустая клетка рядом со своей — захватить · своя клетка дважды — усилить · своя, потом чужая — напасть</div>
+  <div id="hint">Своя клетка дважды — усилить · выбрал свою (2+) и нажал пустую рядом — шаг вперёд · своя, потом чужая — напасть</div>
  </div>
 </div>
 <div class="modal" id="rules"><div class="box"><h2 style="margin:0 0 8px">Правила</h2><ul style="padding-left:18px;margin:0">
 <li>Поле — соты, каждый раз разной формы. Сначала все по очереди ставят по 3 стартовые клетки с зарядом 1.</li>
 <li>В свой ход ты получаешь столько зарядов, сколько у тебя клеток. Заряд можно потратить на усиление своей клетки (+1, максимум 8) или на захват пустой клетки рядом со своей.</li>
+<li>Клеткой с зарядом 2 и больше можно шагать на пустые клетки: в старой остаётся 1, остальное идёт дальше. Клетка с 5 зарядами пройдёт 4 клетки и оставит цепочку из единиц. По своим клеткам ходить нельзя.</li>
 <li>Нападать можно клеткой с зарядом 2 и больше на соседнюю клетку соперника. После атаки в твоей клетке остаётся 1.</li>
 <li>Твой заряд больше — клетка твоя, в ней остаётся разница (8 на 5 → твоя клетка с 3).</li>
 <li>Твой заряд меньше — клетка соперника слабеет на твой заряд (5 на 8 → у него 3).</li>
@@ -102,22 +103,28 @@ h1{margin:0;font-size:32px;text-align:center}
 const TOPIC='ymmind1',MAXP=6,MAXCH=8,START=3;
 const COLS=['#ff5d6c','#4da3ff','#ffd23f','#36e0a0','#c77dff','#ff9a3c'];
 const DIRS=[[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
-const MAPS={rand:'Случайное',hex:'Шестиугольник',ring:'Кольцо',rect:'Прямоугольник',tri:'Треугольник',two:'Два острова',holes:'С дырами',star:'Звезда'};
+const MAPS={rand:'Случайное',isles:'Острова и мосты',rooms:'Комнаты и коридоры',wheel:'Колесо',snake:'Змейка',holes:'С дырами',hex:'Сплошное'};
 const BOTN=['Бот Альфа','Бот Бета','Бот Гамма','Бот Дельта','Бот Омега'];
 function genMap(kind,n){
   const R=n<=2?3:n<=4?4:5,S=new Set(),K=(q,r)=>q+','+r,hx=(cq,cr,rad)=>{for(let q=-rad;q<=rad;q++)for(let r=-rad;r<=rad;r++)if(Math.abs(q+r)<=rad)S.add(K(q+cq,r+cr));};
-  if(kind==='rand'){const ks=Object.keys(MAPS).filter(k=>k!=='rand');kind=ks[Math.floor(Math.random()*ks.length)];}
-  if(kind==='ring'){hx(0,0,R+(n<=2?1:0));for(let q=-1;q<=1;q++)for(let r=-1;r<=1;r++)if(Math.abs(q+r)<=1)S.delete(K(q,r));}
-  else if(kind==='rect'){const h=R,w=R;for(let r=-h;r<=h;r++)for(let c=-w;c<=w;c++)S.add(K(c-Math.floor(r/2),r));}
-  else if(kind==='tri'){const N=R*2+3;for(let q=0;q<=N;q++)for(let r=0;r<=N-q;r++)S.add(K(q-Math.floor(N/3),r-Math.floor(N/3)));}
-  else if(kind==='two'){hx(-R,0,R-1);hx(R,0,R-1);for(let q=-1;q<=1;q++){S.add(K(q,0));S.add(K(q,-1));S.add(K(q-1,1));}}
-  else if(kind==='star'){hx(0,0,R-1);DIRS.forEach((d,i)=>{const e=DIRS[(i+2)%6];for(let a=1;a<=2;a++)for(let b=0;b<=2-a;b++)S.add(K(d[0]*(R-1+a)+e[0]*b,d[1]*(R-1+a)+e[1]*b));});}
-  else{hx(0,0,R);if(kind==='holes'){const all=[...S];let k=Math.floor(all.length*0.16);while(k-->0)S.delete(all[Math.floor(Math.random()*all.length)]);}}
+  const rnd=k=>Math.floor(Math.random()*k),dist=(a,b)=>(Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])+Math.abs(a[0]+a[1]-b[0]-b[1]))/2;
+  const line=(a,b)=>{const N=dist(a,b);for(let i=0;i<=N;i++){const t=N?i/N:0,q=a[0]+(b[0]-a[0])*t+1e-6,r=a[1]+(b[1]-a[1])*t+2e-6,z=-q-r;let rq=Math.round(q),rr=Math.round(r),rz=Math.round(z);const dq=Math.abs(rq-q),dr=Math.abs(rr-r),dz=Math.abs(rz-z);if(dq>dr&&dq>dz)rq=-rr-rz;else if(dr>dz)rr=-rq-rz;S.add(K(rq,rr));}};
+  if(kind==='rand'){const ks=['isles','isles','rooms','rooms','wheel','snake','holes'];kind=ks[rnd(ks.length)];}
+  const B=R+2; // радиус области
+  const nodes=[];const place=(cnt,minD)=>{let tr=0;while(nodes.length<cnt&&tr++<900){const q=rnd(B*2+1)-B,r=rnd(B*2+1)-B;if(Math.abs(q+r)>B)continue;if(nodes.every(o=>dist(o,[q,r])>=minD))nodes.push([q,r]);}};
+  const link=()=>{const inT=[0],ed=[];while(inT.length<nodes.length){let bi=-1,bj=-1,bd=1e9;for(const i of inT)for(let j=0;j<nodes.length;j++){if(inT.includes(j))continue;const d=dist(nodes[i],nodes[j]);if(d<bd){bd=d;bi=i;bj=j;}}inT.push(bj);ed.push([bi,bj]);}
+    for(let k=0;k<Math.ceil(nodes.length/3);k++){const i=rnd(nodes.length);let bj=-1,bd=1e9;for(let j=0;j<nodes.length;j++){if(j===i||ed.some(e=>(e[0]===i&&e[1]===j)||(e[0]===j&&e[1]===i)))continue;const d=dist(nodes[i],nodes[j]);if(d<bd){bd=d;bj=j;}}if(bj>=0)ed.push([i,bj]);}
+    for(const e of ed)line(nodes[e[0]],nodes[e[1]]);};
+  if(kind==='isles'){place(n<=2?4:n<=4?6:8,4);link();nodes.forEach((c,i)=>hx(c[0],c[1],i%3===2?2:1));}
+  else if(kind==='rooms'){place(n<=2?6:n<=4?9:12,3);link();nodes.forEach((c,i)=>{if(i%4===0)hx(c[0],c[1],2);else if(i%2)hx(c[0],c[1],1);});}
+  else if(kind==='wheel'){const D=[[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]],rad=R;D.forEach(d=>nodes.push([d[0]*rad,d[1]*rad]));for(let i=0;i<6;i++){line(nodes[i],nodes[(i+1)%6]);if(i%2===0||n>2)line(nodes[i],[0,0]);}nodes.forEach((c,i)=>hx(c[0],c[1],i%2?1:2));hx(0,0,n>4?2:1);}
+  else if(kind==='snake'){const w=R+1;let dir=1;for(let row=-R;row<=R;row+=2){const a=[-w-Math.floor(row/2),row],b=[w-Math.floor(row/2),row];line(a,b);if(row+2<=R){const e=dir>0?b:a,f=[e[0]-1+(dir>0?0:0),row+2];line(e,[dir>0?w-Math.floor((row+2)/2):-w-Math.floor((row+2)/2),row+2]);}dir=-dir;hx(rnd(w*2-2)-w+1-Math.floor(row/2),row,1);if(n>2)hx(rnd(w*2-2)-w+1-Math.floor(row/2),row,1);}}
+  else{hx(0,0,R);if(kind==='holes'){const all=[...S];let k=Math.floor(all.length*0.22);while(k-->0)S.delete(all[rnd(all.length)]);}}
   // оставляем самый большой связный кусок
   let best=[];const seen=new Set();
   for(const s of S){if(seen.has(s))continue;const comp=[s];seen.add(s);for(let i=0;i<comp.length;i++){const [q,r]=comp[i].split(',').map(Number);for(const d of DIRS){const k=K(q+d[0],r+d[1]);if(S.has(k)&&!seen.has(k)){seen.add(k);comp.push(k);}}}if(comp.length>best.length)best=comp;}
   const cells=best.map(s=>s.split(',').map(Number)).sort((a,b)=>a[1]-b[1]||a[0]-b[0]);
-  if(cells.length<n*7&&kind!=='hex')return genMap('hex',n);
+  if(cells.length<n*8&&kind!=='hex')return genMap(kind==='holes'?'hex':kind,n);
   return {kind,cells};
 }
 function buildNb(cells){const ix={};cells.forEach((c,i)=>{ix[c[0]+','+c[1]]=i;});return cells.map(c=>DIRS.map(d=>ix[(c[0]+d[0])+','+(c[1]+d[1])]).filter(v=>v!==undefined));}
@@ -145,6 +152,9 @@ function act(G,i,m){
     if(G.own[c]!==-1)return 'Чужую клетку можно только атаковать.';
     if(!NB[c].some(x=>G.own[x]===i))return 'Новая клетка должна касаться твоих.';
     G.own[c]=i;G.ch[c]=1;G.pts--;G.fx={c:[c],k:'put'};return;}
+  if(m.t==='mov'){const a=m.a|0,b=m.b|0;if(G.own[a]!==i)return 'Выбери свою клетку.';if(G.own[b]!==-1)return 'Шагать можно только на пустую клетку.';
+    if(!NB[a].includes(b))return 'Клетки должны быть соседними.';if(G.ch[a]<2)return 'Чтобы шагнуть, нужно хотя бы 2 заряда.';
+    G.own[b]=i;G.ch[b]=G.ch[a]-1;G.ch[a]=1;G.fx={c:[b],k:'put'};return;}
   if(m.t==='atk'){const a=m.a|0,b=m.b|0;if(G.own[a]!==i)return 'Выбери свою клетку.';if(G.own[b]===i||G.own[b]===-1||G.own[b]===undefined)return 'Атаковать можно только клетку соперника.';
     if(!NB[a].includes(b))return 'Клетки должны быть соседними.';if(G.ch[a]<2)return 'Для атаки нужно хотя бы 2 заряда.';
     const A=G.ch[a],D=G.ch[b],d=G.own[b],dn=G.players[d].name;G.ch[a]=1;let k;
@@ -161,10 +171,12 @@ function botMove(G,i){NB=NB.length===G.cells.length?NB:buildNb(G.cells);const N=
   // 1) выгодные атаки
   let ba=null,bs=0;for(let a=0;a<N;a++){if(G.own[a]!==i||G.ch[a]<2)continue;for(const b of NB[a]){const o=G.own[b];if(o===i||o===-1)continue;const A=G.ch[a],D=G.ch[b];let s=A>D?10+D*2+(A-D):A===D?(A>=3?2:0):(G.pts===0&&A>=D-1&&A>=4?0.5:0);if(s>bs){bs=s;ba={t:'atk',a,b};}}}
   if(ba)return ba;
+  // шаг сильной клеткой на пустую: в сторону, где больше свободного места
+  {let bm=null,ms=-1e9;for(let a=0;a<N;a++){if(G.own[a]!==i||G.ch[a]<2)continue;if(NB[a].some(x=>G.own[x]!==i&&G.own[x]!==-1))continue;for(const b of NB[a]){if(G.own[b]!==-1)continue;let s=G.ch[a]+Math.random();for(const x of NB[b]){if(G.own[x]===-1)s+=1;else if(G.own[x]!==i)s+=G.ch[a]-1>G.ch[x]?2:-2;}if(s>ms){ms=s;bm={t:'mov',a,b};}}}if(bm)return bm;}
   if(G.pts>0){ // 2) расширение и усиление границы
     let best=-1,sc=-1e9;for(let c=0;c<N;c++){let s=-1e9;
-      if(G.own[c]===-1&&NB[c].some(x=>G.own[x]===i)){s=5+Math.random()*2;for(const x of NB[c])if(G.own[x]===-1)s+=0.6;else if(G.own[x]!==i)s-=G.ch[x]*0.5;}
-      else if(G.own[c]===i&&G.ch[c]<MAXCH){let thr=0,mx=0;for(const x of NB[c])if(G.own[x]!==i&&G.own[x]!==-1){thr++;mx=Math.max(mx,G.ch[x]);}if(thr){s=3+mx-G.ch[c]*0.6+thr*0.4+Math.random();}else s=-5+Math.random();}
+      if(G.own[c]===-1&&NB[c].some(x=>G.own[x]===i)){s=2.5+Math.random()*2;for(const x of NB[c])if(G.own[x]===-1)s+=0.6;else if(G.own[x]!==i)s-=G.ch[x]*0.5;}
+      else if(G.own[c]===i&&G.ch[c]<MAXCH){let thr=0,mx=0;for(const x of NB[c])if(G.own[x]!==i&&G.own[x]!==-1){thr++;mx=Math.max(mx,G.ch[x]);}if(thr){s=3+mx-G.ch[c]*0.6+thr*0.4+Math.random();}else{let em=0;for(const x of NB[c])if(G.own[x]===-1)em++;s=em?2+em*0.5-G.ch[c]*0.3+Math.random()*2:-5+Math.random();}}
       if(s>sc){sc=s;best=c;}}
     if(best>=0&&sc>-1e8)return {t:'put',c:best};}
   return {t:'end'};
@@ -253,12 +265,13 @@ function hostMsg(from,m,host){const i=gi(from);
 function viewFor(pid){return {code,me:pid,hostId:myId,tok:G.tok,phase:G.phase,note:G.note||'',cfg:G.cfg,kind:G.kind,players:G.players.map(p=>({id:p.id,name:p.name,col:p.col,bot:p.bot})),cells:G.cells,own:G.own,ch:G.ch,turn:G.turn,pts:G.pts,left:G.left,out:G.out,msg:G.msg,fx:G.fx,win:G.win,round:G.round};}
 // боты ходят у хозяина комнаты
 setInterval(()=>{if(!isHost||!G||(G.phase!=='place'&&G.phase!=='play'))return;const p=G.players[G.turn];if(!p||!p.bot)return;const e=act(G,G.turn,botMove(G,G.turn));if(typeof e==='string')act(G,G.turn,{t:'end'});broadcast();},650);
-let sel=-1,lastTok=-1,vNb=[],vKey='';
+let sel=-1,selNext=-1,lastTok=-1,vNb=[],vKey='';
+const shade=(hex,k)=>{const n=parseInt(hex.slice(1),16),f=v=>Math.round(v*k);return 'rgb('+f(n>>16)+','+f((n>>8)&255)+','+f(n&255)+')';};
 function tap(c){if(!V)return;const me=V.players.findIndex(p=>p.id===V.me);if(V.turn!==me||(V.phase!=='place'&&V.phase!=='play')){toast('Сейчас ход другого игрока');return;}
   if(V.phase==='place'){if(V.own[c]!==-1)return toast('Эта клетка занята');send({t:'put',c});return;}
   const o=V.own[c];
   if(o===me){if(sel===c){send({t:'put',c});}else{sel=c;render();}return;}
-  if(o===-1){send({t:'put',c});return;}
+  if(o===-1){if(sel>=0&&V.ch[sel]>=2&&vNb[sel].includes(c)){selNext=c;send({t:'mov',a:sel,b:c});}else send({t:'put',c});return;}
   if(sel>=0&&vNb[sel].includes(c)){send({t:'atk',a:sel,b:c});return;}
   const src=vNb[c].filter(x=>V.own[x]===me&&V.ch[x]>=2).sort((a,b)=>V.ch[b]-V.ch[a]);
   if(src.length===1){send({t:'atk',a:src[0],b:c});sel=src[0];}else if(src.length>1){sel=src[0];toast('Выбери, какой своей клеткой напасть, потом нажми на соперника');render();}else toast('Рядом нет твоей клетки с 2+ зарядами');}
@@ -276,6 +289,7 @@ function render(){
     $('bots').style.display=host?'':'none';$('bStart').style.display=host?'':'none';
     $('lwait').textContent=V.note||(host?(n<2?'Позови друга по коду или добавь бота.':'Можно начинать!'):'Ждём, пока хозяин начнёт игру…');return;}
   const key=V.cells.length+'|'+V.cells[0]+'|'+V.cells[V.cells.length-1]+'|'+V.kind;if(key!==vKey){vKey=key;vNb=buildNb(V.cells);sel=-1;}
+  if(selNext>=0){if(V.own[selNext]===me)sel=selNext;selNext=-1;}
   if(sel>=0&&(V.own[sel]!==me||V.turn!==me||V.phase!=='play'))sel=-1;
   $('gcode').textContent='Комната '+V.code;$('gmode').textContent=V.phase==='place'?'Расстановка':V.phase==='end'?'Финал':'Раунд '+V.round;
   $('bLobby').style.display=host?'':'none';
@@ -287,17 +301,20 @@ function render(){
   else if(V.phase==='place')msg=my?'Твой ход: поставь стартовую клетку (осталось '+V.left[me]+')':'Ставит клетку: '+esc(tn);
   else msg=my?'Твой ход · зарядов: '+V.pts:'Ходит: '+esc(tn);
   $('msg').innerHTML=msg;$('log').textContent=V.phase==='end'?'':(V.msg||'');
-  // поле
-  const S=30,W3=Math.sqrt(3);let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;const P=V.cells.map(c=>{const x=S*W3*(c[0]+c[1]/2),y=S*1.5*c[1];x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);return [x,y];});
-  const hex=(x,y,r)=>{let d='';for(let k=0;k<6;k++){const a=Math.PI/180*(60*k-30);d+=(k?'L':'M')+(x+r*Math.cos(a)).toFixed(1)+' '+(y+r*Math.sin(a)).toFixed(1);}return d+'Z';};
+  // поле: объёмные соты, высота столбика растёт с зарядом
+  const S=30,W3=Math.sqrt(3),SQ=0.62,HT=c=>V.own[c]===-1?4:9+V.ch[c]*6.5;let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+  const P=V.cells.map((c,i)=>{const x=S*W3*(c[0]+c[1]/2),y=S*1.5*c[1]*SQ;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y-HT(i));y1=Math.max(y1,y);return [x,y];});
+  const R2=S-1.2,vx=k=>R2*Math.cos(Math.PI/180*(60*k-30)),vy=k=>R2*Math.sin(Math.PI/180*(60*k-30))*SQ;
   const fx=V.fx&&V.tok!==lastTok?V.fx:null;let h='';
-  V.cells.forEach((c,i)=>{const o=V.own[i],[x,y]=P[i],col=o>=0?COLS[V.players[o]?V.players[o].col:0]:'';
+  V.cells.forEach((c,i)=>{const o=V.own[i],[x,y]=P[i],H=HT(i),col=o>=0?COLS[V.players[o]?V.players[o].col:0]:'#39416f';
     let cls='hx';if(o===-1)cls+=' em';if(i===sel)cls+=' sel';
-    if(my&&V.phase==='play'){if(o===-1&&V.pts>0&&vNb[i].some(x2=>V.own[x2]===me))cls+=' can';if(sel>=0&&o!==me&&o!==-1&&vNb[sel].includes(i)&&V.ch[sel]>=2)cls+=' tg';}
+    if(my&&V.phase==='play'){if(o===-1&&sel>=0&&V.ch[sel]>=2&&vNb[sel].includes(i))cls+=' go';else if(o===-1&&V.pts>0&&vNb[i].some(x2=>V.own[x2]===me))cls+=' can';if(sel>=0&&o!==me&&o!==-1&&vNb[sel].includes(i)&&V.ch[sel]>=2)cls+=' tg';}
     if(my&&V.phase==='place'&&o===-1)cls+=' can';
     if(fx&&fx.c.includes(i))cls+=' fx-'+fx.k;
-    h+=`<g class="${cls}" data-c="${i}"><path d="${hex(x,y,S-1.5)}" ${o>=0?`fill="${col}"`:''}/>${o>=0?`<text x="${x.toFixed(1)}" y="${(y+7).toFixed(1)}">${V.ch[i]}</text>`:''}</g>`;});
-  const pad=S+4;$('bd').innerHTML=`<svg viewBox="${(x0-pad).toFixed(0)} ${(y0-pad).toFixed(0)} ${(x1-x0+pad*2).toFixed(0)} ${(y1-y0+pad*2).toFixed(0)}" xmlns="http://www.w3.org/2000/svg">${h}</svg>`;
+    const pt=(k,dy)=>(x+vx(k)).toFixed(1)+' '+(y+vy(k)+dy).toFixed(1);let top='';for(let k=0;k<6;k++)top+=(k?'L':'M')+pt(k,-H);top+='Z';
+    const s1='M'+pt(1,-H)+'L'+pt(2,-H)+'L'+pt(2,0)+'L'+pt(1,0)+'Z',s2='M'+pt(2,-H)+'L'+pt(3,-H)+'L'+pt(3,0)+'L'+pt(2,0)+'Z';
+    h+=`<g class="${cls}" data-c="${i}"><path class="sd" d="${s1}" fill="${shade(col,0.5)}"/><path class="sd" d="${s2}" fill="${shade(col,0.7)}"/><path class="tp" d="${top}" fill="${col}"/>${o>=0?`<text x="${x.toFixed(1)}" y="${(y-H+6.5).toFixed(1)}">${V.ch[i]}</text>`:''}</g>`;});
+  const pad=S+6;$('bd').innerHTML=`<svg viewBox="${(x0-pad).toFixed(0)} ${(y0-pad).toFixed(0)} ${(x1-x0+pad*2).toFixed(0)} ${(y1-y0+pad*2).toFixed(0)}" xmlns="http://www.w3.org/2000/svg">${h}</svg>`;
   $('bd').querySelectorAll('g').forEach(g=>g.onclick=()=>tap(+g.dataset.c));
   lastTok=V.tok;
   const acts=$('acts');acts.innerHTML='';
