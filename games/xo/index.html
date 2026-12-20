@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Крестики-нолики</title>
+<style>
+:root{--bg:#0f1230;--tx:#f4f6ff;--mut:#a3accf;--line:rgba(255,255,255,.15);--pri:linear-gradient(135deg,#ff5d6c,#4da3ff);--box:#161b42}
+body::before{content:"";position:fixed;inset:0;background:radial-gradient(700px 500px at 20% 0%,#ff5d6c33,transparent),radial-gradient(700px 500px at 90% 100%,#4da3ff33,transparent);pointer-events:none}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--tx);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#app{position:relative;max-width:760px;margin:0 auto;padding:calc(10px + env(safe-area-inset-top)) 10px calc(84px + env(safe-area-inset-bottom))}
+html.fr #app{padding-top:calc(54px + env(safe-area-inset-top))}
+button{font:inherit;color:var(--tx);border:1px solid var(--line);border-radius:14px;padding:11px 16px;background:rgba(255,255,255,.1);cursor:pointer;font-weight:800}
+button:active{transform:scale(.96)}button:disabled{opacity:.4}
+button.pri{border:0;background:var(--pri)}
+button.ok{border:0;background:linear-gradient(135deg,#36e0a0,#17b3c8);color:#04241b}
+button.on{outline:3px solid #ffd23f;background:rgba(255,210,63,.18)}
+input{font:inherit;color:var(--tx);background:rgba(8,10,28,.6);border:1px solid var(--line);border-radius:12px;padding:12px;width:100%;outline:none}
+.glass{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:20px;padding:14px}
+.sub{color:var(--mut);font-size:13px}
+.lbl{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);font-weight:700;margin:0 0 6px 2px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.row>*{flex:1}
+h1{margin:0;font-size:32px;text-align:center}
+#lobby{display:flex;flex-direction:column;gap:14px;max-width:480px;margin:10px auto}
+.code{font-size:34px;font-weight:900;letter-spacing:.2em;text-align:center}
+.pl{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:14px;background:rgba(255,255,255,.07);margin-top:6px;font-weight:700}
+.pl .r{margin-left:auto;color:var(--mut);font-size:13px;font-weight:600}
+#game{display:none}
+.top{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+.badge{padding:5px 12px;border-radius:99px;background:rgba(255,255,255,.09);border:1px solid var(--line);font-weight:800;font-size:12px;white-space:nowrap}
+.sp{flex:1}
+.msg{text-align:center;font-weight:900;font-size:17px;margin:8px 0;min-height:22px}
+#toast{position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top));transform:translateX(-50%);background:#000d;border:1px solid var(--line);padding:10px 16px;border-radius:14px;font-weight:600;z-index:90;display:none;max-width:90vw;text-align:center}
+.modal{position:fixed;inset:0;background:#000c;display:none;place-items:center;z-index:80;padding:16px}
+.modal .box{max-width:400px;width:100%;background:var(--box);border:1px solid var(--line);border-radius:22px;padding:18px;text-align:center}
+
+.syms{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.syms button{padding:8px 4px;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.syms svg{width:38px;height:38px}
+.pl svg{width:26px;height:26px;flex:none}
+#bd{width:100%;max-width:560px;margin:0 auto;aspect-ratio:1;border-radius:22px;background:#141a45;border:1px solid var(--line);overflow:hidden;touch-action:manipulation}
+#bd svg{width:100%;height:100%;display:block}
+.sc{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:8px 0}
+.sc .p{display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:14px;background:rgba(255,255,255,.07);border:2px solid transparent;font-weight:800;font-size:14px}
+.sc .p.t{border-color:#ffd23f;background:rgba(255,210,63,.12)}
+.sc svg{width:22px;height:22px}
+.edge{cursor:pointer}
+@keyframes pop{from{opacity:0}to{opacity:1}}
+.new{animation:pop .35s}
+</style>
+</head>
+<body>
+<script>if(self!==top)document.documentElement.classList.add('fr')</script>
+<div id="app">
+ <div id="lobby">
+  <div><h1>❌⭕ Крестики-нолики</h1><div class="sub" style="text-align:center;margin-top:4px">Классика и «Квадраты» · до 4 игроков · голосовой чат</div></div>
+  <div class="glass" id="home">
+   <div class="lbl">Твоё имя</div><input id="nm" maxlength="16" placeholder="Как тебя зовут?">
+   <div class="row" style="margin-top:12px"><button class="pri" id="bCreate">Создать комнату</button></div>
+   <div class="sub" style="text-align:center;margin:12px 0 8px">или войти по коду</div>
+   <div class="row"><input id="cin" maxlength="4" placeholder="КОД" style="text-transform:uppercase;text-align:center;letter-spacing:.2em;font-weight:800"><button id="bJoin">Войти</button></div>
+   <div class="sub" id="lerr" style="color:#ff9bb0;margin-top:10px;text-align:center"></div>
+  </div>
+
+  <div class="glass" id="room" style="display:none">
+   <div class="lbl" style="text-align:center">Код комнаты</div><div class="code" id="lcode">----</div>
+   <div class="row" style="margin:8px 0 12px"><button id="bShare">Скопировать ссылку</button></div>
+   <div class="lbl">Игроки (<span id="pc">1</span>/4)</div><div id="plist"></div>
+   <div class="lbl" style="margin-top:14px">Твой символ</div><div class="syms" id="syms"></div>
+   <div class="lbl" style="margin-top:14px">Режим</div>
+   <div class="row" id="modes"></div>
+   <div class="sub" id="mdesc" style="margin-top:8px"></div>
+   <div id="sizes" style="margin-top:10px"></div>
+   <div class="row" style="margin-top:14px"><button class="ok" id="bStart">Начать игру</button><button id="bLeave">Выйти</button></div>
+   <div class="sub" id="lwait" style="text-align:center;margin-top:10px"></div>
+  </div>
+ </div>
+ <div id="game">
+  <div class="top"><span class="badge" id="gcode"></span><span class="badge" id="gmode"></span><span class="sp"></span><button id="bLobby" style="padding:6px 12px;font-size:13px;display:none">В лобби</button></div>
+  <div class="sc" id="sc"></div>
+  <div class="msg" id="msg"></div>
+  <div id="bd"></div>
+  <div class="row" style="margin-top:12px" id="acts"></div>
+ </div>
+</div>
+<div id="toast"></div>
+<script src="../mq.js"></script>
+<script>
+const TOPIC='ymxo1',MAXP=4;
+const SYM=[{n:'Крестик',c:'#ff5d6c'},{n:'Нолик',c:'#4da3ff'},{n:'Треугольник',c:'#3ddc84'},{n:'Снежинка',c:'#c58bff'}];
+const newGame=()=>({phase:'lobby',players:[],cfg:{mode:'classic',size:3},tok:0,round:0});
+function hostJoin(id,name){const used=G.players.map(p=>p.sym);let s=0;while(used.includes(s))s++;G.players.push({id,name,sym:s,wins:0})}
+const classicCfg=n=>n<=2?{S:3,K:3}:n===3?{S:6,K:4}:{S:7,K:4};
+function boxGeom(r){const D=2*r+1,cells=[],E={};
+  for(let y=0;y<D;y++)for(let x=0;x<D;x++)if(Math.abs(x-r)+Math.abs(y-r)<=r){cells.push([x,y]);E['h,'+x+','+y]=1;E['h,'+x+','+(y+1)]=1;E['v,'+x+','+y]=1;E['v,'+(x+1)+','+y]=1}
+  return {D,cells,edges:Object.keys(E)}}
+const cellEdges=(x,y)=>['h,'+x+','+y,'h,'+x+','+(y+1),'v,'+x+','+y,'v,'+(x+1)+','+y];
+function startRound(){
+  const n=G.players.length;G.round++;G.phase='play';G.win=null;G.last=null;G.turn=(G.round-1)%n;
+  if(G.cfg.mode==='classic'){const c=classicCfg(n);G.S=c.S;G.K=c.K;G.board=Array(c.S*c.S).fill(-1)}
+  else{G.r=G.cfg.size;G.ed={};G.bx={};G.total=boxGeom(G.r).cells.length}
+}
+function checkLine(b,S,K,i){const p=b[i],x0=i%S,y0=(i-x0)/S;
+  for(const [dx,dy] of [[1,0],[0,1],[1,1],[1,-1]]){const line=[i];
+    for(const s of [1,-1]){let x=x0+dx*s,y=y0+dy*s;while(x>=0&&y>=0&&x<S&&y<S&&b[y*S+x]===p){line.push(y*S+x);x+=dx*s;y+=dy*s}}
+    if(line.length>=K)return line}
+  return null}
+function boxScores(){const sc=G.players.map(()=>0);Object.values(G.bx).forEach(o=>sc[o]++);return sc}
+function hostMsg(from,m,host){
+  const pi=gi(from);
+  if(G.phase==='lobby'){
+    if(m.t==='sym'){const s=+m.s;if(!(s>=0&&s<4))return false;if(G.players.some(p=>p.sym===s))return 'Этот символ уже занят.';G.players[pi].sym=s;return}
+    if(!host)return false;
+    if(m.t==='cfg'){if(m.mode==='classic'||m.mode==='boxes')G.cfg.mode=m.mode;if([2,3,4].includes(+m.size))G.cfg.size=+m.size;return}
+    if(m.t==='start'){if(G.players.length<2)return 'Нужно минимум 2 игрока.';G.note='';G.round=0;G.players.forEach(p=>p.wins=0);startRound();return}
+    return false}
+  if(host&&m.t==='lobby'){G.phase='lobby';return}
+  if(host&&m.t==='again'&&G.phase==='over'){startRound();return}
+  if(G.phase!=='play')return false;
+  if(G.turn!==pi)return 'Сейчас не твой ход.';
+  const n=G.players.length;
+  if(G.cfg.mode==='classic'&&m.t==='mv'){const i=+m.i;if(!(i>=0&&i<G.board.length)||G.board[i]!==-1)return false;
+    G.board[i]=pi;G.last=i;const line=checkLine(G.board,G.S,G.K,i);
+    if(line){G.phase='over';G.win={who:[pi],line};G.players[pi].wins++}
+    else if(G.board.every(v=>v!==-1)){G.phase='over';G.win={who:[],line:[]}}
+    else G.turn=(G.turn+1)%n;return}
+  if(G.cfg.mode==='boxes'&&m.t==='ed'){const k=String(m.k),g=boxGeom(G.r);if(!g.edges.includes(k)||G.ed[k]!=null)return false;
+    G.ed[k]=pi;G.last=k;const [t,xs,ys]=k.split(','),x=+xs,y=+ys;let got=0;
+    const adj=t==='h'?[[x,y],[x,y-1]]:[[x,y],[x-1,y]];
+    adj.forEach(([cx,cy])=>{if(Math.abs(cx-G.r)+Math.abs(cy-G.r)>G.r)return;const ck=cx+','+cy;if(G.bx[ck]==null&&cellEdges(cx,cy).every(e=>G.ed[e]!=null)){G.bx[ck]=pi;got++}});
+    if(Object.keys(G.bx).length>=G.total){const sc=boxScores(),mx=Math.max(...sc);const who=sc.map((s,i)=>s===mx?i:-1).filter(i=>i>=0);G.phase='over';G.win={who:who.length===n&&n>1&&mx*n===G.total?[]:who,line:[]};if(who.length===1)G.players[who[0]].wins++}
+    else if(!got)G.turn=(G.turn+1)%n;return}
+  return false}
+function viewFor(pid){return {code,me:pid,hostId:myId,tok:G.tok,phase:G.phase,note:G.note||'',cfg:G.cfg,round:G.round,turn:G.turn,win:G.win,last:G.last,
+  players:G.players.map(p=>({id:p.id,name:p.name,sym:p.sym,wins:p.wins})),S:G.S,K:G.K,board:G.board,r:G.r,ed:G.ed,bx:G.bx}}
+/* ===== общая сеть (хост хранит игру, остальные получают вид) ===== */
+const $=id=>document.getElementById(id);
+let mq=null,isHost=false,code='',myId=rnd(8),V=null,G=null,lastHost=0,seen={},joined=false,hbTimer=null;
+const ALPH='ABCDEFGHJKLMNPQRSTUVWXYZ';
+const brokerOf=c=>Math.max(0,ALPH.indexOf(String(c||'')[0]))%BROKERS.length;
+const TP=c=>TOPIC+'/'+c+'/';
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const qp=new URLSearchParams(location.search);
+$('nm').value=(qp.get('name')||LS.get('hub_name','')||'').slice(0,16);
+const myName=()=>($('nm').value.trim()||'Игрок'+Math.floor(Math.random()*900+100)).slice(0,16);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2800)}
+function newCode(bi){const r=new Uint32Array(4);crypto.getRandomValues(r);const f=[...ALPH].filter((c,i)=>i%BROKERS.length===bi);let s=f[r[0]%f.length];for(let i=1;i<4;i++)s+=ALPH[r[i]%ALPH.length];return s}
+function pubTo(id,m){if(mq)mq.pub(TP(code)+'p/'+id,JSON.stringify(m))}
+function resetNet(){clearInterval(hbTimer);try{mq&&mq.close()}catch(e){}mq=null;isHost=false;joined=false;V=null;G=null;seen={}}
+async function createRoom(){
+  $('lerr').textContent='Подключаюсь к серверу…';let ok=false;
+  for(let bi=0;bi<BROKERS.length&&!ok;bi++){const m=new MQ(BROKERS[bi]);if(await m.start(6000)){mq=m;code=newCode(bi);ok=true}else m.close()}
+  if(!ok){$('lerr').textContent='Нет связи с сервером игр. Проверь интернет и попробуй ещё раз.';return}
+  $('lerr').textContent='';isHost=true;LS.set('hub_name',myName());
+  G=newGame();hostJoin(myId,myName());
+  mq.onMsg=(t,b)=>{let m;try{m=JSON.parse(td.decode(b))}catch(e){return}if(m&&m.from)hostIn(m.from,m)};
+  mq.sub(TP(code)+'h');
+  hbTimer=setInterval(()=>{const now=Date.now();G.players.slice().forEach(p=>{if(p.id!==myId&&seen[p.id]&&now-seen[p.id]>45000)hostLeft(p.id)});G.players.forEach(p=>{if(p.id!==myId)pubTo(p.id,{t:'hb',tok:G.tok})});if(typeof hostTick==='function')hostTick(now)},5000);
+  broadcast();
+}
+async function joinRoom(c){
+  c=(c||'').toUpperCase().replace(/[^A-Z]/g,'');
+  if(c.length!==4){$('lerr').textContent='Код — 4 латинские буквы.';return}
+  $('lerr').textContent='Подключаюсь…';code=c;LS.set('hub_name',myName());
+  const m=new MQ(BROKERS[brokerOf(c)]);
+  if(!(await m.start(8000))){m.close();$('lerr').textContent='Нет связи с сервером игр.';return}
+  mq=m;isHost=false;joined=false;lastHost=Date.now();
+  mq.onMsg=(t,b)=>{let o;try{o=JSON.parse(td.decode(b))}catch(e){return}lastHost=Date.now();
+    if(o.t==='view'){joined=true;V=o.v;$('lerr').textContent='';render()}
+    else if(o.t==='err'){toast(o.m);if(!joined){$('lerr').textContent=o.m;clientCleanup()}}
+    else if(o.t==='hb'){if(V&&V.tok!==o.tok)send({t:'sync'})}};
+  mq.onState=ok=>{if(ok&&joined)send({t:'sync'})};
+  mq.sub(TP(c)+'p/'+myId);
+  const tryJoin=()=>mq&&mq.pub(TP(c)+'h',JSON.stringify({from:myId,t:'join',name:myName()}));
+  tryJoin();let n=0;clearInterval(hbTimer);
+  hbTimer=setInterval(()=>{if(!mq)return;
+    if(!joined){if(++n>6){$('lerr').textContent='Комната не найдена. Проверь код.';clientCleanup()}else tryJoin();return}
+    send({t:'ping'});if(Date.now()-lastHost>25000){toast('Связь потеряна');clientCleanup()}},3000);
+}
+function clientCleanup(){resetNet();render()}
+function send(m){if(isHost)hostIn(myId,m);else if(mq)mq.pub(TP(code)+'h',JSON.stringify(Object.assign({from:myId},m)))}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&mq){mq.nudge();if(!isHost&&joined)send({t:'sync'})}});
+const gi=id=>G.players.findIndex(p=>p.id===id);
+function reply(id,m){if(id===myId){if(m.t==='err')toast(m.m)}else pubTo(id,m)}
+function broadcast(){G.tok=(G.tok||0)+1;G.tAt=Date.now();for(const p of G.players){if(p.id===myId)V=viewFor(myId);else pubTo(p.id,{t:'view',v:viewFor(p.id)})}render()}
+function hostIn(from,m){
+  if(from!==myId)seen[from]=Date.now();
+  if(m.t==='ping')return;
+  if(m.t==='sync')return gi(from)>=0&&pubTo(from,{t:'view',v:viewFor(from)});
+  if(m.t==='bye')return hostLeft(from);
+  if(m.t==='join'){if(gi(from)>=0)return pubTo(from,{t:'view',v:viewFor(from)});
+    if(G.phase!=='lobby')return reply(from,{t:'err',m:'Игра уже идёт.'});
+    if(G.players.length>=MAXP)return reply(from,{t:'err',m:'Комната заполнена.'});
+    hostJoin(from,String(m.name||'Игрок').slice(0,16));return broadcast()}
+  if(gi(from)<0)return;
+  const e=hostMsg(from,m,from===myId);
+  if(typeof e==='string'&&e)return reply(from,{t:'err',m:e});
+  if(e!==false)broadcast();
+}
+function hostLeft(pid){const i=gi(pid);if(i<0)return;delete seen[pid];const nm=G.players[i].name;G.players.splice(i,1);
+  if(G.phase!=='lobby'){G.phase='lobby';G.note='Игрок «'+nm+'» вышел — игра остановлена.'}broadcast()}
+$('bCreate').onclick=createRoom;
+$('bJoin').onclick=()=>joinRoom($('cin').value);
+$('bLeave').onclick=()=>{if(!isHost)send({t:'bye'});setTimeout(clientCleanup,100)};
+$('bShare').onclick=()=>{const u=location.origin+location.pathname+'?join='+code;try{navigator.clipboard.writeText(u);toast('Ссылка скопирована')}catch(e){toast(u)}};
+{const jq=qp.get('join');if(jq)$('cin').value=jq.toUpperCase().slice(0,4)}
+
+/* ===== рисование ===== */
+function symSVG(s,cx,cy,r,w){const c=SYM[s].c,sw=w||r*.28;
+  if(s===0)return `<path d="M${cx-r} ${cy-r}L${cx+r} ${cy+r}M${cx+r} ${cy-r}L${cx-r} ${cy+r}" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" fill="none"/>`;
+  if(s===1)return `<circle cx="${cx}" cy="${cy}" r="${r*.95}" stroke="${c}" stroke-width="${sw}" fill="none"/>`;
+  if(s===2)return `<path d="M${cx} ${cy-r}L${cx+r} ${cy+r*.85}L${cx-r} ${cy+r*.85}Z" stroke="${c}" stroke-width="${sw}" stroke-linejoin="round" fill="none"/>`;
+  let d='';for(let k=0;k<3;k++){const a=k*Math.PI/3,dx=Math.cos(a)*r,dy=Math.sin(a)*r;d+=`M${cx-dx} ${cy-dy}L${cx+dx} ${cy+dy}`;
+    for(const sg of [1,-1]){const bx=cx+dx*.62*sg,by=cy+dy*.62*sg;for(const q of [1,-1]){const a2=a+(sg>0?0:Math.PI)+q*2.4;d+=`M${bx} ${by}L${bx-Math.cos(a2)*r*.3} ${by-Math.sin(a2)*r*.3}`}}}
+  return `<path d="${d}" stroke="${c}" stroke-width="${sw*.6}" stroke-linecap="round" fill="none"/>`}
+const symIcon=s=>`<svg viewBox="0 0 40 40">${symSVG(s,20,20,13,5)}</svg>`;
+let beepCtx=null;function beep(f,d){try{beepCtx=beepCtx||new (window.AudioContext||window.webkitAudioContext)();const o=beepCtx.createOscillator(),g=beepCtx.createGain();o.frequency.value=f;o.type='triangle';g.gain.setValueAtTime(.12,beepCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,beepCtx.currentTime+(d||.15));o.connect(g);g.connect(beepCtx.destination);o.start();o.stop(beepCtx.currentTime+(d||.15))}catch(e){}}
+let lastTok=-1,lastPhase='',lastLast=null;
+function drawClassic(){
+  const S=V.S,c=100,W=S*c;let h='';
+  for(let i=1;i<S;i++)h+=`<path d="M${i*c} 8V${W-8}M8 ${i*c}H${W-8}" stroke="#ffffff30" stroke-width="5" stroke-linecap="round"/>`;
+  const wl=V.win?V.win.line:[];
+  V.board.forEach((p,i)=>{const x=i%S,y=(i-x)/S;
+    if(wl.includes(i))h+=`<rect x="${x*c+6}" y="${y*c+6}" width="${c-12}" height="${c-12}" rx="16" fill="#ffd23f33"/>`;
+    if(p>=0)h+=`<g class="${i===V.last?'new':''}">${symSVG(V.players[p].sym,x*c+50,y*c+50,27,11)}</g>`;
+    else h+=`<rect data-i="${i}" x="${x*c}" y="${y*c}" width="${c}" height="${c}" fill="#0000" style="cursor:pointer"/>`});
+  $('bd').innerHTML=`<svg viewBox="-10 -10 ${W+20} ${W+20}">${h}</svg>`}
+function drawBoxes(){
+  const g=boxGeom(V.r),c=100,W=g.D*c;let h='';
+  g.cells.forEach(([x,y])=>{const o=V.bx[x+','+y];
+    h+=`<rect x="${x*c}" y="${y*c}" width="${c}" height="${c}" fill="${o!=null?SYM[V.players[o].sym].c+'33':'#ffffff08'}"/>`;
+    if(o!=null)h+=symSVG(V.players[o].sym,x*c+50,y*c+50,24,9)});
+  const pos=k=>{const [t,x,y]=k.split(',');return t==='h'?[x*c,y*c,x*c+c,y*c]:[x*c,y*c,x*c,y*c+c]};
+  const pts={};
+  g.edges.forEach(k=>{const [x1,y1,x2,y2]=pos(k),o=V.ed[k];pts[x1+','+y1]=1;pts[x2+','+y2]=1;
+    if(o!=null)h+=`<path class="${k===V.last?'new':''}" d="M${x1} ${y1}L${x2} ${y2}" stroke="${SYM[V.players[o].sym].c}" stroke-width="${k===V.last?13:9}" stroke-linecap="round"/>`;
+    else h+=`<path d="M${x1} ${y1}L${x2} ${y2}" stroke="#ffffff22" stroke-width="5" stroke-dasharray="3 12" stroke-linecap="round"/>`});
+  g.edges.forEach(k=>{if(V.ed[k]!=null)return;const [x1,y1,x2,y2]=pos(k);const hz=x1!==x2;
+    h+=`<rect class="edge" data-k="${k}" x="${hz?x1+14:x1-26}" y="${hz?y1-26:y1+14}" width="${hz?c-28:52}" height="${hz?52:c-28}" rx="20" fill="#0000"/>`});
+  Object.keys(pts).forEach(p=>{const [x,y]=p.split(',');h+=`<circle cx="${x}" cy="${y}" r="9" fill="#fff"/>`});
+  $('bd').innerHTML=`<svg viewBox="-24 -24 ${W+48} ${W+48}">${h}</svg>`}
+function render(){
+  const inRoom=!!V,play=inRoom&&V.phase!=='lobby';
+  $('home').style.display=inRoom?'none':'';$('room').style.display=inRoom?'':'none';
+  $('lobby').style.display=play?'none':'';$('game').style.display=play?'block':'none';
+  if(!inRoom)return;
+  const host=V.me===V.hostId,me=V.players.findIndex(p=>p.id===V.me),n=V.players.length;
+  if(!play){
+    $('lcode').textContent=V.code;$('pc').textContent=n;
+    $('plist').innerHTML=V.players.map(p=>`<div class="pl">${symIcon(p.sym)}${esc(p.name)}${p.id===V.hostId?' 👑':''}<span class="r">${SYM[p.sym].n}</span></div>`).join('');
+    $('syms').innerHTML=SYM.map((s,i)=>{const o=V.players.find(p=>p.sym===i);return `<button data-s="${i}" class="${me>=0&&V.players[me].sym===i?'on':''}" ${o&&o.id!==V.me?'disabled':''}>${symIcon(i)}${s.n}</button>`}).join('');
+    $('modes').innerHTML=`<button data-m="classic" class="${V.cfg.mode==='classic'?'on':''}" ${host?'':'disabled'}>Классика</button><button data-m="boxes" class="${V.cfg.mode==='boxes'?'on':''}" ${host?'':'disabled'}>Квадраты</button>`;
+    const cc=classicCfg(n);
+    $('mdesc').textContent=V.cfg.mode==='classic'?`Поле ${cc.S}×${cc.S}, нужно собрать ${cc.K} в ряд.${n>2?' Для троих и четверых поле больше.':''}`:'Поле-ромб. По очереди ставите по одной полоске. Кто замкнул квадрат — забирает его и ходит ещё раз. Побеждает тот, у кого больше квадратов.';
+    $('sizes').innerHTML=V.cfg.mode==='boxes'?`<div class="lbl">Размер ромба</div><div class="row">${[[2,'Малый · 13'],[3,'Средний · 25'],[4,'Большой · 41']].map(([v,t])=>`<button data-z="${v}" class="${V.cfg.size===v?'on':''}" ${host?'':'disabled'}>${t}</button>`).join('')}</div>`:'';
+    $('bStart').style.display=host?'':'none';
+    $('lwait').textContent=V.note||(host?(n<2?'Ждём хотя бы одного игрока…':'Все в сборе? Жми «Начать игру».'):'Ждём, пока хозяин начнёт игру…');
+    lastPhase='lobby';return}
+  $('gcode').textContent='Код '+V.code;$('gmode').textContent=(V.cfg.mode==='classic'?'Классика':'Квадраты')+' · раунд '+V.round;
+  $('bLobby').style.display=host?'':'none';
+  const sc=V.cfg.mode==='boxes'?(()=>{const a=V.players.map(()=>0);Object.values(V.bx).forEach(o=>a[o]++);return a})():null;
+  $('sc').innerHTML=V.players.map((p,i)=>`<div class="p ${V.phase==='play'&&i===V.turn?'t':''}">${symIcon(p.sym)}${esc(p.name)}${i===me?' (ты)':''} · ${sc?sc[i]+' кв.':'побед: '+p.wins}</div>`).join('');
+  let m='';
+  if(V.phase==='play')m=V.turn===me?'Твой ход':'Ходит '+V.players[V.turn].name;
+  else if(V.win)m=!V.win.who.length?'Ничья!':V.win.who.length===1?'🏆 Победил(а) '+V.players[V.win.who[0]].name+'!':'🏆 Победили: '+V.win.who.map(i=>V.players[i].name).join(', ');
+  $('msg').textContent=m;
+  if(V.cfg.mode==='classic')drawClassic();else drawBoxes();
+  $('acts').innerHTML=V.phase==='over'?(host?'<button class="ok" data-a="again">Ещё раунд</button>':'<div class="sub" style="text-align:center">Ждём хозяина…</div>'):'';
+  if(V.last!==lastLast&&V.last!=null)beep(V.turn===me?660:440);
+  if(V.phase==='over'&&lastPhase==='play'){beep(880,.5)}
+  lastLast=V.last;lastPhase=V.phase}
+document.addEventListener('click',e=>{const t=e.target;if(!V)return;
+  let el;
+  if((el=t.closest('[data-s]'))&&!el.disabled)return send({t:'sym',s:+el.dataset.s});
+  if((el=t.closest('[data-m]'))&&!el.disabled)return send({t:'cfg',mode:el.dataset.m});
+  if((el=t.closest('[data-z]'))&&!el.disabled)return send({t:'cfg',size:+el.dataset.z});
+  if(el=t.closest('[data-a]'))return send({t:el.dataset.a});
+  if(el=t.closest('[data-i]'))return send({t:'mv',i:+el.dataset.i});
+  if(el=t.closest('[data-k]'))return send({t:'ed',k:el.dataset.k})});
+$('bStart').onclick=()=>send({t:'start'});
+$('bLobby').onclick=()=>send({t:'lobby'});
+render();
+</script>
+<script src="../voice.js"></script>
+<script>YMVoice.init({prefix:'xo',getRoom:function(){return (typeof V!=='undefined'&&V&&V.code)||''}});</script>
+</body>
+</html>

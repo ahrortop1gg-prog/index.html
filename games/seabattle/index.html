@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Морской бой</title>
+<style>
+:root{--bg:#06162b;--tx:#eef6ff;--mut:#9db4cf;--line:rgba(255,255,255,.16);--pri:linear-gradient(135deg,#1fa2ff,#0b5ed7);--box:#0c2444}
+body::before{content:"";position:fixed;inset:0;background:radial-gradient(800px 500px at 50% -10%,#1fa2ff44,transparent),linear-gradient(#06162b,#041021);pointer-events:none}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--tx);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#app{position:relative;max-width:760px;margin:0 auto;padding:calc(10px + env(safe-area-inset-top)) 10px calc(84px + env(safe-area-inset-bottom))}
+html.fr #app{padding-top:calc(54px + env(safe-area-inset-top))}
+button{font:inherit;color:var(--tx);border:1px solid var(--line);border-radius:14px;padding:11px 16px;background:rgba(255,255,255,.1);cursor:pointer;font-weight:800}
+button:active{transform:scale(.96)}button:disabled{opacity:.4}
+button.pri{border:0;background:var(--pri)}
+button.ok{border:0;background:linear-gradient(135deg,#36e0a0,#17b3c8);color:#04241b}
+button.on{outline:3px solid #ffd23f;background:rgba(255,210,63,.18)}
+input{font:inherit;color:var(--tx);background:rgba(8,10,28,.6);border:1px solid var(--line);border-radius:12px;padding:12px;width:100%;outline:none}
+.glass{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:20px;padding:14px}
+.sub{color:var(--mut);font-size:13px}
+.lbl{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);font-weight:700;margin:0 0 6px 2px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.row>*{flex:1}
+h1{margin:0;font-size:32px;text-align:center}
+#lobby{display:flex;flex-direction:column;gap:14px;max-width:480px;margin:10px auto}
+.code{font-size:34px;font-weight:900;letter-spacing:.2em;text-align:center}
+.pl{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:14px;background:rgba(255,255,255,.07);margin-top:6px;font-weight:700}
+.pl .r{margin-left:auto;color:var(--mut);font-size:13px;font-weight:600}
+#game{display:none}
+.top{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+.badge{padding:5px 12px;border-radius:99px;background:rgba(255,255,255,.09);border:1px solid var(--line);font-weight:800;font-size:12px;white-space:nowrap}
+.sp{flex:1}
+.msg{text-align:center;font-weight:900;font-size:17px;margin:8px 0;min-height:22px}
+#toast{position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top));transform:translateX(-50%);background:#000d;border:1px solid var(--line);padding:10px 16px;border-radius:14px;font-weight:600;z-index:90;display:none;max-width:90vw;text-align:center}
+.modal{position:fixed;inset:0;background:#000c;display:none;place-items:center;z-index:80;padding:16px}
+.modal .box{max-width:400px;width:100%;background:var(--box);border:1px solid var(--line);border-radius:22px;padding:18px;text-align:center}
+
+.tabs{display:flex;gap:6px;margin:6px 0;flex-wrap:wrap}
+.tabs button{flex:1;padding:8px 6px;font-size:13px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:4px solid var(--tc,#888)}
+.sea{position:relative;width:100%;max-width:520px;margin:0 auto;aspect-ratio:1;border-radius:14px;overflow:hidden;background:linear-gradient(160deg,#0f6aa0,#0a4474 55%,#062c52);border:3px solid #0a2540;box-shadow:inset 0 0 40px #001a33,0 10px 30px -12px #000;touch-action:manipulation;user-select:none}
+.sea::before{content:"";position:absolute;inset:-20%;background-image:radial-gradient(ellipse 30px 6px at 20% 30%,#ffffff22,transparent 70%),radial-gradient(ellipse 40px 7px at 70% 60%,#ffffff1c,transparent 70%),radial-gradient(ellipse 26px 5px at 45% 85%,#ffffff1a,transparent 70%);background-size:140px 90px,190px 120px,110px 70px;animation:wave 9s linear infinite;pointer-events:none}
+@keyframes wave{to{background-position:140px 0,-190px 0,110px 0}}
+.sea.enemy{background:linear-gradient(160deg,#0d5a86,#083a63 55%,#05264a)}
+.sea.can{cursor:crosshair;border-color:#ffd23f}
+.sea>svg.grid{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.ship{position:absolute;pointer-events:none}.ship svg{width:100%;height:100%;display:block}
+.mk{position:absolute;width:10%;height:10%;pointer-events:none;display:grid;place-items:center}
+.mk.miss::after{content:"";width:34%;height:34%;border-radius:50%;background:#dff3ff;box-shadow:0 0 0 3px #ffffff55;opacity:.85}
+.mk.hit::before{content:"";position:absolute;width:86%;height:86%;border-radius:50%;background:radial-gradient(circle,#fff6b0 0,#ffb020 30%,#ff4a1c 58%,#7a140000 72%);animation:fire .5s ease-in-out infinite alternate}
+.mk.hit::after{content:"";position:absolute;width:40%;height:40%;border-radius:50%;background:#2a2a2a;opacity:.55;top:4%;left:44%}
+@keyframes fire{from{transform:scale(.82);opacity:.85}to{transform:scale(1.05);opacity:1}}
+.mk.last{outline:2px solid #ffd23f;outline-offset:-2px;border-radius:6px}
+.scout{position:absolute;border:2px dashed #7dffb5;border-radius:8px;pointer-events:none;display:grid;place-items:center;color:#7dffb5;font-weight:900;font-size:22px;text-shadow:0 2px 4px #000;background:#7dffb514}
+.fx{position:absolute;pointer-events:none;border-radius:50%}
+.fx.boom{width:22%;height:22%;margin:-6%;background:radial-gradient(circle,#fff 0,#ffe27a 25%,#ff7a1c 50%,#ff2a0000 70%);animation:boom .7s ease-out forwards}
+.fx.big{width:44%;height:44%;margin:-17%;animation-duration:1.1s}
+@keyframes boom{from{transform:scale(.2);opacity:1}to{transform:scale(1.4);opacity:0}}
+.fx.splash{width:18%;height:18%;margin:-4%;border:4px solid #e8f7ff;animation:spl .7s ease-out forwards}
+@keyframes spl{from{transform:scale(.2);opacity:1}to{transform:scale(1.3);opacity:0}}
+.fx.flak{width:12%;height:12%;background:radial-gradient(circle,#fff,#aaa 40%,#3330 70%);animation:boom .6s ease-out forwards}
+.plane{position:absolute;width:22%;height:22%;margin-top:-6%;left:-25%;pointer-events:none;transition:left 1s linear}
+.plane svg{width:100%;height:100%}
+.torp{position:absolute;left:0;height:3%;margin-top:3.5%;width:0;background:linear-gradient(90deg,#ffffff00,#ffffffcc);border-radius:9px;pointer-events:none;transition:width .7s ease-in}
+.mini{max-width:230px;border-width:2px;border-radius:10px}
+.shop{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:8px 0}
+.shop button{padding:6px 1px;font-size:9.5px;overflow:hidden;display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1.15}
+.shop .i{font-size:22px}.shop .c{color:#ffd23f}
+.pls{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}
+.pp{padding:7px 10px;border-radius:12px;background:rgba(255,255,255,.07);border:2px solid transparent;font-size:13px;border-left:5px solid var(--tc)}
+.pp.t{border-color:#ffd23f;border-left-color:var(--tc);background:rgba(255,210,63,.1)}
+.pp b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pp span{color:var(--mut);font-size:12px}
+.two{display:flex;gap:12px;align-items:flex-start;justify-content:center;margin-top:10px}
+.teams{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.teams>div{border-radius:14px;padding:8px;background:rgba(255,255,255,.05);border-top:4px solid var(--tc);min-height:70px}
+</style>
+</head>
+<body>
+<script>if(self!==top)document.documentElement.classList.add('fr')</script>
+<svg width="0" height="0" style="position:absolute"><defs>
+<linearGradient id="hull" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b4bfca"/><stop offset=".5" stop-color="#8794a2"/><stop offset="1" stop-color="#58636f"/></linearGradient>
+<linearGradient id="hullS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a4040"/><stop offset="1" stop-color="#241d1d"/></linearGradient>
+<linearGradient id="deck" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9aa6b2"/><stop offset="1" stop-color="#76828f"/></linearGradient>
+</defs></svg>
+<div id="app">
+ <div id="lobby">
+  <div><h1>⚓ Морской бой</h1><div class="sub" style="text-align:center;margin-top:4px">1 на 1 и 2 на 2 · авиация и ПВО · голосовой чат</div></div>
+  <div class="glass" id="home">
+   <div class="lbl">Твоё имя</div><input id="nm" maxlength="16" placeholder="Как тебя зовут?">
+   <div class="row" style="margin-top:12px"><button class="pri" id="bCreate">Создать комнату</button></div>
+   <div class="sub" style="text-align:center;margin:12px 0 8px">или войти по коду</div>
+   <div class="row"><input id="cin" maxlength="4" placeholder="КОД" style="text-transform:uppercase;text-align:center;letter-spacing:.2em;font-weight:800"><button id="bJoin">Войти</button></div>
+   <div class="sub" id="lerr" style="color:#ff9bb0;margin-top:10px;text-align:center"></div>
+  </div>
+
+  <div class="glass" id="room" style="display:none">
+   <div class="lbl" style="text-align:center">Код комнаты</div><div class="code" id="lcode">----</div>
+   <div class="row" style="margin:8px 0 12px"><button id="bShare">Скопировать ссылку</button></div>
+   <div class="lbl">Игроки (<span id="pc">1</span>)</div><div id="plist"></div>
+   <div class="lbl" style="margin-top:14px">Формат</div><div class="row" id="fmts"></div>
+   <div class="lbl" style="margin-top:12px">Режим</div><div class="row" id="modes"></div>
+   <div class="sub" id="mdesc" style="margin-top:8px"></div>
+   <div class="row" style="margin-top:14px"><button class="ok" id="bStart">К расстановке</button><button id="bLeave">Выйти</button></div>
+   <div class="sub" id="lwait" style="text-align:center;margin-top:10px"></div>
+  </div>
+ </div>
+ <div id="game">
+  <div class="top"><span class="badge" id="gcode"></span><span class="badge" id="gcoin" style="display:none"></span><span class="sp"></span><button id="bSnd" style="padding:6px 10px;font-size:14px">🔊</button><button id="bLobby" style="padding:6px 12px;font-size:13px;display:none">В лобби</button></div>
+  <div class="msg" id="msg"></div>
+  <div id="placeUI" style="display:none">
+   <div class="sea" id="pSea"></div>
+   <div class="sub" id="pHint" style="text-align:center;margin:8px 0"></div>
+   <div class="row"><button id="bRand">🎲 Случайно</button><button id="bRot">↔ Горизонтально</button><button id="bClear">Очистить</button></div>
+   <div class="row" style="margin-top:10px"><button class="ok" id="bReady">✅ Готов к бою</button></div>
+   <div class="pls" id="pReady"></div>
+  </div>
+  <div id="playUI" style="display:none">
+   <div class="tabs" id="tabs"></div>
+   <div class="sea" id="sea"></div>
+   <div class="shop" id="shop"></div>
+   <div class="sub" id="armHint" style="text-align:center"></div>
+   <div class="pls" id="pls"></div>
+   <div class="two"><div style="flex:1;max-width:230px"><div class="lbl" id="miniLbl">Мой флот</div><div class="sea mini" id="mini"></div></div></div>
+  </div>
+ </div>
+</div>
+<div id="toast"></div>
+<div class="modal" id="mOver"><div class="box" id="mOverBox"></div></div>
+<script src="../mq.js"></script>
+<script>
+const TOPIC='ymsea1',MAXP=4,N=10;
+const FLEET=[4,3,3,2,2,2,1,1,1,1];
+const SHOP=[
+ {id:'scout',n:'Разведчик',ic:'🛩️',cost:3,air:1,d:'Самолёт-разведчик облетает квадрат 3×3 и сообщает, сколько там палуб.'},
+ {id:'aa',n:'ПВО',ic:'🛡️',cost:3,d:'Зенитки на твоём поле собьют следующий вражеский самолёт. Можно держать до двух.'},
+ {id:'strike',n:'Штурмовик',ic:'✈️',cost:5,air:1,d:'Самолёт бьёт по трём клеткам подряд по горизонтали.'},
+ {id:'torp',n:'Торпеда',ic:'🚀',cost:6,d:'Идёт по выбранной строке слева направо до первой целой палубы.'},
+ {id:'bomb',n:'Бомбардировщик',ic:'💣',cost:9,air:1,d:'Ковровая бомбардировка квадрата 3×3.'}];
+const SB=Object.fromEntries(SHOP.map(s=>[s.id,s]));
+const newGame=()=>({phase:'lobby',players:[],cfg:{mode:'classic',fmt:1},tok:0,seq:0,fx:[]});
+function hostJoin(id,name){const a=G.players.filter(p=>p.team===0).length,b=G.players.length-a;G.players.push({id,name,team:a<=b?0:1,ready:false,ships:[],shots:[],coins:0,aa:0,scouts:[]})}
+const shipCells=s=>{const o=[];for(let k=0;k<s.len;k++)o.push([s.x+(s.dir?0:k),s.y+(s.dir?k:0)]);return o};
+function validFleet(ships){
+  if(!Array.isArray(ships)||ships.length!==FLEET.length)return false;
+  const lens=ships.map(s=>+s.len).sort((a,b)=>b-a);if(lens.join()!==FLEET.join())return false;
+  const occ={};
+  for(const s of ships){if(!Number.isInteger(s.x)||!Number.isInteger(s.y))return false;
+    for(const [x,y] of shipCells(s)){if(x<0||y<0||x>=N||y>=N)return false;
+      for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const o=occ[(x+dx)+','+(y+dy)];if(o!=null&&o!==s)return false}}
+    for(const [x,y] of shipCells(s))occ[x+','+y]=s}
+  return true}
+function randFleet(){
+  for(let tr=0;tr<200;tr++){const ships=[],occ=new Set();let ok=true;
+    for(const len of FLEET){let placed=false;
+      for(let a=0;a<300&&!placed;a++){const dir=Math.random()<.5?1:0,x=Math.floor(Math.random()*(dir?N:N-len+1)),y=Math.floor(Math.random()*(dir?N-len+1:N));
+        const s={x,y,len,dir};let free=true;
+        for(const [cx,cy] of shipCells(s))for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)if(occ.has((cx+dx)+','+(cy+dy)))free=false;
+        if(free){shipCells(s).forEach(([cx,cy])=>occ.add(cx+','+cy));ships.push(s);placed=true}}
+      if(!placed){ok=false;break}}
+    if(ok)return ships}
+  return []}
+const alive=P=>P.ships.some(s=>!s.sunk);
+const enemies=pi=>G.players.map((p,i)=>i).filter(i=>G.players[i].team!==G.players[pi].team);
+function fx(o){o.q=++G.seq;G.fx.push(o);if(G.fx.length>40)G.fx.shift()}
+/* один выстрел по клетке; возвращает 0 мимо, 1 попал, 2 потопил, -1 уже стреляли */
+function hitCell(pi,bi,x,y,src){
+  const B=G.players[bi],k=y*N+x;if(x<0||y<0||x>=N||y>=N||B.shots[k])return -1;
+  const s=B.ships.find(s=>shipCells(s).some(([cx,cy])=>cx===x&&cy===y));
+  if(!s){B.shots[k]=1;fx({k:'miss',b:bi,x,y,src});return 0}
+  B.shots[k]=2;s.hits=(s.hits||0)+1;
+  if(G.cfg.mode==='mods')G.players[pi].coins+=1;
+  if(s.hits>=s.len){s.sunk=true;if(G.cfg.mode==='mods')G.players[pi].coins+=2;
+    shipCells(s).forEach(([cx,cy])=>{for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const nx=cx+dx,ny=cy+dy;if(nx>=0&&ny>=0&&nx<N&&ny<N&&!B.shots[ny*N+nx])B.shots[ny*N+nx]=1}});
+    fx({k:'sunk',b:bi,x,y,len:s.len,src});return 2}
+  fx({k:'hit',b:bi,x,y,src});return 1}
+function checkOver(){
+  for(const t of [0,1]){if(!G.players.some(p=>p.team===t&&alive(p))){G.phase='over';G.winner=1-t;fx({k:'win',team:1-t});return true}}
+  return false}
+function nextTurn(){G.oi=(G.oi+1)%G.order.length;G.turn=G.order[G.oi];G.bought=false;if(G.cfg.mode==='mods')G.players[G.turn].coins+=1}
+function startPlay(){
+  const A=G.players.map((p,i)=>i).filter(i=>G.players[i].team===0),B=G.players.map((p,i)=>i).filter(i=>G.players[i].team===1);
+  G.order=[];for(let k=0;k<A.length;k++){G.order.push(A[k]);G.order.push(B[k])}
+  if(Math.random()<.5)G.order.push(G.order.shift());
+  G.players.forEach(p=>{p.shots=Array(N*N).fill(0);p.coins=G.cfg.mode==='mods'?3:0;p.aa=0;p.scouts=[];p.ships.forEach(s=>{s.hits=0;s.sunk=false})});
+  G.oi=0;G.turn=G.order[0];G.bought=false;G.phase='play';G.winner=-1;G.fx=[];fx({k:'start'})}
+function hostMsg(from,m,host){
+  const pi=gi(from),P=G.players[pi];
+  if(G.phase==='lobby'){
+    if(m.t==='team'){P.team=m.v?1:0;return}
+    if(!host)return false;
+    if(m.t==='cfg'){if(m.mode==='classic'||m.mode==='mods')G.cfg.mode=m.mode;if(m.fmt===1||m.fmt===2)G.cfg.fmt=m.fmt;return}
+    if(m.t==='start'){const need=G.cfg.fmt*2;if(G.players.length!==need)return 'Для этого формата нужно ровно '+need+' игрока.';
+      if(G.cfg.fmt===1){G.players[0].team=0;G.players[1].team=1}
+      else if(G.players.filter(p=>p.team===0).length!==2)return 'В каждой команде должно быть по 2 игрока.';
+      G.note='';G.players.forEach(p=>{p.ready=false;p.ships=[]});G.phase='place';return}
+    return false}
+  if(host&&m.t==='lobby'){G.phase='lobby';return}
+  if(host&&m.t==='again'&&G.phase==='over'){G.players.forEach(p=>{p.ready=false;p.ships=[]});G.phase='place';return}
+  if(G.phase==='place'){
+    if(m.t==='fleet'){if(!validFleet(m.ships))return 'Корабли стоят неправильно: они не должны касаться друг друга.';
+      P.ships=m.ships.map(s=>({x:s.x,y:s.y,len:+s.len,dir:s.dir?1:0}));P.ready=true;
+      if(G.players.every(p=>p.ready))startPlay();return}
+    if(m.t==='unready'){P.ready=false;return}
+    return false}
+  if(G.phase!=='play')return false;
+  if(G.turn!==pi)return 'Сейчас не твой ход.';
+  const en=enemies(pi);
+  if(m.t==='fire'){const bi=+m.b,x=+m.x,y=+m.y;if(!en.includes(bi))return false;
+    fx({k:'shot',b:bi,x,y,by:pi});
+    const r=hitCell(pi,bi,x,y,'gun');if(r<0){G.fx.pop();return 'Сюда уже стреляли.'}
+    if(checkOver())return;if(r===0)nextTurn();return}
+  if(m.t==='buy'&&G.cfg.mode==='mods'){const it=SB[m.id];if(!it)return false;
+    if(G.bought)return 'Одна покупка за ход.';if(P.coins<it.cost)return 'Не хватает монет.';
+    if(it.id==='aa'){if(P.aa>=2)return 'ПВО уже на максимуме.';P.coins-=it.cost;P.aa++;G.bought=true;fx({k:'aaup',b:pi});return}
+    const bi=+m.b,x=+m.x,y=+m.y;if(!en.includes(bi)||!(x>=0&&x<N&&y>=0&&y<N))return false;
+    const B=G.players[bi];P.coins-=it.cost;G.bought=true;
+    if(it.air){fx({k:'plane',b:bi,x,y,id:it.id,by:pi});
+      if(B.aa>0){B.aa--;fx({k:'aa',b:bi,x,y});return}}
+    if(it.id==='scout'){let c=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=N||ny>=N||B.shots[ny*N+nx]===2)continue;if(B.ships.some(s=>shipCells(s).some(([cx,cy])=>cx===nx&&cy===ny)))c++}
+      G.players.forEach(q=>{if(q.team===P.team)q.scouts.push({b:bi,x,y,c})});fx({k:'scout',b:bi,x,y,team:P.team});return}
+    if(it.id==='strike'){for(let dx=-1;dx<=1;dx++)hitCell(pi,bi,x+dx,y,'air')}
+    if(it.id==='bomb'){for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)hitCell(pi,bi,x+dx,y+dy,'air')}
+    if(it.id==='torp'){fx({k:'torp',b:bi,y});for(let cx=0;cx<N;cx++){if(B.shots[y*N+cx])continue;const r=hitCell(pi,bi,cx,y,'torp');if(r>0)break}}
+    checkOver();return}
+  return false}
+function hostTick(now){if(G.phase==='play'&&now-G.tAt>80000){const pi=G.turn,en=enemies(pi).filter(i=>alive(G.players[i]));const bi=en[0],B=G.players[bi];const f=B.shots.map((v,i)=>v?-1:i).filter(i=>i>=0);const k=f[Math.floor(Math.random()*f.length)];hostIn(G.players[pi].id,{t:'fire',b:bi,x:k%N,y:(k-k%N)/N})}}
+function viewFor(pid){const me=gi(pid),mt=me>=0?G.players[me].team:-1,open=G.phase==='over';
+  return {code,me:pid,hostId:myId,tok:G.tok,phase:G.phase,note:G.note||'',cfg:G.cfg,turn:G.phase==='play'?G.turn:-1,bought:!!G.bought,winner:G.winner,fx:G.phase==='play'||open?G.fx:[],
+   players:G.players.map((p,i)=>{const mine=p.team===mt;return {id:p.id,name:p.name,team:p.team,ready:p.ready,shots:p.shots,left:p.ships.filter(s=>!s.sunk).map(s=>s.len),
+     ships:(G.phase==='play'||open)?p.ships.filter(s=>mine||open||s.sunk).map(s=>({x:s.x,y:s.y,len:s.len,dir:s.dir,sunk:!!s.sunk})):(i===me?p.ships:[]),
+     coins:mine?p.coins:null,aa:mine?p.aa:null,scouts:i===me?p.scouts:[]}})}}
+function fits(ships,s){for(const [x,y] of shipCells(s)){if(x<0||y<0||x>=N||y>=N)return false;
+  for(const o of ships)for(const [ox,oy] of shipCells(o))if(Math.abs(ox-x)<=1&&Math.abs(oy-y)<=1)return false}return true}
+/* ===== общая сеть (хост хранит игру, остальные получают вид) ===== */
+const $=id=>document.getElementById(id);
+let mq=null,isHost=false,code='',myId=rnd(8),V=null,G=null,lastHost=0,seen={},joined=false,hbTimer=null;
+const ALPH='ABCDEFGHJKLMNPQRSTUVWXYZ';
+const brokerOf=c=>Math.max(0,ALPH.indexOf(String(c||'')[0]))%BROKERS.length;
+const TP=c=>TOPIC+'/'+c+'/';
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const qp=new URLSearchParams(location.search);
+$('nm').value=(qp.get('name')||LS.get('hub_name','')||'').slice(0,16);
+const myName=()=>($('nm').value.trim()||'Игрок'+Math.floor(Math.random()*900+100)).slice(0,16);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2800)}
+function newCode(bi){const r=new Uint32Array(4);crypto.getRandomValues(r);const f=[...ALPH].filter((c,i)=>i%BROKERS.length===bi);let s=f[r[0]%f.length];for(let i=1;i<4;i++)s+=ALPH[r[i]%ALPH.length];return s}
+function pubTo(id,m){if(mq)mq.pub(TP(code)+'p/'+id,JSON.stringify(m))}
+function resetNet(){clearInterval(hbTimer);try{mq&&mq.close()}catch(e){}mq=null;isHost=false;joined=false;V=null;G=null;seen={}}
+async function createRoom(){
+  $('lerr').textContent='Подключаюсь к серверу…';let ok=false;
+  for(let bi=0;bi<BROKERS.length&&!ok;bi++){const m=new MQ(BROKERS[bi]);if(await m.start(6000)){mq=m;code=newCode(bi);ok=true}else m.close()}
+  if(!ok){$('lerr').textContent='Нет связи с сервером игр. Проверь интернет и попробуй ещё раз.';return}
+  $('lerr').textContent='';isHost=true;LS.set('hub_name',myName());
+  G=newGame();hostJoin(myId,myName());
+  mq.onMsg=(t,b)=>{let m;try{m=JSON.parse(td.decode(b))}catch(e){return}if(m&&m.from)hostIn(m.from,m)};
+  mq.sub(TP(code)+'h');
+  hbTimer=setInterval(()=>{const now=Date.now();G.players.slice().forEach(p=>{if(p.id!==myId&&seen[p.id]&&now-seen[p.id]>45000)hostLeft(p.id)});G.players.forEach(p=>{if(p.id!==myId)pubTo(p.id,{t:'hb',tok:G.tok})});if(typeof hostTick==='function')hostTick(now)},5000);
+  broadcast();
+}
+async function joinRoom(c){
+  c=(c||'').toUpperCase().replace(/[^A-Z]/g,'');
+  if(c.length!==4){$('lerr').textContent='Код — 4 латинские буквы.';return}
+  $('lerr').textContent='Подключаюсь…';code=c;LS.set('hub_name',myName());
+  const m=new MQ(BROKERS[brokerOf(c)]);
+  if(!(await m.start(8000))){m.close();$('lerr').textContent='Нет связи с сервером игр.';return}
+  mq=m;isHost=false;joined=false;lastHost=Date.now();
+  mq.onMsg=(t,b)=>{let o;try{o=JSON.parse(td.decode(b))}catch(e){return}lastHost=Date.now();
+    if(o.t==='view'){joined=true;V=o.v;$('lerr').textContent='';render()}
+    else if(o.t==='err'){toast(o.m);if(!joined){$('lerr').textContent=o.m;clientCleanup()}}
+    else if(o.t==='hb'){if(V&&V.tok!==o.tok)send({t:'sync'})}};
+  mq.onState=ok=>{if(ok&&joined)send({t:'sync'})};
+  mq.sub(TP(c)+'p/'+myId);
+  const tryJoin=()=>mq&&mq.pub(TP(c)+'h',JSON.stringify({from:myId,t:'join',name:myName()}));
+  tryJoin();let n=0;clearInterval(hbTimer);
+  hbTimer=setInterval(()=>{if(!mq)return;
+    if(!joined){if(++n>6){$('lerr').textContent='Комната не найдена. Проверь код.';clientCleanup()}else tryJoin();return}
+    send({t:'ping'});if(Date.now()-lastHost>25000){toast('Связь потеряна');clientCleanup()}},3000);
+}
+function clientCleanup(){resetNet();render()}
+function send(m){if(isHost)hostIn(myId,m);else if(mq)mq.pub(TP(code)+'h',JSON.stringify(Object.assign({from:myId},m)))}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&mq){mq.nudge();if(!isHost&&joined)send({t:'sync'})}});
+const gi=id=>G.players.findIndex(p=>p.id===id);
+function reply(id,m){if(id===myId){if(m.t==='err')toast(m.m)}else pubTo(id,m)}
+function broadcast(){G.tok=(G.tok||0)+1;G.tAt=Date.now();for(const p of G.players){if(p.id===myId)V=viewFor(myId);else pubTo(p.id,{t:'view',v:viewFor(p.id)})}render()}
+function hostIn(from,m){
+  if(from!==myId)seen[from]=Date.now();
+  if(m.t==='ping')return;
+  if(m.t==='sync')return gi(from)>=0&&pubTo(from,{t:'view',v:viewFor(from)});
+  if(m.t==='bye')return hostLeft(from);
+  if(m.t==='join'){if(gi(from)>=0)return pubTo(from,{t:'view',v:viewFor(from)});
+    if(G.phase!=='lobby')return reply(from,{t:'err',m:'Игра уже идёт.'});
+    if(G.players.length>=MAXP)return reply(from,{t:'err',m:'Комната заполнена.'});
+    hostJoin(from,String(m.name||'Игрок').slice(0,16));return broadcast()}
+  if(gi(from)<0)return;
+  const e=hostMsg(from,m,from===myId);
+  if(typeof e==='string'&&e)return reply(from,{t:'err',m:e});
+  if(e!==false)broadcast();
+}
+function hostLeft(pid){const i=gi(pid);if(i<0)return;delete seen[pid];const nm=G.players[i].name;G.players.splice(i,1);
+  if(G.phase!=='lobby'){G.phase='lobby';G.note='Игрок «'+nm+'» вышел — игра остановлена.'}broadcast()}
+$('bCreate').onclick=createRoom;
+$('bJoin').onclick=()=>joinRoom($('cin').value);
+$('bLeave').onclick=()=>{if(!isHost)send({t:'bye'});setTimeout(clientCleanup,100)};
+$('bShare').onclick=()=>{const u=location.origin+location.pathname+'?join='+code;try{navigator.clipboard.writeText(u);toast('Ссылка скопирована')}catch(e){toast(u)}};
+{const jq=qp.get('join');if(jq)$('cin').value=jq.toUpperCase().slice(0,4)}
+
+/* ===== звук ===== */
+let AC=null,sndOn=LS.get('sea_snd',true),noiseBuf=null;
+function ac(){if(!sndOn)return null;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();if(!noiseBuf){noiseBuf=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}return AC}catch(e){return null}}
+function noise(dur,f0,f1,vol,type,when){const a=ac();if(!a)return;const t=a.currentTime+(when||0),s=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain();s.buffer=noiseBuf;f.type=type||'lowpass';f.frequency.setValueAtTime(f0,t);f.frequency.exponentialRampToValueAtTime(Math.max(30,f1),t+dur);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);s.connect(f);f.connect(g);g.connect(a.destination);s.start(t);s.stop(t+dur+.05)}
+function tone(f0,f1,dur,vol,type,when){const a=ac();if(!a)return;const t=a.currentTime+(when||0),o=a.createOscillator(),g=a.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+dur);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+dur+.05)}
+const SND={
+ shot(){noise(.35,1800,120,.5);tone(110,38,.3,.6)},
+ miss(){noise(.5,900,2600,.22,'bandpass');noise(.35,400,200,.12,'lowpass',.05)},
+ hit(){noise(.8,900,70,.7);tone(80,28,.7,.7)},
+ sunk(){noise(1.4,1200,50,.8);tone(70,22,1.3,.8);tone(300,60,1.2,.15,'sawtooth',.2)},
+ plane(){tone(95,140,1.1,.22,'sawtooth');tone(98,146,1.1,.18,'sawtooth');noise(1.1,300,700,.1,'bandpass')},
+ flak(){for(let i=0;i<4;i++)noise(.12,2500,600,.4,'bandpass',i*.11)},
+ ping(){tone(1250,1230,.9,.3);tone(1250,1230,.7,.12,'sine',.35)},
+ torp(){noise(.8,500,1500,.18,'bandpass');tone(60,90,.7,.2,'triangle')},
+ aaup(){tone(440,660,.15,.2,'square');tone(660,880,.2,.2,'square',.15)},
+ turn(){tone(660,660,.12,.2,'triangle');tone(880,880,.18,.2,'triangle',.13)},
+ win(){[523,659,784,1047].forEach((f,i)=>tone(f,f,.35,.25,'triangle',i*.16))},
+ lose(){[392,330,262].forEach((f,i)=>tone(f,f*.97,.45,.22,'sawtooth',i*.22))}};
+const play=n=>{try{SND[n]&&SND[n]()}catch(e){}};
+/* ===== корабли ===== */
+function shipSVG(len,dir,sunk){
+  const W=len*100,f=sunk?'url(#hullS)':'url(#hull)',dk=sunk?'#2c2424':'url(#deck)',st=sunk?'#120d0d':'#27313b';
+  let g=`<path d="M10 28Q2 50 10 72L${W-34} 76Q${W-2} 50 ${W-34} 24Z" fill="${f}" stroke="${st}" stroke-width="3"/><path d="M18 36Q13 50 18 64L${W-38} 66Q${W-18} 50 ${W-38} 34Z" fill="${dk}" stroke="${st}" stroke-width="1.500" opacity=".9"/>`;
+  const tur=(x,flip)=>`<circle cx="${x}" cy="50" r="11" fill="${sunk?'#3a3030':'#6c7783'}" stroke="${st}" stroke-width="2"/><rect x="${flip?x-24:x+4}" y="47" width="20" height="6" rx="2" fill="${st}"/>`;
+  if(len===1)g+=tur(46,false);
+  else{g+=tur(W-58,false)+tur(38,true);
+    if(len>=3)g+=`<rect x="${W/2-34}" y="35" width="68" height="30" rx="5" fill="${sunk?'#332a2a':'#a9b4bf'}" stroke="${st}" stroke-width="2"/><rect x="${W/2-16}" y="41" width="32" height="18" rx="3" fill="${sunk?'#1c1616':'#3c4854'}"/><circle cx="${W/2-24}" cy="50" r="4" fill="${st}"/>`;
+    else g+=`<rect x="${W/2-14}" y="38" width="28" height="24" rx="4" fill="${sunk?'#332a2a':'#a9b4bf'}" stroke="${st}" stroke-width="2"/>`;
+    if(len>=4)g+=`<circle cx="${W/2+52}" cy="50" r="8" fill="${sunk?'#1c1616':'#2f3a45'}" stroke="${st}" stroke-width="2"/><circle cx="${W/2-58}" cy="50" r="6" fill="${sunk?'#1c1616':'#2f3a45'}"/>`}
+  return dir?`<svg viewBox="0 0 100 ${W}" preserveAspectRatio="none"><g transform="rotate(90) translate(0 -100)">${g}</g></svg>`:`<svg viewBox="0 0 ${W} 100" preserveAspectRatio="none">${g}</svg>`}
+const PLANE=`<svg viewBox="0 0 100 100"><ellipse cx="50" cy="56" rx="44" ry="8" fill="#0005"/><path d="M8 50Q8 44 20 44H70Q92 46 94 50Q92 54 70 56H20Q8 56 8 50Z" fill="#59636d" stroke="#1d242b" stroke-width="2"/><path d="M40 46L52 8H62L58 46ZM40 54L52 92H62L58 54Z" fill="#6f7a85" stroke="#1d242b" stroke-width="2"/><path d="M12 46L16 30H22L22 46ZM12 54L16 70H22L22 54Z" fill="#6f7a85" stroke="#1d242b" stroke-width="2"/><ellipse cx="74" cy="50" rx="8" ry="3" fill="#9fd4ff"/></svg>`;
+const LET='АБВГДЕЖЗИК';
+const TC=['#4da3ff','#ff6b6b'],TN=['Синий флот','Красный флот'];
+const GRID=(()=>{let h='';for(let i=1;i<N;i++)h+=`<path d="M${i*10} 0V100M0 ${i*10}H100" stroke="#ffffff22" stroke-width=".3"/>`;for(let i=0;i<N;i++)h+=`<text x="${i*10+.8}" y="2.800" font-size="2.400" fill="#ffffff66" font-weight="700">${LET[i]}</text><text x=".6" y="${i*10+9.300}" font-size="2.400" fill="#ffffff66" font-weight="700">${i+1}</text>`;return `<svg class="grid" viewBox="0 0 100 100">${h}</svg>`})();
+let pending={},lastQ=-1,tab=-1,arm=null,draft=[],dirSel=0,lastPhase='',lastTurn=-2,lastShot=null;
+function seaHTML(ships,shots,bi,scouts){
+  let h=GRID;
+  ships.forEach(s=>{h+=`<div class="ship" style="left:${s.x*10}%;top:${s.y*10}%;width:${(s.dir?1:s.len)*10}%;height:${(s.dir?s.len:1)*10}%">${shipSVG(s.len,s.dir,s.sunk)}</div>`});
+  (shots||[]).forEach((v,k)=>{if(!v)return;const x=k%N,y=(k-x)/N;if(pending[bi+','+x+','+y])return;
+    h+=`<div class="mk ${v===2?'hit':'miss'} ${lastShot===bi+','+x+','+y?'last':''}" style="left:${x*10}%;top:${y*10}%"></div>`});
+  (scouts||[]).forEach(s=>{const x0=Math.max(0,s.x-1),y0=Math.max(0,s.y-1),x1=Math.min(N-1,s.x+1),y1=Math.min(N-1,s.y+1);h+=`<div class="scout" style="left:${x0*10}%;top:${y0*10}%;width:${(x1-x0+1)*10}%;height:${(y1-y0+1)*10}%">${s.c}</div>`});
+  return h}
+function boardEls(bi){const o=[];if(V&&V.phase!=='place'){if(tab===bi)o.push($('sea'));const me=V.players.findIndex(p=>p.id===V.me);if(bi===me&&tab!==me)o.push($('mini'))}return o}
+function addFx(bi,cls,x,y,ms){boardEls(bi).forEach(el=>{const d=document.createElement('div');d.className='fx '+cls;d.style.left=(x*10+5)+'%';d.style.top=(y*10+5)+'%';d.style.marginLeft=d.style.marginTop='';el.appendChild(d);setTimeout(()=>d.remove(),ms||900)})}
+function flyPlane(bi,y){boardEls(bi).forEach(el=>{const d=document.createElement('div');d.className='plane';d.innerHTML=PLANE;d.style.top=(y*10-1)+'%';el.appendChild(d);requestAnimationFrame(()=>requestAnimationFrame(()=>d.style.left='110%'));setTimeout(()=>d.remove(),1200)})}
+function runTorp(bi,y){boardEls(bi).forEach(el=>{const d=document.createElement('div');d.className='torp';d.style.top=(y*10)+'%';el.appendChild(d);requestAnimationFrame(()=>requestAnimationFrame(()=>d.style.width='100%'));setTimeout(()=>d.remove(),900)})}
+function playFx(list){
+  let t=0;const me=V.players.findIndex(p=>p.id===V.me);
+  list.forEach(f=>{
+    if(f.k==='miss'||f.k==='hit'||f.k==='sunk')pending[f.b+','+f.x+','+f.y]=1;
+    const at=t;
+    setTimeout(()=>{
+      if(!V)return;
+      if(f.k==='shot')play('shot');
+      else if(f.k==='miss'){delete pending[f.b+','+f.x+','+f.y];lastShot=f.b+','+f.x+','+f.y;drawBoards();addFx(f.b,'splash',f.x,f.y);play('miss')}
+      else if(f.k==='hit'){delete pending[f.b+','+f.x+','+f.y];lastShot=f.b+','+f.x+','+f.y;drawBoards();addFx(f.b,'boom',f.x,f.y);play('hit');if(f.b===me&&navigator.vibrate)navigator.vibrate(80)}
+      else if(f.k==='sunk'){delete pending[f.b+','+f.x+','+f.y];lastShot=f.b+','+f.x+','+f.y;drawBoards();addFx(f.b,'boom big',f.x,f.y,1200);play('sunk');toast('💥 Потоплен '+['','катер','эсминец','крейсер','линкор'][f.len]+' — '+V.players[f.b].name);if(f.b===me&&navigator.vibrate)navigator.vibrate([120,60,160])}
+      else if(f.k==='plane'){flyPlane(f.b,f.y);play('plane')}
+      else if(f.k==='aa'){addFx(f.b,'flak',f.x,f.y);addFx(f.b,'flak',f.x-1,f.y-.6);addFx(f.b,'flak',f.x+.8,f.y+.5);play('flak');toast('🛡️ ПВО сбила самолёт над полем «'+V.players[f.b].name+'»')}
+      else if(f.k==='scout'){play('ping');drawBoards()}
+      else if(f.k==='torp'){runTorp(f.b,f.y);play('torp')}
+      else if(f.k==='aaup'){play('aaup');toast('🛡️ '+V.players[f.b].name+' ставит ПВО')}
+      else if(f.k==='win'){play(me>=0&&V.players[me].team===f.team?'win':'lose')}
+    },at);
+    if(f.k==='shot')t+=420;else if(f.k==='plane')t+=850;else if(f.k==='torp')t+=650;else if(f.k==='aa')t+=300;else t+=140;
+  })}
+function drawBoards(){
+  if(!V||V.phase==='lobby'||V.phase==='place')return;
+  const me=V.players.findIndex(p=>p.id===V.me),P=V.players[tab];if(!P)return;
+  const myT=me>=0?V.players[me].team:-1,enemy=P.team!==myT,can=V.phase==='play'&&V.turn===me&&enemy;
+  const sea=$('sea');sea.className='sea'+(enemy?' enemy':'')+(can?' can':'');
+  sea.innerHTML=seaHTML(P.ships,P.shots,tab,enemy&&me>=0?V.players[me].scouts.filter(s=>s.b===tab):[]);
+  const showMini=me>=0&&tab!==me;$('mini').parentNode.style.display=showMini?'':'none';
+  if(showMini){$('mini').innerHTML=seaHTML(V.players[me].ships,V.players[me].shots,me,[])}}
+function render(){
+  const inRoom=!!V,play_=inRoom&&V.phase!=='lobby';
+  $('home').style.display=inRoom?'none':'';$('room').style.display=inRoom?'':'none';
+  $('lobby').style.display=play_?'none':'';$('game').style.display=play_?'block':'none';
+  if(!inRoom){$('mOver').style.display='none';return}
+  const host=V.me===V.hostId,me=V.players.findIndex(p=>p.id===V.me),n=V.players.length,Me=V.players[me];
+  if(!play_){
+    $('mOver').style.display='none';
+    $('lcode').textContent=V.code;$('pc').textContent=n;
+    if(V.cfg.fmt===2)$('plist').innerHTML=`<div class="teams">${[0,1].map(t=>`<div style="--tc:${TC[t]}"><div class="lbl">${TN[t]}</div>${V.players.filter(p=>p.team===t).map(p=>`<div style="font-weight:700;margin:3px 0">${esc(p.name)}${p.id===V.hostId?' 👑':''}${p.id===V.me?' (ты)':''}</div>`).join('')}${Me&&Me.team!==t?`<button data-team="${t}" style="margin-top:6px;padding:6px 10px;font-size:12px;width:100%">Перейти сюда</button>`:''}</div>`).join('')}</div>`;
+    else $('plist').innerHTML=V.players.map(p=>`<div class="pl">⚓ ${esc(p.name)}${p.id===V.hostId?' 👑':''}</div>`).join('');
+    $('fmts').innerHTML=`<button data-f="1" class="${V.cfg.fmt===1?'on':''}" ${host?'':'disabled'}>1 на 1</button><button data-f="2" class="${V.cfg.fmt===2?'on':''}" ${host?'':'disabled'}>2 на 2</button>`;
+    $('modes').innerHTML=`<button data-m="classic" class="${V.cfg.mode==='classic'?'on':''}" ${host?'':'disabled'}>Классика</button><button data-m="mods" class="${V.cfg.mode==='mods'?'on':''}" ${host?'':'disabled'}>С модификаторами</button>`;
+    $('mdesc').innerHTML=(V.cfg.fmt===2?'Две команды по два адмирала. У каждого свой флот из 10 кораблей — всего 40 кораблей в бою. Стреляете по очереди и сами выбираете, чьё поле атаковать. Команда проигрывает, когда потоплены оба её флота. ':'Поле 10×10, флот из 10 кораблей. Попал — стреляешь ещё раз. ')+(V.cfg.mode==='mods'?'<br><br><b>Модификаторы:</b> за ход, попадания и потопления даются монеты. На них покупаются '+SHOP.map(s=>s.ic+' '+s.n+' ('+s.cost+')').join(', ')+'.':'');
+    $('bStart').style.display=host?'':'none';
+    $('lwait').textContent=V.note||(host?'Собери игроков и жми «К расстановке».':'Ждём, пока хозяин начнёт игру…');
+    lastPhase='lobby';lastQ=-1;return}
+  $('gcode').textContent='Код '+V.code;$('bLobby').style.display=host?'':'none';
+  $('gcoin').style.display=V.cfg.mode==='mods'&&V.phase!=='place'?'':'none';
+  if(Me&&Me.coins!=null)$('gcoin').textContent='🪙 '+Me.coins+(Me.aa?' · 🛡️×'+Me.aa:'');
+  $('placeUI').style.display=V.phase==='place'?'':'none';$('playUI').style.display=V.phase==='place'?'none':'';
+  if(V.phase==='place'){
+    $('mOver').style.display='none';
+    if(lastPhase!=='place'){draft=randFleet();pending={};lastQ=-1;lastShot=null}
+    lastPhase='place';
+    const rdy=Me&&Me.ready;
+    $('msg').textContent=rdy?'Флот готов. Ждём остальных…':'Расставь свои корабли';
+    $('pSea').innerHTML=seaHTML(draft,[],-1,[]);$('pSea').className='sea'+(rdy?'':' can');
+    const need=nextLen();
+    $('pHint').textContent=rdy?'':need?'Нажми на клетку, чтобы поставить корабль на '+need+' '+(need===1?'палубу':need<5?'палубы':'палуб')+'. Нажми на корабль, чтобы убрать его.':'Все корабли на месте. Нажми на корабль, чтобы убрать и переставить.';
+    $('bRot').textContent=dirSel?'↕ Вертикально':'↔ Горизонтально';
+    ['bRand','bRot','bClear'].forEach(b=>$(b).disabled=!!rdy);
+    $('bReady').textContent=rdy?'✏️ Изменить расстановку':'✅ Готов к бою';$('bReady').disabled=!rdy&&!!need;
+    $('pReady').innerHTML=V.players.map(p=>`<div class="pp" style="--tc:${TC[p.team]}"><b>${esc(p.name)}</b><span>${p.ready?'✅ готов':'⏳ расставляет'}</span></div>`).join('');
+    return}
+  /* бой */
+  if(lastPhase==='place'||lastPhase==='lobby'||lastPhase===''){lastQ=V.fx.length?(lastPhase===''?V.fx[V.fx.length-1].q:V.fx[0].q-1):-1;tab=-1}
+  const myT=Me?Me.team:-1,en=V.players.map((p,i)=>i).filter(i=>V.players[i].team!==myT);
+  const myTurn=V.phase==='play'&&V.turn===me;
+  if(tab<0||!V.players[tab])tab=en.find(i=>V.players[i].left.length)??en[0];
+  if(myTurn&&lastTurn!==me){const cur=V.players[tab];if(!cur||cur.team===myT||!cur.left.length)tab=en.find(i=>V.players[i].left.length)??tab;play('turn')}
+  if(!myTurn)arm=null;
+  lastTurn=V.turn;
+  const fresh=V.fx.filter(f=>f.q>lastQ);if(V.fx.length)lastQ=V.fx[V.fx.length-1].q;
+  $('msg').innerHTML=V.phase==='over'?'Бой окончен':myTurn?'🎯 Твой ход — огонь!':'Ходит <span style="color:'+TC[V.players[V.turn].team]+'">'+esc(V.players[V.turn].name)+'</span>';
+  const order=[...en,...V.players.map((p,i)=>i).filter(i=>V.players[i].team===myT)];
+  $('tabs').innerHTML=order.map(i=>{const p=V.players[i];return `<button data-tab="${i}" class="${tab===i?'on':''}" style="--tc:${TC[p.team]}">${i===me?'Мой флот':(p.team===myT?'🤝 ':'🎯 ')+esc(p.name)}</button>`}).join('');
+  $('miniLbl').textContent='Мой флот';
+  if(fresh.length)playFx(fresh);
+  drawBoards();
+  if(V.cfg.mode==='mods'){$('shop').style.display='';
+    $('shop').innerHTML=SHOP.map(s=>`<button data-buy="${s.id}" class="${arm===s.id?'on':''}" ${(!myTurn||V.bought||Me.coins<s.cost||(s.id==='aa'&&Me.aa>=2))?'disabled':''}><span class="i">${s.ic}</span>${s.n}<span class="c">🪙${s.cost}</span></button>`).join('');
+    $('armHint').textContent=arm?SB[arm].d+' Выбери клетку на поле врага.':(myTurn?(V.bought?'Покупка сделана — теперь выстрел.':'Можно сделать одну покупку за ход, потом выстрел.'):'')}
+  else{$('shop').style.display='none';$('armHint').textContent=''}
+  $('pls').innerHTML=V.players.map((p,i)=>`<div class="pp ${V.phase==='play'&&i===V.turn?'t':''}" style="--tc:${TC[p.team]}"><b>${esc(p.name)}${i===me?' (ты)':''}</b><span>🚢 ${p.left.length}/10${p.coins!=null&&V.cfg.mode==='mods'?' · 🪙'+p.coins+(p.aa?' · 🛡️'+p.aa:''):''}</span></div>`).join('');
+  if(V.phase==='over'){const win=myT===V.winner;
+    $('mOverBox').innerHTML=`<div style="font-size:54px">${win?'🏆':'🌊'}</div><h2 style="margin:6px 0;color:${TC[V.winner]}">${V.cfg.fmt===2?TN[V.winner]+' победил!':esc((V.players.find(p=>p.team===V.winner)||{}).name||'')+' победил(а)!'}</h2><div class="sub">${me<0?'':win?'Вражеский флот на дне. Отличная работа, адмирал!':'Твой флот потоплен. Реванш?'}</div><div class="row" style="margin-top:14px">${host?'<button class="ok" data-a="again">Ещё бой</button>':''}<button id="bSee">Посмотреть поля</button></div>`;
+    if(lastPhase!=='over')setTimeout(()=>{if(V&&V.phase==='over')$('mOver').style.display='grid'},1600);
+    $('bSee').onclick=()=>$('mOver').style.display='none'}
+  else $('mOver').style.display='none';
+  lastPhase=V.phase}
+function nextLen(){const have=draft.map(s=>s.len);for(const l of FLEET){const i=have.indexOf(l);if(i>=0)have.splice(i,1);else return l}return 0}
+function cellAt(el,e){const r=el.getBoundingClientRect();const x=Math.floor((e.clientX-r.left)/r.width*N),y=Math.floor((e.clientY-r.top)/r.height*N);return (x>=0&&y>=0&&x<N&&y<N)?[x,y]:null}
+$('pSea').addEventListener('click',e=>{if(!V||V.phase!=='place')return;const Me=V.players.find(p=>p.id===V.me);if(!Me||Me.ready)return;const c=cellAt($('pSea'),e);if(!c)return;
+  const i=draft.findIndex(s=>shipCells(s).some(([x,y])=>x===c[0]&&y===c[1]));
+  if(i>=0){draft.splice(i,1);return render()}
+  const len=nextLen();if(!len)return;
+  let s={x:c[0],y:c[1],len,dir:dirSel};
+  if(!fits(draft,s)){if(dirSel)s.y=Math.min(s.y,N-len);else s.x=Math.min(s.x,N-len)}
+  if(!fits(draft,s))return toast('Сюда корабль не встаёт: корабли не должны касаться.');
+  draft.push(s);render()});
+$('sea').addEventListener('click',e=>{if(!V||V.phase!=='play')return;const me=V.players.findIndex(p=>p.id===V.me);if(V.turn!==me)return;const P=V.players[tab];if(!P||P.team===V.players[me].team)return toast('Это поле своей команды. Выбери вкладку врага.');
+  const c=cellAt($('sea'),e);if(!c)return;ac();
+  if(arm){send({t:'buy',id:arm,b:tab,x:c[0],y:c[1]});arm=null;return}
+  if(P.shots[c[1]*N+c[0]])return;
+  send({t:'fire',b:tab,x:c[0],y:c[1]})});
+document.addEventListener('click',e=>{const t=e.target;if(!V)return;let el;
+  if((el=t.closest('[data-f]'))&&!el.disabled)return send({t:'cfg',fmt:+el.dataset.f});
+  if((el=t.closest('[data-m]'))&&!el.disabled)return send({t:'cfg',mode:el.dataset.m});
+  if(el=t.closest('[data-team]'))return send({t:'team',v:+el.dataset.team});
+  if(el=t.closest('[data-tab]')){tab=+el.dataset.tab;arm=null;return render()}
+  if(el=t.closest('[data-a]'))return send({t:el.dataset.a});
+  if((el=t.closest('[data-buy]'))&&!el.disabled){ac();const id=el.dataset.buy;if(id==='aa')return send({t:'buy',id});arm=arm===id?null:id;return render()}});
+$('bStart').onclick=()=>send({t:'start'});
+$('bLobby').onclick=()=>send({t:'lobby'});
+$('bRand').onclick=()=>{draft=randFleet();render()};
+$('bClear').onclick=()=>{draft=[];render()};
+$('bRot').onclick=()=>{dirSel=dirSel?0:1;render()};
+$('bReady').onclick=()=>{ac();const Me=V.players.find(p=>p.id===V.me);if(Me&&Me.ready)send({t:'unready'});else send({t:'fleet',ships:draft})};
+$('bSnd').onclick=()=>{sndOn=!sndOn;LS.set('sea_snd',sndOn);$('bSnd').textContent=sndOn?'🔊':'🔇';if(sndOn)play('turn')};
+$('bSnd').textContent=sndOn?'🔊':'🔇';
+render();
+</script>
+<script src="../voice.js"></script>
+<script>YMVoice.init({prefix:'sea',getRoom:function(){return (typeof V!=='undefined'&&V&&V.code)||''}});</script>
+</body>
+</html>
