@@ -60,6 +60,8 @@ html.fr .hud{top:calc(54px + env(safe-area-inset-top))}
 .pad button{width:74px;height:74px;border-radius:50%;font-size:30px;padding:0;background:rgba(255,255,255,.16);border:2px solid rgba(255,255,255,.35);touch-action:none}
 .pad button.dn{background:rgba(255,210,63,.45);transform:scale(.94)}
 @media (min-width:900px) and (hover:hover){.pad{opacity:.35}}
+body.rot .hud{top:8px}
+body.rot .pad{bottom:70px}
 </style>
 </head>
 <body>
@@ -92,7 +94,7 @@ html.fr .hud{top:calc(54px + env(safe-area-inset-top))}
    <div class="lbl">Игроки (<span id="pc">1</span>/4)</div><div id="plist"></div>
    <div class="lbl" style="margin-top:14px">Выбери героя</div><div class="els" id="els"></div>
    <div id="lvlrow" style="margin-top:14px"><div class="lbl">С какого уровня начать</div><div class="row"><input id="lvl" type="number" min="1" inputmode="numeric" style="max-width:110px;flex:none"><span class="sub" id="lvlmax"></span></div></div>
-   <div class="sub" style="margin-top:10px">Каждый проходит только через свою стихию, чужая и зелёная кислота — гибель, и уровень начинается заново. Уровень пройден, когда все стоят у своих дверей. За уровень и свои кристаллы дают монеты. Управление: кнопки на экране или стрелки / WASD и пробел.</div>
+   <div class="sub" style="margin-top:10px">Каждый проходит только через свою стихию, чужая и зелёная кислота — гибель, и уровень начинается заново. Уровень пройден, когда все стоят у своих дверей. За уровень и свои кристаллы дают монеты. Игра идёт в горизонтальном виде — поверни телефон набок. Управление: кнопки на экране или стрелки / WASD и пробел.</div>
    <div class="row" style="margin-top:14px"><button class="ok" id="bStart">Играть</button><button id="bLeave">Выйти</button></div>
    <div class="sub" id="lwait" style="text-align:center;margin-top:10px"></div>
   </div>
@@ -511,11 +513,18 @@ function loop(ts){requestAnimationFrame(loop);if(!V||V.phase!=='play'||!LV){tPre
   acc+=Math.min(.1,(ts-tPrev)/1000);tPrev=ts;while(acc>=1/90){step(1/90);acc-=1/90}draw()}
 requestAnimationFrame(loop);
 /* ===== интерфейс ===== */
+/* игра всегда горизонтальная: если телефон держат вертикально, поле поворачивается на 90° */
+function fitGame(){const g=$('game'),W=innerWidth,H=innerHeight,play=document.body.classList.contains('ingame'),fr=document.documentElement.classList.contains('fr');
+  const rot=play&&H>W*1.05;document.body.classList.toggle('rot',rot);
+  if(rot){const off=fr?54:0;g.style.cssText=`display:block;inset:auto;left:${W}px;top:${off}px;width:${H-off}px;height:${W}px;transform-origin:0 0;transform:rotate(90deg)`}
+  else g.style.cssText='display:'+(play?'block':'none')}
+addEventListener('resize',fitGame);addEventListener('orientationchange',()=>setTimeout(fitGame,250));
+function goLandscape(){try{const el=document.documentElement;if(el.requestFullscreen&&!document.fullscreenElement&&self===top)el.requestFullscreen().then(()=>{try{screen.orientation.lock('landscape').catch(()=>{})}catch(e){}}).catch(()=>{})}catch(e){}}
 function elIcon(e){return `<span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:${EL[e].c};box-shadow:0 0 8px ${EL[e].c}"></span>`}
 function render(){
   const inRoom=!!V,play=inRoom&&V.phase==='play';
   $('home').style.display=inRoom?'none':'';$('room').style.display=inRoom?'':'none';
-  $('lobby').style.display=play?'none':'';$('game').style.display=play?'block':'none';document.body.classList.toggle('ingame',play);
+  $('lobby').style.display=play?'none':'';document.body.classList.toggle('ingame',play);fitGame();
   if(!inRoom){LV=null;lvKey='';prevLevel=0;showAuth();return}
   pushLook();
   if(mq&&!mq.subs.has(TP(code)+'g'))mq.sub(TP(code)+'g');
@@ -540,7 +549,7 @@ function render(){
   $('bSkip').style.display=$('bLobby').style.display=host?'':'none'}
 document.addEventListener('click',e=>{const t=e.target;if(shopClick(t))return;if(t.closest('[data-shop]'))return openShop();if(!V)return;let el;
   if((el=t.closest('[data-e]'))&&!el.disabled)return send({t:'el',e:+el.dataset.e})});
-$('bStart').onclick=()=>{snd(500,.1);send({t:'start',level:Math.min(+$('lvl').value||1,Math.max(1,SAVE?SAVE.max:1))})};
+$('bStart').onclick=()=>{snd(500,.1);goLandscape();send({t:'start',level:Math.min(+$('lvl').value||1,Math.max(1,SAVE?SAVE.max:1))})};
 $('bLobby').onclick=()=>send({t:'lobby'});$('bSkip').onclick=()=>send({t:'skip'});$('bRe').onclick=()=>send({t:'restart'});
 function bindKey(id,k){const el=$(id),on=e=>{e.preventDefault();keys[k]=1;el.classList.add('dn')},off=e=>{e.preventDefault();keys[k]=0;el.classList.remove('dn')};
   el.addEventListener('pointerdown',on);['pointerup','pointercancel','pointerleave'].forEach(n=>el.addEventListener(n,off));el.addEventListener('contextmenu',e=>e.preventDefault())}
